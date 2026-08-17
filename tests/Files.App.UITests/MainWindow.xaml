@@ -95,6 +95,7 @@
 						<NavigationViewItem Content="Omnibar" Tag="OmnibarPage" />
 						<NavigationViewItem Content="BreadcrumbBar" Tag="BreadcrumbBarPage" />
 						<NavigationViewItem Content="PropertiesView" Tag="PropertiesViewPage" />
+						<NavigationViewItem Content="DialogWindows" Tag="DialogWindowsPage" />
 					</NavigationViewItem.MenuItems>
 				</NavigationViewItem>
 			</NavigationView.MenuItems>
