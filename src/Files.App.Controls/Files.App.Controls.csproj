@@ -39,4 +39,10 @@
         <Page Remove="PropertiesView\old\**\*.xaml" />
     </ItemGroup>
 
+    <ItemGroup>
+      <Page Update="Dialogs\DialogResources.xaml">
+        <SubType>Designer</SubType>
+      </Page>
+    </ItemGroup>
+
 </Project>
