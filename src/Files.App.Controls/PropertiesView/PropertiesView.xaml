@@ -3,82 +3,12 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-	xmlns:controls="using:Microsoft.UI.Xaml.Controls"
 	xmlns:fcontrols="using:Files.App.Controls"
 	xmlns:local="using:Files.App.Controls">
 
 	<Style BasedOn="{StaticResource DefaultPropertiesViewStyle}" TargetType="fcontrols:PropertiesView" />
-	<Style BasedOn="{StaticResource DefaultPropertiesViewFormStyle}" TargetType="fcontrols:PropertiesViewForm" />
 
 	<Style x:Key="DefaultPropertiesViewStyle" TargetType="fcontrols:PropertiesView">
-		<Setter Property="VerticalAlignment" Value="Stretch" />
-		<Setter Property="HorizontalAlignment" Value="Stretch" />
-		<Setter Property="VerticalContentAlignment" Value="Stretch" />
-		<Setter Property="HorizontalContentAlignment" Value="Stretch" />
-		<Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
-		<Setter Property="Template">
-			<Setter.Value>
-				<ControlTemplate TargetType="fcontrols:PropertiesView">
-					<Grid Background="{TemplateBinding Background}">
-						<Grid.RowDefinitions>
-							<RowDefinition Height="*" />
-							<RowDefinition Height="Auto" />
-						</Grid.RowDefinitions>
-
-						<Border
-							Grid.Row="0"
-							Padding="0,24,0,0"
-							Background="{ThemeResource LayerFillColorAltBrush}"
-							BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-							BorderThickness="0,0,0,1">
-
-							<Grid HorizontalAlignment="Stretch">
-								<Grid.RowDefinitions>
-									<RowDefinition Height="Auto" />
-									<RowDefinition Height="Auto" />
-									<RowDefinition Height="*" />
-								</Grid.RowDefinitions>
-
-								<TextBlock
-									Grid.Row="0"
-									Margin="24,0"
-									Style="{ThemeResource SubtitleTextBlockStyle}"
-									Text="{TemplateBinding Title}" />
-
-								<ContentPresenter
-									Grid.Row="1"
-									HorizontalContentAlignment="Stretch"
-									VerticalContentAlignment="Stretch"
-									Content="{TemplateBinding Header}" />
-
-								<ContentPresenter
-									Grid.Row="2"
-									HorizontalContentAlignment="Stretch"
-									VerticalContentAlignment="Stretch"
-									BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-									BorderThickness="0,1,0,0"
-									Content="{TemplateBinding Content}" />
-
-							</Grid>
-
-						</Border>
-
-						<ContentPresenter
-							Grid.Row="1"
-							Padding="24,24,24,24"
-							HorizontalAlignment="Stretch"
-							VerticalAlignment="Stretch"
-							HorizontalContentAlignment="Stretch"
-							VerticalContentAlignment="Stretch"
-							Content="{TemplateBinding Footer}" />
-
-					</Grid>
-				</ControlTemplate>
-			</Setter.Value>
-		</Setter>
-	</Style>
-
-	<Style x:Key="DefaultPropertiesViewFormStyle" TargetType="fcontrols:PropertiesViewForm">
 		<Setter Property="VerticalAlignment" Value="Stretch" />
 		<Setter Property="HorizontalAlignment" Value="Stretch" />
 		<Setter Property="ItemsPanel">
@@ -90,14 +20,38 @@
 		</Setter>
 		<Setter Property="Template">
 			<Setter.Value>
-				<ControlTemplate TargetType="fcontrols:PropertiesViewForm">
-					<ScrollViewer
-						HorizontalScrollBarVisibility="Disabled"
-						HorizontalScrollMode="Disabled"
-						VerticalScrollBarVisibility="Auto"
-						VerticalScrollMode="Auto">
-						<ItemsPresenter Margin="0,0,0,32" />
-					</ScrollViewer>
+				<ControlTemplate TargetType="fcontrols:PropertiesView">
+					<Grid>
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto" />
+							<RowDefinition Height="*" />
+							<RowDefinition Height="Auto" />
+						</Grid.RowDefinitions>
+
+						<ContentPresenter
+							Grid.Row="0"
+							HorizontalContentAlignment="Stretch"
+							VerticalContentAlignment="Stretch"
+							BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+							BorderThickness="0,0,0,1"
+							Content="{TemplateBinding Header}" />
+
+						<ScrollViewer
+							Grid.Row="1"
+							HorizontalScrollBarVisibility="Disabled"
+							HorizontalScrollMode="Disabled"
+							VerticalScrollBarVisibility="Auto"
+							VerticalScrollMode="Auto">
+							<ItemsPresenter Margin="0,0,0,32" />
+						</ScrollViewer>
+
+						<ContentPresenter
+							Grid.Row="2"
+							HorizontalContentAlignment="Stretch"
+							VerticalContentAlignment="Stretch"
+							Content="{TemplateBinding Footer}" />
+
+					</Grid>
 				</ControlTemplate>
 			</Setter.Value>
 		</Setter>
@@ -556,143 +510,6 @@
 								</VisualState>
 							</VisualStateGroup>
 
-						</VisualStateManager.VisualStateGroups>
-					</Grid>
-				</ControlTemplate>
-			</Setter.Value>
-		</Setter>
-	</Style>
-
-
-
-	<Style BasedOn="{StaticResource DefaultPropertiesViewInfoStyle}" TargetType="local:PropertiesViewInfo" />
-
-	<Style x:Key="DefaultPropertiesViewInfoStyle" TargetType="local:PropertiesViewInfo">
-		<Setter Property="CornerRadius" Value="{StaticResource PropertiesViewInfoCornerRadius}" />
-		<Setter Property="Height" Value="{StaticResource PropertiesViewInfoSize}" />
-		<Setter Property="Width" Value="{StaticResource PropertiesViewInfoSize}" />
-		<Setter Property="MaxHeight" Value="{StaticResource PropertiesViewInfoSize}" />
-		<Setter Property="MaxWidth" Value="{StaticResource PropertiesViewInfoSize}" />
-		<Setter Property="BorderThickness" Value="{StaticResource PropertiesViewInfoBorderThickness}" />
-		<Setter Property="Background" Value="{ThemeResource PropertiesViewInfoBackground}" />
-		<Setter Property="Foreground" Value="{ThemeResource PropertiesViewInfoForeground}" />
-		<Setter Property="BorderBrush" Value="{ThemeResource PropertiesViewInfoBorderBrush}" />
-		<Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
-		<Setter Property="Template">
-			<Setter.Value>
-				<ControlTemplate TargetType="local:PropertiesViewInfo">
-					<Grid
-						x:Name="RootGrid"
-						Margin="{TemplateBinding Margin}"
-						Padding="{TemplateBinding Padding}">
-						<Border
-							x:Name="HoverVisual"
-							Width="{TemplateBinding Width}"
-							Height="{TemplateBinding Height}"
-							MaxWidth="{TemplateBinding MaxWidth}"
-							MaxHeight="{TemplateBinding MaxHeight}"
-							Background="{TemplateBinding Background}"
-							BackgroundSizing="{TemplateBinding BackgroundSizing}"
-							BorderBrush="{TemplateBinding BorderBrush}"
-							BorderThickness="{TemplateBinding BorderThickness}"
-							CornerRadius="{TemplateBinding CornerRadius}">
-							<Viewbox
-								x:Name="PART_InfoIconPresenterHolder"
-								MaxWidth="{StaticResource PropertiesViewInfoIconSize}"
-								MaxHeight="{StaticResource PropertiesViewInfoIconSize}"
-								Margin="0"
-								HorizontalAlignment="Center"
-								VerticalAlignment="Center">
-								<ContentPresenter
-									x:Name="PART_InfoIconPresenter"
-									HorizontalContentAlignment="Center"
-									VerticalContentAlignment="Center"
-									Content="{TemplateBinding InfoIcon}"
-									Foreground="{TemplateBinding Foreground}"
-									HighContrastAdjustment="None" />
-							</Viewbox>
-						</Border>
-
-						<VisualStateManager.VisualStateGroups>
-							<VisualStateGroup x:Name="CommonStates">
-								<VisualState x:Name="Normal">
-									<VisualState.Setters>
-										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoForeground}" />
-										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoBackground}" />
-										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoBorderBrush}" />
-									</VisualState.Setters>
-								</VisualState>
-								<VisualState x:Name="PointerOver">
-									<VisualState.Setters>
-										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoPointerOverForeground}" />
-										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoPointerOverBackground}" />
-										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoPointerOverBorderBrush}" />
-									</VisualState.Setters>
-								</VisualState>
-								<VisualState x:Name="Pressed">
-									<VisualState.Setters>
-										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoPressedForeground}" />
-										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoPressedBackground}" />
-										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoPressedBorderBrush}" />
-									</VisualState.Setters>
-								</VisualState>
-								<VisualState x:Name="Disabled">
-									<VisualState.Setters>
-										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoDisabledForeground}" />
-										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoDisabledBackground}" />
-										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoDisabledBorderBrush}" />
-									</VisualState.Setters>
-								</VisualState>
-							</VisualStateGroup>
-						</VisualStateManager.VisualStateGroups>
-					</Grid>
-				</ControlTemplate>
-			</Setter.Value>
-		</Setter>
-	</Style>
-
-
-
-
-
-	<Style TargetType="local:PropertiesViewItemSeparator">
-		<Setter Property="Background" Value="Transparent" />
-		<Setter Property="Foreground" Value="{ThemeResource PropertiesItemSeparatorForeground}" />
-		<Setter Property="CornerRadius" Value="{StaticResource PropertiessItemSeparatorCornerRadius}" />
-		<Setter Property="Template">
-			<Setter.Value>
-				<ControlTemplate TargetType="local:PropertiesViewItemSeparator">
-					<Grid
-						Padding="{TemplateBinding Padding}"
-						HorizontalAlignment="Stretch"
-						VerticalAlignment="Stretch">
-						<Border
-							x:Name="SeparatorHorizontalBorder"
-							Height="{StaticResource PropertiesItemSeparatorStrokeThickness}"
-							Margin="{StaticResource PropertiesItemSeparatorHorizontalMargin}"
-							HorizontalAlignment="Stretch"
-							VerticalAlignment="Center"
-							Background="{TemplateBinding Foreground}"
-							CornerRadius="{TemplateBinding CornerRadius}" />
-						<Border
-							x:Name="SeparatorVerticalBorder"
-							Width="{StaticResource PropertiesItemSeparatorStrokeThickness}"
-							Margin="{StaticResource PropertiesItemSeparatorVerticalMargin}"
-							HorizontalAlignment="Center"
-							VerticalAlignment="Stretch"
-							Background="{TemplateBinding Foreground}"
-							CornerRadius="{TemplateBinding CornerRadius}"
-							Visibility="Collapsed" />
-						<VisualStateManager.VisualStateGroups>
-							<VisualStateGroup x:Name="OrientationStateGroup">
-								<VisualState x:Name="HorizontalState" />
-								<VisualState x:Name="VerticalState">
-									<VisualState.Setters>
-										<Setter Target="SeparatorHorizontalBorder.Visibility" Value="Collapsed" />
-										<Setter Target="SeparatorVerticalBorder.Visibility" Value="Visible" />
-									</VisualState.Setters>
-								</VisualState>
-							</VisualStateGroup>
 						</VisualStateManager.VisualStateGroups>
 					</Grid>
 				</ControlTemplate>
@@ -1378,5 +1195,141 @@
 			</Setter>
 		</Style.Setters>
 	</Style>
-
+
+	<Style BasedOn="{StaticResource DefaultPropertiesViewInfoStyle}" TargetType="local:PropertiesViewInfo" />
+
+	<Style x:Key="DefaultPropertiesViewInfoStyle" TargetType="local:PropertiesViewInfo">
+		<Setter Property="CornerRadius" Value="{StaticResource PropertiesViewInfoCornerRadius}" />
+		<Setter Property="Height" Value="{StaticResource PropertiesViewInfoSize}" />
+		<Setter Property="Width" Value="{StaticResource PropertiesViewInfoSize}" />
+		<Setter Property="MaxHeight" Value="{StaticResource PropertiesViewInfoSize}" />
+		<Setter Property="MaxWidth" Value="{StaticResource PropertiesViewInfoSize}" />
+		<Setter Property="BorderThickness" Value="{StaticResource PropertiesViewInfoBorderThickness}" />
+		<Setter Property="Background" Value="{ThemeResource PropertiesViewInfoBackground}" />
+		<Setter Property="Foreground" Value="{ThemeResource PropertiesViewInfoForeground}" />
+		<Setter Property="BorderBrush" Value="{ThemeResource PropertiesViewInfoBorderBrush}" />
+		<Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="local:PropertiesViewInfo">
+					<Grid
+						x:Name="RootGrid"
+						Margin="{TemplateBinding Margin}"
+						Padding="{TemplateBinding Padding}">
+						<Border
+							x:Name="HoverVisual"
+							Width="{TemplateBinding Width}"
+							Height="{TemplateBinding Height}"
+							MaxWidth="{TemplateBinding MaxWidth}"
+							MaxHeight="{TemplateBinding MaxHeight}"
+							Background="{TemplateBinding Background}"
+							BackgroundSizing="{TemplateBinding BackgroundSizing}"
+							BorderBrush="{TemplateBinding BorderBrush}"
+							BorderThickness="{TemplateBinding BorderThickness}"
+							CornerRadius="{TemplateBinding CornerRadius}">
+							<Viewbox
+								x:Name="PART_InfoIconPresenterHolder"
+								MaxWidth="{StaticResource PropertiesViewInfoIconSize}"
+								MaxHeight="{StaticResource PropertiesViewInfoIconSize}"
+								Margin="0"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center">
+								<ContentPresenter
+									x:Name="PART_InfoIconPresenter"
+									HorizontalContentAlignment="Center"
+									VerticalContentAlignment="Center"
+									Content="{TemplateBinding InfoIcon}"
+									Foreground="{TemplateBinding Foreground}"
+									HighContrastAdjustment="None" />
+							</Viewbox>
+						</Border>
+
+						<VisualStateManager.VisualStateGroups>
+							<VisualStateGroup x:Name="CommonStates">
+								<VisualState x:Name="Normal">
+									<VisualState.Setters>
+										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoForeground}" />
+										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoBackground}" />
+										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoBorderBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+								<VisualState x:Name="PointerOver">
+									<VisualState.Setters>
+										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoPointerOverForeground}" />
+										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoPointerOverBackground}" />
+										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoPointerOverBorderBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+								<VisualState x:Name="Pressed">
+									<VisualState.Setters>
+										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoPressedForeground}" />
+										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoPressedBackground}" />
+										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoPressedBorderBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+								<VisualState x:Name="Disabled">
+									<VisualState.Setters>
+										<Setter Target="PART_InfoIconPresenter.Foreground" Value="{ThemeResource PropertiesViewInfoDisabledForeground}" />
+										<Setter Target="HoverVisual.Background" Value="{ThemeResource PropertiesViewInfoDisabledBackground}" />
+										<Setter Target="HoverVisual.BorderBrush" Value="{ThemeResource PropertiesViewInfoDisabledBorderBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+							</VisualStateGroup>
+						</VisualStateManager.VisualStateGroups>
+					</Grid>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+
+
+
+
+
+	<Style TargetType="local:PropertiesViewItemSeparator">
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="Foreground" Value="{ThemeResource PropertiesItemSeparatorForeground}" />
+		<Setter Property="CornerRadius" Value="{StaticResource PropertiessItemSeparatorCornerRadius}" />
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="local:PropertiesViewItemSeparator">
+					<Grid
+						Padding="{TemplateBinding Padding}"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Stretch">
+						<Border
+							x:Name="SeparatorHorizontalBorder"
+							Height="{StaticResource PropertiesItemSeparatorStrokeThickness}"
+							Margin="{StaticResource PropertiesItemSeparatorHorizontalMargin}"
+							HorizontalAlignment="Stretch"
+							VerticalAlignment="Center"
+							Background="{TemplateBinding Foreground}"
+							CornerRadius="{TemplateBinding CornerRadius}" />
+						<Border
+							x:Name="SeparatorVerticalBorder"
+							Width="{StaticResource PropertiesItemSeparatorStrokeThickness}"
+							Margin="{StaticResource PropertiesItemSeparatorVerticalMargin}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Stretch"
+							Background="{TemplateBinding Foreground}"
+							CornerRadius="{TemplateBinding CornerRadius}"
+							Visibility="Collapsed" />
+						<VisualStateManager.VisualStateGroups>
+							<VisualStateGroup x:Name="OrientationStateGroup">
+								<VisualState x:Name="HorizontalState" />
+								<VisualState x:Name="VerticalState">
+									<VisualState.Setters>
+										<Setter Target="SeparatorHorizontalBorder.Visibility" Value="Collapsed" />
+										<Setter Target="SeparatorVerticalBorder.Visibility" Value="Visible" />
+									</VisualState.Setters>
+								</VisualState>
+							</VisualStateGroup>
+						</VisualStateManager.VisualStateGroups>
+					</Grid>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
 </ResourceDictionary>
