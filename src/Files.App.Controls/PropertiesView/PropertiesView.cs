@@ -5,8 +5,11 @@ using CommunityToolkit.WinUI;
 
 namespace Files.App.Controls
 {
-	public partial class PropertiesView : ItemsControl
+	public partial class PropertiesView : ContentControl
 	{
+		[GeneratedDependencyProperty]
+		public partial string? Title { get; set; }
+
 		[GeneratedDependencyProperty]
 		public partial FrameworkElement? Header { get; set; }
 
