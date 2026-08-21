@@ -1,4 +1,4 @@
-﻿// Copyright (c) Files Community
+// Copyright (c) Files Community
 // SPDX-License-Identifier: MPL-2.0
 
 using WinRT;
@@ -36,6 +36,12 @@ public class WindowedDialog : Window
 	{
 		get => _root.Header;
 		set => _root.Header = value;
+	}
+
+	public object RootContent
+	{
+		get => _root.Content;
+		set => _root.Content = value;
 	}
 
 	public FrameworkElement? Footer
