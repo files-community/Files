@@ -38,12 +38,6 @@ public class WindowedDialog : Window
 		set => _root.Header = value;
 	}
 
-	public object RootContent
-	{
-		get => _root.Content;
-		set => _root.Content = value;
-	}
-
 	public FrameworkElement? Footer
 	{
 		get => _root.Footer;
