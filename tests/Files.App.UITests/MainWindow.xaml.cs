@@ -56,7 +56,6 @@ namespace Files.App.UITests
 					nameof(OmnibarPage) => typeof(OmnibarPage),
 					nameof(BreadcrumbBarPage) => typeof(BreadcrumbBarPage),
 					nameof(PropertiesViewPage) => typeof(PropertiesViewPage),
-					nameof(DialogWindowsPage) => typeof(DialogWindowsPage),
 					_ => throw new InvalidOperationException("There's no applicable page associated with the given key."),
 				});
 

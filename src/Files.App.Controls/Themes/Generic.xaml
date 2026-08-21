@@ -80,6 +80,7 @@
 		<ResourceDictionary Source="ms-appx:///Files.App.Controls/PropertiesView/PropertiesView.ThemeResources.xaml" />
 		<ResourceDictionary Source="ms-appx:///Files.App.Controls/PropertiesView/PropertiesViewCard.xaml" />
 		<ResourceDictionary Source="ms-appx:///Files.App.Controls/PropertiesView/PropertiesViewExpander.xaml" />
+		<ResourceDictionary Source="ms-appx:///Files.App.Controls/PropertiesView/PropertiesViewSection.xaml" />
 		<!--#endregion-->
 
 	</ResourceDictionary.MergedDictionaries>

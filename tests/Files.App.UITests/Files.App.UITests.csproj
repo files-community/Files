@@ -24,11 +24,6 @@
 
   <ItemGroup>
     <None Remove="Dialogs\PropertiesDetailsPage.xaml" />
-    <None Remove="Dialogs\Properties\Views\PropertiesGeneralPage.xaml" />
-    <None Remove="Views\DialogWindowsPage.xaml" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\src\Files.App.Controls\Files.App.Controls.csproj" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
@@ -42,13 +37,10 @@
     <Page Update="Dialogs\PropertiesDetailsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Update="Views\DialogWindowsPage.xaml">
+    <Page Update="Dialogs\PropertiesGeneralPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Update="Dialogs\Properties\Views\PropertiesGeneralPage.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Update="Dialogs\Properties\PropertiesDialog.xaml">
+    <Page Update="Dialogs\PropertiesDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>
