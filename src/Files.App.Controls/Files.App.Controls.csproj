@@ -39,4 +39,9 @@
         <Page Remove="PropertiesView\old\**\*.xaml" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Compile Remove="PropertiesView\old\**\*.cs" />
+        <Page Remove="PropertiesView\old\**\*.xaml" />
+    </ItemGroup>
+
 </Project>
