@@ -9,6 +9,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.Win32.SafeHandles;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -18,8 +20,9 @@ using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Search;
 using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.SystemServices;
-using static Files.App.Helpers.Win32PInvoke;
 using ByteSize = ByteSizeLib.ByteSize;
 using DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue;
 using FileAttributes = System.IO.FileAttributes;
@@ -40,11 +43,10 @@ namespace Files.App.ViewModels
 		private readonly SemaphoreSlim gitPropertiesSemaphore;
 		private readonly ConcurrentDictionary<IGitItem, byte> pendingGitLoads = new();
 		private readonly ConcurrentDictionary<string, CancellationTokenSource> thumbnailRetryDebounce;
-		private readonly ConcurrentQueue<(uint Action, string FileName)> operationQueue;
-		private readonly ConcurrentQueue<uint> gitChangesQueue;
+		private ConcurrentQueue<(uint Action, string FileName)>? watcherOperations;
 		private readonly ConcurrentDictionary<string, bool> itemLoadQueue;
-		private readonly AsyncManualResetEvent operationEvent;
-		private readonly AsyncManualResetEvent gitChangedEvent;
+		private AsyncManualResetEvent? watcherEvent;
+		private AsyncManualResetEvent? gitWatcherEvent;
 		private readonly DispatcherQueue dispatcherQueue;
 		private readonly string folderTypeTextLocalized = Strings.Folder.GetLocalizedResource();
 
@@ -754,16 +756,12 @@ namespace Files.App.ViewModels
 			folderSettings = folderSettingsViewModel;
 			filesAndFolders = [];
 			FilesAndFolders = [];
-			operationQueue = new ConcurrentQueue<(uint Action, string FileName)>();
-			gitChangesQueue = new ConcurrentQueue<uint>();
 			itemLoadQueue = new ConcurrentDictionary<string, bool>();
 			thumbnailRetryDebounce = new ConcurrentDictionary<string, CancellationTokenSource>();
 			addFilesCTS = new CancellationTokenSource();
 			semaphoreCTS = new CancellationTokenSource();
 			loadPropsCTS = new CancellationTokenSource();
 			watcherCTS = new CancellationTokenSource();
-			operationEvent = new AsyncManualResetEvent();
-			gitChangedEvent = new AsyncManualResetEvent();
 			enumFolderSemaphore = new SemaphoreSlim(1, 1);
 			getFileOrFolderSemaphore = new SemaphoreSlim(50);
 			bulkOperationSemaphore = new SemaphoreSlim(1, 1);
@@ -2609,11 +2607,13 @@ namespace Files.App.ViewModels
 
 			switch (enumerated)
 			{
-				// Enumerated with FindFirstFileExFromApp
+				// Enumerated with FindFirstFileEx
 				// Is folder synced to cloud storage?
 				case 0:
 					currentStorageFolder ??= await FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
 					var syncStatus = enumeratedCloudSyncStatus ?? await CheckCloudDriveSyncStatusAsync(currentStorageFolder?.Item);
+					if (cancellationToken.IsCancellationRequested)
+						break;
 
 					PageTypeUpdated?.Invoke(this, new PageTypeUpdatedEventArgs()
 					{
@@ -2676,6 +2676,10 @@ namespace Files.App.ViewModels
 			aProcessQueueAction = null;
 			gitProcessQueueAction = null;
 			watcherCTS?.Cancel();
+			// Old workers can still be completing a read when the next folder starts watching.
+			watcherOperations = null;
+			watcherEvent = null;
+			gitWatcherEvent = null;
 			watcherCTS = new CancellationTokenSource();
 		}
 
@@ -2700,7 +2704,7 @@ namespace Files.App.ViewModels
 				?? throw new InvalidOperationException("The working directory has not been initialized.");
 			enumeratedCloudSyncStatus = null;
 
-			// Flag to use FindFirstFileExFromApp or StorageFolder enumeration - Use storage folder for Box Drive (#4629)
+			// Flag to use FindFirstFileEx or StorageFolder enumeration - Use storage folder for Box Drive (#4629)
 			var isBoxFolder = CloudDrivesManager.Drives.FirstOrDefault(x => x.Text == "Box")?.Path?.TrimEnd('\\') is string boxFolder && path.StartsWith(boxFolder);
 			bool isWslDistro = path.StartsWith(@"\\wsl$\", StringComparison.OrdinalIgnoreCase) || path.StartsWith(@"\\wsl.localhost\", StringComparison.OrdinalIgnoreCase)
 				|| path.Equals(@"\\wsl$", StringComparison.OrdinalIgnoreCase) || path.Equals(@"\\wsl.localhost", StringComparison.OrdinalIgnoreCase);
@@ -2733,22 +2737,15 @@ namespace Files.App.ViewModels
 			}
 
 			// Off the UI thread: FindFirstFileEx blocks until the SMB timeout on an unreachable share.
-			Win32PInvoke.SafeFindHandle? hFile = null;
-			WIN32_FIND_DATA findData = default;
+			FindCloseSafeHandle? hFile = null;
+			WIN32_FIND_DATAW findData = default;
 			int errorCode = 0;
 			if (!enumFromStorageFolder)
 			{
 				(hFile, findData, errorCode) = await Task.Run(() =>
 				{
-					var hFileTsk = FindFirstFileExFromAppSafe(
-						path + "\\*.*",
-						FINDEX_INFO_LEVELS.FindExInfoBasic,
-						out WIN32_FIND_DATA findDataTsk,
-						FINDEX_SEARCH_OPS.FindExSearchNameMatch,
-						IntPtr.Zero,
-						FIND_FIRST_EX_LARGE_FETCH);
-
-					return (hFileTsk, findDataTsk, hFileTsk.IsInvalid ? Marshal.GetLastWin32Error() : 0);
+					var handle = FindFirstFileExWithData(path + "\\*.*", FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH, out var data);
+					return (handle, data, handle.IsInvalid ? Marshal.GetLastWin32Error() : 0);
 				})
 				.WithTimeoutAsync(TimeSpan.FromSeconds(5));
 			}
@@ -2846,10 +2843,10 @@ namespace Files.App.ViewModels
 
 				try
 				{
-					FileTimeToSystemTime(in findData.ftLastWriteTime, out var systemModifiedTimeOutput);
+					PInvoke.FileTimeToSystemTime(findData.ftLastWriteTime, out var systemModifiedTimeOutput);
 					itemModifiedDate = systemModifiedTimeOutput.ToDateTime();
 
-					FileTimeToSystemTime(in findData.ftCreationTime, out SYSTEMTIME systemCreatedTimeOutput);
+					PInvoke.FileTimeToSystemTime(findData.ftCreationTime, out SYSTEMTIME systemCreatedTimeOutput);
 					itemCreatedDate = systemCreatedTimeOutput.ToDateTime();
 				}
 				catch (ArgumentException)
@@ -3264,6 +3261,14 @@ namespace Files.App.ViewModels
 			});
 		}
 
+		private static unsafe SafeFileHandle OpenWatchDirectory(string path)
+		{
+			return PInvoke.CreateFile(path, (uint)FILE_ACCESS_RIGHTS.FILE_LIST_DIRECTORY,
+				FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
+				null, FILE_CREATION_DISPOSITION.OPEN_EXISTING,
+				FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OVERLAPPED, null);
+		}
+
 		private void WatchForDirectoryChanges(string path, CloudDriveSyncStatus syncStatus)
 		{
 			// Enumeration is fire-and-forget; don't set up a watcher on a disposed view model.
@@ -3271,84 +3276,105 @@ namespace Files.App.ViewModels
 				return;
 
 			Debug.WriteLine($"WatchForDirectoryChanges: {path}");
-			var hWatchDir = Win32PInvoke.CreateFileFromApp(path, 1, 1 | 2 | 4,
-				IntPtr.Zero, 3, (uint)Win32PInvoke.File_Attributes.BackupSemantics | (uint)Win32PInvoke.File_Attributes.Overlapped, IntPtr.Zero);
-			if (hWatchDir.ToInt64() == -1)
+			var cancellationToken = watcherCTS.Token;
+			var hWatchDir = OpenWatchDirectory(path);
+			if (hWatchDir.IsInvalid)
+			{
+				hWatchDir.Dispose();
+				HasNoWatcher = true;
 				return;
+			}
 
 			var hasSyncStatus = syncStatus != CloudDriveSyncStatus.NotSynced && syncStatus != CloudDriveSyncStatus.Unknown;
+			var operationQueue = watcherOperations ??= new();
+			var operationEvent = watcherEvent ??= new();
+			aProcessQueueAction ??= Task.Run(() => ProcessOperationQueueAsync(operationQueue, operationEvent, cancellationToken, hasSyncStatus));
 
-			aProcessQueueAction ??= Task.Run(() => ProcessOperationQueueAsync(watcherCTS.Token, hasSyncStatus));
-
-			var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
+			var notifyFilters = FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_FILE_NAME |
+				FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_SIZE;
 
 			if (hasSyncStatus)
-				notifyFilters |= FILE_NOTIFY_CHANGE_ATTRIBUTES;
+				notifyFilters |= FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_ATTRIBUTES;
 
 			if (UserSettingsService.FoldersSettingsService.AreAlternateStreamsVisible)
-				notifyFilters |= FILE_NOTIFY_CHANGE_STREAM_NAME | FILE_NOTIFY_CHANGE_STREAM_SIZE | FILE_NOTIFY_CHANGE_STREAM_WRITE;
+				notifyFilters |= (FILE_NOTIFY_CHANGE)(Win32PInvoke.FILE_NOTIFY_CHANGE_STREAM_NAME | Win32PInvoke.FILE_NOTIFY_CHANGE_STREAM_SIZE | Win32PInvoke.FILE_NOTIFY_CHANGE_STREAM_WRITE);
 
-			var reader = new DirectoryChangesReader(hWatchDir, false, (uint)notifyFilters, changes =>
+			bool isNetworkPath = DriveHelpers.IsNetworkPath(path);
+			void QueueLostChanges()
 			{
-				// Nothing is returned when more changes occurred than the buffer can hold
-				if (changes.IsEmpty)
+				// A slow share shouldn't be listed a second time.
+				if (isNetworkPath)
+					return;
+
+				operationQueue.Enqueue((FILE_ACTION_LOST_CHANGES, path));
+				operationEvent.Set();
+			}
+
+			void QueueChanges(ReadOnlySpan<byte> buffer)
+			{
+				if (ParseDirectoryChanges(buffer) is not { } changes)
 				{
-					QueueLostChanges(path);
+					QueueLostChanges();
 					return;
 				}
 
-				foreach (var (action, name) in ReadChanges(changes))
-					operationQueue.Enqueue((action, Path.Combine(path, name)));
+				foreach ((uint action, string fileName) in changes)
+					operationQueue.Enqueue((action, Path.Combine(path, fileName)));
 
 				operationEvent.Set();
-			});
+			}
 
-			watcherCTS.Token.Register(() =>
+			void OnReadFailed()
 			{
-				reader.Stop();
-				operationQueue.Clear();
-			});
+				dispatcherQueue.TryEnqueue(() =>
+				{
+					if (!isDisposed && !cancellationToken.IsCancellationRequested)
+						HasNoWatcher = true;
+				});
+			}
 
+			var reader = new DirectoryChangesReader(hWatchDir, false, notifyFilters, QueueChanges, OnReadFailed);
+			cancellationToken.Register(reader.Stop);
 			reader.Start();
 
-			// Changes made while the folder was loading raised no notification
-			QueueLostChanges(path);
+			// Changes made while the folder was loading raised no notification.
+			QueueLostChanges();
 		}
 
-		// Reads the action and the relative name of each change record
-		private static List<(uint Action, string Name)> ReadChanges(ReadOnlySpan<byte> changes)
+		private static List<(uint Action, string FileName)>? ParseDirectoryChanges(ReadOnlySpan<byte> buffer)
 		{
-			var result = new List<(uint, string)>();
-			var offset = 0;
-			while (true)
+			const int headerSize = 12;
+			if (buffer.IsEmpty)
+				return null;
+
+			var changes = new List<(uint Action, string FileName)>();
+
+			while (buffer.Length >= headerSize)
 			{
-				// FILE_NOTIFY_INFORMATION: NextEntryOffset, Action and FileNameLength, then the name
-				var record = changes[offset..];
-				var nextEntryOffset = MemoryMarshal.Read<uint>(record);
-				var action = MemoryMarshal.Read<uint>(record[4..]);
-				var nameLength = MemoryMarshal.Read<uint>(record[8..]);
-				result.Add((action, new string(MemoryMarshal.Cast<byte, char>(record.Slice(12, (int)nameLength)))));
+				uint nextEntryOffset = BinaryPrimitives.ReadUInt32LittleEndian(buffer);
+				uint action = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(4));
+				uint fileNameLength = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(8));
+				if (fileNameLength == 0 || (fileNameLength & 1) != 0 || fileNameLength > buffer.Length - headerSize)
+					return null;
+
+				// A malformed record invalidates the entire batch, including earlier rename pairs.
+				if (nextEntryOffset != 0 && (nextEntryOffset < headerSize + fileNameLength || nextEntryOffset > buffer.Length - headerSize))
+					return null;
+
+				string fileName = new(MemoryMarshal.Cast<byte, char>(buffer.Slice(headerSize, (int)fileNameLength)));
+				changes.Add((action, fileName));
 
 				if (nextEntryOffset == 0)
-					return result;
+					return changes;
 
-				offset += (int)nextEntryOffset;
+				buffer = buffer.Slice((int)nextEntryOffset);
 			}
+
+			return null;
 		}
 
 		// Not a system action, queued by the watcher for the changes it had no notification for
 		private const uint FILE_ACTION_LOST_CHANGES = 0xFFFFFFFE;
-
-		// Changes made while the folder was loading or that overflowed the watcher's buffer raise no notification
-		private void QueueLostChanges(string path)
-		{
-			// A slow share shouldn't be listed a second time
-			if (DriveHelpers.IsNetworkPath(path))
-				return;
-
-			operationQueue.Enqueue((FILE_ACTION_LOST_CHANGES, path));
-			operationEvent.Set();
-		}
 
 		// The watcher of a folder that was left can still queue changes
 		private bool IsShownFolder(string path)
@@ -3412,41 +3438,25 @@ namespace Files.App.ViewModels
 			if (isDisposed)
 				return;
 
-			var hWatchDir = Win32PInvoke.CreateFileFromApp(
-				GitDirectory!,
-				1,
-				1 | 2 | 4,
-				IntPtr.Zero,
-				3,
-				(uint)Win32PInvoke.File_Attributes.BackupSemantics | (uint)Win32PInvoke.File_Attributes.Overlapped,
-				IntPtr.Zero);
-
-			if (hWatchDir.ToInt64() == -1)
+			var cancellationToken = watcherCTS.Token;
+			var hWatchDir = OpenWatchDirectory(GitDirectory!);
+			if (hWatchDir.IsInvalid)
+			{
+				hWatchDir.Dispose();
 				return;
+			}
 
-			gitProcessQueueAction ??= Task.Run(() => ProcessGitChangesQueueAsync(watcherCTS.Token));
+			var gitChangedEvent = gitWatcherEvent ??= new();
+			gitProcessQueueAction ??= Task.Run(() => ProcessGitChangesQueueAsync(gitChangedEvent, cancellationToken));
 
-			var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_CREATION;
+			var notifyFilters = FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_FILE_NAME |
+				FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_CREATION;
 
-			var reader = new DirectoryChangesReader(hWatchDir, true, (uint)notifyFilters, changes =>
-			{
-				// The repository is checked again when more changes occurred than the buffer can hold
-				if (changes.IsEmpty)
-					gitChangesQueue.Enqueue(FILE_ACTION_LOST_CHANGES);
-				else
-					foreach (var (action, _) in ReadChanges(changes))
-						gitChangesQueue.Enqueue(action);
-
-				gitChangedEvent.Set();
-			});
-
-			watcherCTS.Token.Register(() =>
-			{
-				reader.Stop();
-				gitChangesQueue.Clear();
-			});
-
+			// Git only needs a fresh HEAD, including on startup and when notifications are lost.
+			var reader = new DirectoryChangesReader(hWatchDir, true, notifyFilters, _ => gitChangedEvent.Set(), gitChangedEvent.Set);
+			cancellationToken.Register(reader.Stop);
 			reader.Start();
+			gitChangedEvent.Set();
 		}
 
 		private static async Task<bool> WaitForEventAsync(AsyncManualResetEvent resetEvent, int millisecondsTimeout, CancellationToken cancellationToken)
@@ -3458,35 +3468,42 @@ namespace Files.App.ViewModels
 			return true;
 		}
 
-		private async Task ProcessGitChangesQueueAsync(CancellationToken cancellationToken)
+		private async Task ProcessGitChangesQueueAsync(AsyncManualResetEvent gitChangedEvent, CancellationToken cancellationToken)
 		{
 			const int DELAY = 200;
 			var sampler = new IntervalSampler(100);
-			int changes = 0;
+			bool pending = false;
 
 			try
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
 					// Only a pending report needs a wake-up, so an unchanged repository costs no timer
-					if (await WaitForEventAsync(gitChangedEvent, changes != 0 ? DELAY : Timeout.Infinite, cancellationToken))
+					if (await WaitForEventAsync(gitChangedEvent, pending ? DELAY : Timeout.Infinite, cancellationToken))
 					{
 						gitChangedEvent.Reset();
-						while (gitChangesQueue.TryDequeue(out var _))
-							++changes;
+						pending = true;
 					}
 
-					if (changes != 0 && sampler.CheckNow())
+					if (pending && sampler.CheckNow())
 					{
-						await dispatcherQueue.EnqueueOrInvokeAsync(() => GitDirectoryUpdated?.Invoke(null, null!));
-						changes = 0;
+						await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+						{
+							if (!isDisposed && !cancellationToken.IsCancellationRequested)
+								GitDirectoryUpdated?.Invoke(this, EventArgs.Empty);
+						});
+						pending = false;
 					}
 				}
 			}
-			catch { }
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
 		}
 
-		private async Task ProcessOperationQueueAsync(CancellationToken cancellationToken, bool hasSyncStatus)
+		private async Task ProcessOperationQueueAsync(
+			ConcurrentQueue<(uint Action, string FileName)> operationQueue,
+			AsyncManualResetEvent operationEvent,
+			CancellationToken cancellationToken,
+			bool hasSyncStatus)
 		{
 			const uint FILE_ACTION_ADDED = 0x00000001;
 			const uint FILE_ACTION_REMOVED = 0x00000002;
@@ -3772,24 +3789,27 @@ namespace Files.App.ViewModels
 			enumFolderSemaphore.Release();
 		}
 
+		private static unsafe FindCloseSafeHandle FindFirstFileExWithData(string path, FIND_FIRST_EX_FLAGS flags, out WIN32_FIND_DATAW findData)
+		{
+			WIN32_FIND_DATAW data = default;
+			var handle = PInvoke.FindFirstFileEx(path, FINDEX_INFO_LEVELS.FindExInfoBasic, &data, FINDEX_SEARCH_OPS.FindExSearchNameMatch, flags);
+			findData = handle.IsInvalid ? default : data;
+			return handle;
+		}
+
 		private async Task<ListedItem?> AddFileOrFolderAsync(string fileOrFolderPath, CancellationToken cancellationToken = default)
 		{
-			FINDEX_INFO_LEVELS findInfoLevel = FINDEX_INFO_LEVELS.FindExInfoBasic;
-			var additionalFlags = FIND_FIRST_EX_CASE_SENSITIVE;
-
-			IntPtr hFile = FindFirstFileExFromApp(fileOrFolderPath, findInfoLevel, out WIN32_FIND_DATA findData, FINDEX_SEARCH_OPS.FindExSearchNameMatch, IntPtr.Zero,
-												  additionalFlags);
-			if (hFile.ToInt64() == -1)
+			using var hFile = FindFirstFileExWithData(fileOrFolderPath, FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_CASE_SENSITIVE, out var findData);
+			if (hFile.IsInvalid)
 			{
 				// If we cannot find the file (probably since it doesn't exist anymore) simply exit without adding it
 				return null;
 			}
 
-			FindClose(hFile);
-
 			var isSystem = ((FileAttributes)findData.dwFileAttributes & FileAttributes.System) == FileAttributes.System;
 			var isHidden = ((FileAttributes)findData.dwFileAttributes & FileAttributes.Hidden) == FileAttributes.Hidden;
-			var startWithDot = findData.cFileName.StartsWith('.');
+			string fileName = findData.cFileName.ToString();
+			var startWithDot = fileName.StartsWith('.');
 			if ((isHidden &&
 			   (!UserSettingsService.FoldersSettingsService.ShowHiddenItems ||
 			   (isSystem && !UserSettingsService.FoldersSettingsService.ShowProtectedSystemFiles))) ||
@@ -3806,9 +3826,9 @@ namespace Files.App.ViewModels
 
 			// FILE_ATTRIBUTE_DIRECTORY
 			if ((findData.dwFileAttributes & 0x10) > 0)
-				listedItem = await Win32StorageEnumerator.GetFolder(findData, parentPath, IsValidGitDirectory, addFilesCTS.Token);
+				listedItem = await Win32StorageEnumerator.GetFolder(findData, parentPath, fileName, IsValidGitDirectory, addFilesCTS.Token);
 			else
-				listedItem = await Win32StorageEnumerator.GetFile(findData, parentPath, IsValidGitDirectory, addFilesCTS.Token);
+				listedItem = await Win32StorageEnumerator.GetFile(findData, parentPath, fileName, IsValidGitDirectory, addFilesCTS.Token);
 
 			if (listedItem is null)
 				return null;
