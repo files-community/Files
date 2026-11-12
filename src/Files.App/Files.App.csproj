@@ -1,7 +1,7 @@
 ﻿<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Sdk Name="PublishWithSatoriGC" Version="10.0.15-satori.42242472690.2" />
+    <Sdk Name="PublishWithSatoriGC" Version="11.0.2-satori.50427786344.1" />
 
     <PropertyGroup>
         <EnableMsixTooling>true</EnableMsixTooling>
@@ -197,6 +197,15 @@
         <ItemGroup>
             <_FilesAppServerPackageFile Include="$(FilesAppServerPublishDir)**\*" Exclude="$(FilesAppServerPublishDir)**\*.winmd;$(FilesAppServerPublishDir)**\*.pdb" />
             <AppxPackagePayload Include="@(_FilesAppServerPackageFile)" TargetPath="Files.App.Server\%(RecursiveDir)%(Filename)%(Extension)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- .NET 11 splits the Native AOT exclusions consumed by the MSIX targets. -->
+    <Target Name="PrepareNativeAotMsixExclusions" BeforeTargets="WinAppSdkRemoveLinkedFilesFromPayload" Condition="'$(PublishAot)' == 'true' and '$(IncludePublishItemsOutputGroup)' == 'true'">
+        <ItemGroup>
+            <_AssembliesToSkipPublish Include="@(_RuntimePackFilesToSkipPublish);@(_IlcManagedInputAssemblies)" />
+            <!-- Keep the native PDB when both builds target Files.pdb. -->
+            <PackagingOutputs Remove="@(_DebugSymbolsProjectOutputGroupOutput->'%(FinalOutputPath)')" />
         </ItemGroup>
     </Target>
 </Project>
