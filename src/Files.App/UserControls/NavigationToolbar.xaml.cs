@@ -525,8 +525,11 @@ namespace Files.App.UserControls
 		private string GetDefaultPathText()
 		{
 			var workingDirectory = ContentPageContext.ShellPage?.ShellViewModel?.WorkingDirectory;
-			return string.IsNullOrEmpty(workingDirectory)
-				? Constants.UserEnvironmentPaths.HomePath
+			if (string.IsNullOrEmpty(workingDirectory))
+				return Constants.UserEnvironmentPaths.HomePath;
+
+			return ShellHelpers.IsSupportedShellPath(workingDirectory)
+				? ShellHelpers.GetShellNameFromPath(workingDirectory)
 				: workingDirectory;
 		}
 
