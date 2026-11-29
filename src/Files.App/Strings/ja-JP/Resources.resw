@@ -340,10 +340,10 @@
     <value>システムテーマ</value>
   </data>
   <data name="LightThemeLabel" xml:space="preserve">
-    <value>Light Theme</value>
+    <value>ライトテーマ</value>
   </data>
   <data name="DarkThemeLabel" xml:space="preserve">
-    <value>Dark Theme</value>
+    <value>ダークテーマ</value>
   </data>
   <data name="UseSystemSetting" xml:space="preserve">
     <value>システム設定を使用</value>
@@ -397,7 +397,7 @@
     <value>このアイテムにアクセスするためにはドライブを挿入してください。</value>
   </data>
   <data name="DriveUnpluggedDialogTitle" xml:space="preserve">
-    <value>Drive unplugged</value>
+    <value>ドライブが取り外されました</value>
   </data>
   <data name="FileNotFoundDialogText" xml:space="preserve">
     <value>このファイルは移動または削除された可能性があります。</value>
@@ -418,7 +418,7 @@
     <value>このフォルダーを削除しましたか？</value>
   </data>
   <data name="FileInUseByDialogText" xml:space="preserve">
-    <value>The file you are attempting to access is currently being used by {0}</value>
+    <value>アクセスしようとしているファイルは {0} によって現在使用されています</value>
   </data>
   <data name="FileInUseDialogText" xml:space="preserve">
     <value>The file you are attempting to access is currently being used by another application</value>
