@@ -4895,54 +4895,54 @@
     <value>Año de creación</value>
   </data>
   <data name="CustomizeColumns" xml:space="preserve">
-    <value>Choose columns</value>
+    <value>Seleccionar columnas</value>
   </data>
   <data name="CustomizeColumnsDescription" xml:space="preserve">
-    <value>Choose columns to add to the view</value>
+    <value>Seleccionar columnas para añadir a la vista</value>
   </data>
   <data name="SearchColumns" xml:space="preserve">
-    <value>Find a column</value>
+    <value>Buscar columna</value>
   </data>
   <data name="Column" xml:space="preserve">
-    <value>Column</value>
+    <value>Columna</value>
   </data>
   <data name="Sorting" xml:space="preserve">
-    <value>Sorting</value>
+    <value>Ordenando</value>
   </data>
   <data name="MoreColumnsEllipsis" xml:space="preserve">
-    <value>More columns…</value>
+    <value>Más columnas…</value>
   </data>
   <data name="Select" xml:space="preserve">
     <value>Selección</value>
   </data>
   <data name="ChooseGrouping" xml:space="preserve">
-    <value>Choose grouping</value>
+    <value>Agrupar por</value>
   </data>
   <data name="ChooseGroupingDescription" xml:space="preserve">
-    <value>Choose a category to use for grouping</value>
+    <value>Elegir un criterio de agrupación</value>
   </data>
   <data name="SearchGroupingCategories" xml:space="preserve">
-    <value>Find a grouping category</value>
+    <value>Buscar un criterio de agrupación</value>
   </data>
   <data name="ChooseSorting" xml:space="preserve">
-    <value>Choose sorting</value>
+    <value>Ordenar por</value>
   </data>
   <data name="ChooseSortingDescription" xml:space="preserve">
-    <value>Choose a category to use for sorting</value>
+    <value>Elegir un criterio de ordenación</value>
   </data>
   <data name="SearchSortingCategories" xml:space="preserve">
-    <value>Find a sorting category</value>
+    <value>Buscar un criterio de ordenación</value>
   </data>
   <data name="MoreSortOptionsEllipsis" xml:space="preserve">
-    <value>More sort options…</value>
+    <value>Más opciones de ordenación…</value>
   </data>
   <data name="MoreGroupsEllipsis" xml:space="preserve">
-    <value>More groups…</value>
+    <value>Más grupos…</value>
   </data>
   <data name="Storage" xml:space="preserve">
-    <value>Storage</value>
+    <value>Almacenamiento</value>
   </data>
   <data name="Other" xml:space="preserve">
-    <value>Other</value>
+    <value>Otros</value>
   </data>
 </root>
