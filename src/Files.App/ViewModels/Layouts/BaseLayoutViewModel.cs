@@ -293,14 +293,14 @@ namespace Files.App.ViewModels.Layouts
 			}
 		}
 
-		// Dragged data can carry a malformed URI; GetUriAsync throws UriFormatException for it.
+		// Dragged data can carry a malformed URI or advertise one it can't deliver; GetUriAsync throws for both.
 		private static async Task<Uri?> TryGetUriAsync(DataPackageView dataView)
 		{
 			try
 			{
 				return await dataView.GetUriAsync();
 			}
-			catch (UriFormatException)
+			catch (Exception ex) when (ex is UriFormatException or COMException)
 			{
 				return null;
 			}
