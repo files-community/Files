@@ -23,7 +23,12 @@ namespace Files.App.ViewModels.Previews
 		public override async Task<List<FileProperty>> LoadPreviewAndDetailsAsync()
 		{
 			var text = await ReadFileAsTextAsync(PreviewFile);
-			TextValue = EscapeRawHtml(text.Left(Constants.PreviewPane.TextCharacterLimit));
+			var markdown = EscapeRawHtml(text.Left(Constants.PreviewPane.TextCharacterLimit));
+
+			// Markdown that Markdig rejects would otherwise throw inside MarkdownTextBlock during layout
+			Markdig.Markdown.Parse(markdown);
+
+			TextValue = markdown;
 
 			return [];
 		}
