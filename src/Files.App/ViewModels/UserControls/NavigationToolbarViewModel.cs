@@ -29,19 +29,6 @@ namespace Files.App.ViewModels.UserControls
 		public const string OmnibarPaletteModeName = "OmnibarCommandPaletteMode";
 		public const string OmnibarSearchModeName = "OmnibarSearchMode";
 
-		private static readonly (string ResourceKey, string Path)[] KnownFolders =
-		[
-			(Strings.RecycleBin, Constants.UserEnvironmentPaths.RecycleBinPath),
-			(Strings.ThisPC, Constants.UserEnvironmentPaths.MyComputerPath),
-			(Strings.Network, Constants.UserEnvironmentPaths.NetworkFolderPath),
-			(Strings.Desktop, Constants.UserEnvironmentPaths.DesktopPath),
-			(Strings.Downloads, Constants.UserEnvironmentPaths.DownloadsPath),
-			(Strings.Documents, Constants.UserEnvironmentPaths.DocumentsPath),
-			(Strings.Pictures, Constants.UserEnvironmentPaths.PicturesPath),
-			(Strings.Music, Constants.UserEnvironmentPaths.MusicPath),
-			(Strings.Videos, Constants.UserEnvironmentPaths.VideosPath),
-		];
-
 		// Dependency injections
 
 		private readonly IUserSettingsService UserSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
@@ -691,10 +678,10 @@ namespace Files.App.ViewModels.UserControls
 				SavePathToHistory("Settings");
 				shellPage.NavigateToSettings();
 			}
-			else if (KnownFolders.FirstOrDefault(x => normalizedInput.Equals(x.ResourceKey.GetLocalizedResource(), StringComparison.OrdinalIgnoreCase)).Path is { } knownFolderPath)
+			else if (ShellHelpers.TryGetShellPathFromName(normalizedInput, out var shellPath))
 			{
-				SavePathToHistory(knownFolderPath);
-				shellPage.NavigateToPath(knownFolderPath);
+				SavePathToHistory(shellPath);
+				shellPage.NavigateToPath(shellPath);
 			}
 			else
 			{
@@ -1163,12 +1150,17 @@ namespace Files.App.ViewModels.UserControls
 
 				// If the current input is special, populate navigation history instead.
 				if (string.IsNullOrWhiteSpace(pathText) ||
-					pathText is "Home" or "ReleaseNotes" or "Settings")
+					pathText is "Home" or "ReleaseNotes" or "Settings" ||
+					ShellHelpers.TryGetShellPathFromName(pathText, out _))
 				{
 					// Load previously entered path
 					if (UserSettingsService.GeneralSettingsService.PathHistoryList is { } pathHistoryList)
 					{
-						newSuggestions.AddRange(pathHistoryList.Select(x => new OmnibarPathModeSuggestionModel(x, x)));
+						newSuggestions.AddRange(pathHistoryList.Select(x =>
+						{
+							var name = ShellHelpers.IsSupportedShellPath(x) ? ShellHelpers.GetShellNameFromPath(x) : x;
+							return new OmnibarPathModeSuggestionModel(name, name);
+						}));
 					}
 				}
 				else if (FolderAliasHelpers.IsAliasQuery(pathText))

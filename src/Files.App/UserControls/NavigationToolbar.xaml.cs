@@ -116,7 +116,9 @@ namespace Files.App.UserControls
 				if (item.Parameter is not NavigationArguments args || args.NavPathParam is null)
 					continue;
 
-				var fileName = SystemIO.Path.GetFileName(args.NavPathParam);
+				var fileName = ShellHelpers.IsSupportedShellPath(args.NavPathParam)
+					? ShellHelpers.GetShellNameFromPath(args.NavPathParam)
+					: SystemIO.Path.GetFileName(args.NavPathParam);
 
 				// The fileName is empty if the path is (root) drive path
 				if (string.IsNullOrEmpty(fileName))

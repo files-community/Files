@@ -202,14 +202,6 @@ namespace Files.App
 
 			public static readonly string DownloadsPath = Windows.Storage.UserDataPaths.GetDefault().Downloads;
 
-			public static readonly string DocumentsPath = Windows.Storage.UserDataPaths.GetDefault().Documents;
-
-			public static readonly string PicturesPath = Windows.Storage.UserDataPaths.GetDefault().Pictures;
-
-			public static readonly string MusicPath = Windows.Storage.UserDataPaths.GetDefault().Music;
-
-			public static readonly string VideosPath = Windows.Storage.UserDataPaths.GetDefault().Videos;
-
 			public static readonly string LocalAppDataPath = Windows.Storage.UserDataPaths.GetDefault().LocalAppData;
 
 			// Currently is the command to open the folder from cmd ("cmd /c start Shell:RecycleBinFolder")
