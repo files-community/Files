@@ -3274,16 +3274,31 @@ namespace Files.App.ViewModels
 											operationQueue.TryDequeue(out _);
 											var newPath = nextOp.FileName;
 											var oldPath = operation.FileName;
+											var newExtension = Path.GetExtension(newPath);
+											var isFile = renamed.PrimaryItemAttribute == StorageItemTypes.File || renamed.IsArchive;
+											var isExtensionChanged = isFile && !newExtension.Equals(Path.GetExtension(oldPath), StringComparison.OrdinalIgnoreCase);
+											var newTypeName = isExtensionChanged ? FileTypesHelper.GetLocalizedTypeName(newExtension) : null;
+
 											await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 											{
 												renamed.ItemPath = newPath;
 												renamed.ItemNameRaw = Path.GetFileName(newPath);
-												if (renamed.PrimaryItemAttribute == StorageItemTypes.File)
-													renamed.FileExtension = Path.GetExtension(newPath);
+												if (isFile)
+													renamed.FileExtension = newExtension;
+
+												if (isExtensionChanged)
+													renamed.ItemType = string.IsNullOrEmpty(newTypeName) ? $"{newExtension.Trim('.')} {Strings.File.GetLocalizedResource()}".Trim() : newTypeName;
 
 												foreach (var adsItem in filesAndFolders.OfType<AlternateStreamItem>().Where(x => x.MainStreamPath.Equals(oldPath, StringComparison.OrdinalIgnoreCase)))
 													adsItem.ItemPath = $"{newPath}:{adsItem.ItemNameRaw}";
 											});
+
+											// The icon, size and extended properties depend on the extension
+											if (isExtensionChanged)
+											{
+												updateQueue.Enqueue(newPath);
+												_ = LoadExtendedItemPropertiesAsync(renamed);
+											}
 										}
 										else
 										{
