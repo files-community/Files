@@ -31,6 +31,7 @@ namespace Files.App.Controls
 		private string _userInput = string.Empty;
 		private OmnibarTextChangeReason _textChangeReason = OmnibarTextChangeReason.None;
 		private bool _placeCaretAtEndOnFocus;
+		private bool _isFocusInFlyout;
 
 		private WeakReference<UIElement?> _previouslyFocusedElement = new(null);
 
@@ -89,6 +90,7 @@ namespace Files.App.Controls
 			// handledEventsToo: Uno's TextBox marks Enter as handled before this handler runs, which swallowed query submission.
 			_textBox.AddHandler(KeyDownEvent, new Microsoft.UI.Xaml.Input.KeyEventHandler(AutoSuggestBox_KeyDown), true);
 			_textBox.TextChanged += AutoSuggestBox_TextChanged;
+			_textBox.Loaded += (_, _) => ApplyClearButtonToolTip();
 			_textBoxSuggestionsPopup.GettingFocus += AutoSuggestBoxSuggestionsPopup_GettingFocus;
 			_textBoxSuggestionsPopup.Opened += AutoSuggestBoxSuggestionsPopup_Opened;
 			_textBoxSuggestionsListView.ItemClick += AutoSuggestBoxSuggestionsListView_ItemClick;
@@ -98,6 +100,28 @@ namespace Files.App.Controls
 			_textBoxSuggestionsContainerBorder.Width = ActualWidth;
 
 			GlobalHelper.WriteDebugStringForOmnibar("The template and the events have been initialized.");
+		}
+
+		private void ApplyClearButtonToolTip()
+		{
+			if (_textBox is not null && FindDescendant(_textBox, "DeleteButton") is { } button)
+				ToolTipService.SetToolTip(button, ClearButtonToolTip);
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		private static FrameworkElement? FindDescendant(DependencyObject parent, string name)
+		{
+			for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+			{
+				var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+				if (child is FrameworkElement element && element.Name == name)
+					return element;
+
+				if (FindDescendant(child, name) is { } descendant)
+					return descendant;
+			}
+
+			return null;
 		}
 
 		public void PopulateModes()
@@ -165,6 +189,9 @@ namespace Files.App.Controls
 
 			// Set the correct AutoSuggestBox cursor position
 			AutoSuggestBoxPadding = new(leftPadding, 0, rightPadding, 0);
+
+			// The clear button of the last mode sits at the rounded end of the bar
+			VisualStateManager.GoToState(_textBox, itemIndex == itemCount - 1 ? "DeleteButtonCornersRounded" : "DeleteButtonCornersDefault", false);
 
 			_textChangeReason = OmnibarTextChangeReason.ProgrammaticChange;
 			ChangeTextBoxText(newMode.Text ?? string.Empty);

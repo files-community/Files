@@ -175,9 +175,7 @@ namespace Files.App.ViewModels.UserControls
 				case nameof(IContentPageContext.Folder):
 				case nameof(IContentPageContext.SelectedItem):
 
-					ListedItem? tempSelectedItem = null;
-					if (contentPageContext.SelectedItems.Count == 1)
-						tempSelectedItem = contentPageContext.SelectedItems.First();
+					var tempSelectedItem = contentPageContext.SelectedItem;
 
 					// Stop the current preview (e.g. media playback) right away; only loading the next one is debounced
 					if (!Equals(tempSelectedItem, SelectedItem))
@@ -186,7 +184,9 @@ namespace Files.App.ViewModels.UserControls
 					// Don't update preview pane when the selected item changes too frequently
 					const int delayBeforeUpdatingPreviewPane = 100;
 					await Task.Delay(delayBeforeUpdatingPreviewPane);
-					if (tempSelectedItem is not null && !tempSelectedItem.Equals(contentPageContext.SelectedItem))
+
+					// Skip if the selection changed while waiting (e.g. right-click clears then adds the item)
+					if (tempSelectedItem != contentPageContext.SelectedItem)
 						return;
 
 					SelectedItem = tempSelectedItem;
