@@ -683,7 +683,7 @@ namespace Files.App.Utils.Storage
 			{
 				var win32proc = processes.Select(x => new Win32Process()
 				{
-					Name = x.ProcessName,
+					Name = SafetyExtensions.IgnoreExceptions(() => x.ProcessName),
 					Pid = x.Id,
 					FileName = SafetyExtensions.IgnoreExceptions(() => x.MainModule?.FileName),
 					AppName = SafetyExtensions.IgnoreExceptions(() => x.MainModule?.FileVersionInfo?.FileDescription)
