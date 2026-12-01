@@ -15,7 +15,9 @@
           ({ lib, stdenv, fetchurl, autoPatchelfHook, makeWrapper
            , fontconfig, freetype, libGL, libx11, libxcursor, libxrandr, libxi, libxext
            , wayland, libxkbcommon
-           , icu, openssl, zlib, krb5, glib, enableRootActions ? false }:
+           , icu, openssl, zlib, krb5, glib
+           , mpv-unwrapped, webkitgtk_4_1, gtk3, cairo, bubblewrap, xdg-dbus-proxy
+           , enableRootActions ? false }:
             let
               # version and both hashes are rewritten by scripts/linux/update-nix-flake.sh
               version = "0.1.0-alpha8";
@@ -33,6 +35,7 @@
                 fontconfig freetype libGL libx11 libxcursor libxrandr libxi libxext
                 wayland libxkbcommon
                 icu openssl zlib krb5 glib
+                mpv-unwrapped webkitgtk_4_1 gtk3 cairo
               ];
               id = "io.github.memergamer.LinuxFiles";
             in
@@ -77,7 +80,9 @@
                   touch $out/lib/linuxfiles/.root-actions-disabled
                 ''}
                 # No library environment: it would leak into programs the app starts.
-                makeWrapper $out/lib/linuxfiles/Files $out/bin/files
+                # The HTML snapshot helper checks that both sandbox tools are on PATH.
+                makeWrapper $out/lib/linuxfiles/Files $out/bin/files \
+                  --suffix PATH : "${lib.makeBinPath [ bubblewrap xdg-dbus-proxy ]}"
 
                 install -Dm644 packaging/linux/${id}.desktop $out/share/applications/${id}.desktop
                 install -Dm644 packaging/linux/${id}.metainfo.xml $out/share/metainfo/${id}.metainfo.xml
