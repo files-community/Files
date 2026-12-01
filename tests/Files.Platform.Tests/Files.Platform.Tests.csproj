@@ -16,6 +16,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <PackageReference Include="Uno.WinRT" />
         <PackageReference Include="UTF.Unknown" />
         <PackageReference Include="ColorCode.Core" />
         <PackageReference Include="TagLibSharp" />
@@ -34,6 +35,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="../../src/Files.App.Controls/DragDrop/FileDragActions.cs" Link="DragDrop/FileDragActions.cs" />
         <Compile Include="../../src/Files.App.UnoVirtualization/GroupedWrapLayout.cs" Link="Listing/GroupedWrapLayout.cs" />
         <Compile Include="../../src/Files.App/ViewModels/UserControls/Previews/PreviewTextReader.cs" Link="Previews/PreviewTextReader.cs" />
         <Compile Include="../../src/Files.App/ViewModels/UserControls/Previews/CodeLanguageMap.cs" Link="Previews/CodeLanguageMap.cs" />

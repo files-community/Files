@@ -69,8 +69,13 @@ Verified with a LinuxFiles build using `-p:FilesUnoX11NativeDrag=true` and the b
 The same Uno branch fixes drops *into* Files from Wayland-native apps under XWayland (broken in alpha7 too): Uno's selection readers
 threw away the host window's other X events while waiting for data, so KWin's `XdndDrop`/`XdndPosition` could be lost, after which
 KWin waited for an answer forever and ignored the window for later drags. `XdndFinished` now also waits for the drop handlers.
-Verified in a fresh nested KWin: Dolphin to the file list and onto a folder, repeated drops, Escape. Note that Files performs the
-operation it accepted in DragOver (move within a file system) even when the source requested a copy; that is Files' own drop logic.
+Verified in a fresh nested KWin: Dolphin to the file list and onto a folder, repeated drops, Escape.
+
+For incoming folder drops, Files uses the source's explicit copy or move request when the host exposes it, or a single
+allowed action when the source offers only one. When both copy and move are offered without a request, Files defaults to
+copy. The pinned X11 host keeps the `XdndPosition` request private, so an XDND move request can appear as an ambiguous
+copy-or-move offer. The Wayland host exposes the offered `wl_data_offer.source_actions` mask and negotiates the action
+accepted by Files. Ctrl and Shift override the default where the host reports the modifier and offers the selected action.
 
 To trace a drag on a real desktop: `UNO_X11_DND_LOG=/tmp/xdnd.log` makes Uno's X11 host append every XDND message it sends and
 receives (both directions) to that file.

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation and Contributors.
 // Licensed under the MIT License.
 
+using Files.App.Controls.DragDrop;
 using CommunityToolkit.WinUI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
@@ -259,6 +260,7 @@ namespace Files.App.Controls
 			if (Item?.Path is not string dragPath || !Path.IsPathRooted(dragPath))
 				return;
 
+			args.Data.Properties[FileDragActions.InternalDragProperty] = true;
 			args.Data.SetData(StandardDataFormats.Text, dragPath);
 			args.Data.RequestedOperation = DataPackageOperation.Move | DataPackageOperation.Copy | DataPackageOperation.Link;
 			args.Data.SetDataProvider(StandardDataFormats.StorageItems, async request =>

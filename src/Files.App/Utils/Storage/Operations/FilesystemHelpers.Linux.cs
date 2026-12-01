@@ -1,7 +1,9 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.App.Controls.DragDrop;
 using Files.Platform.Linux.Clipboard;
+using Microsoft.UI.Xaml;
 using Microsoft.Extensions.Logging;
 using System.IO;
 using Windows.ApplicationModel.DataTransfer;
@@ -10,6 +12,25 @@ namespace Files.App.Utils.Storage
 {
 	public sealed partial class FilesystemHelpers
 	{
+		internal static void SetFolderDropOperation(DragEventArgs e, string folderName, bool defaultToMove, bool copyFromArchive = false)
+		{
+			var isInternal = e.DataView.Properties.TryGetValue(FileDragActions.InternalDragProperty, out var value) && value is true;
+			var operation = FileDragActions.ChooseFolderOperation(e.DataView.RequestedOperation, e.AllowedOperations, e.Modifiers,
+				isInternal, defaultToMove, copyFromArchive);
+			e.AcceptedOperation = operation;
+			e.DragUIOverride.IsCaptionVisible = operation != DataPackageOperation.None;
+			if (operation == DataPackageOperation.None)
+				return;
+
+			var caption = operation switch
+			{
+				DataPackageOperation.Copy => Strings.CopyToFolderCaptionText,
+				DataPackageOperation.Link => Strings.LinkToFolderCaptionText,
+				_ => Strings.MoveToFolderCaptionText,
+			};
+			e.DragUIOverride.Caption = string.Format(caption.GetLocalizedResource(), folderName);
+		}
+
 		public static bool HasDraggedStorageItems(DataPackageView packageView)
 			=> packageView is not null && (packageView.Contains(StandardDataFormats.StorageItems) || packageView.Contains(ClipboardFormats.UriList));
 

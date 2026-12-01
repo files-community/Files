@@ -1305,48 +1305,17 @@ namespace Files.App.ViewModels.UserControls
 				}
 				else
 				{
-					string captionText;
-					DataPackageOperation operationType;
 					if (path.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal))
 					{
-						captionText = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						// Some applications such as Edge can't raise the drop event by the Move flag (#14008), so we set the Copy flag as well.
-						operationType = DataPackageOperation.Move | DataPackageOperation.Copy;
-					}
-					else if (rawEvent.Modifiers.HasFlag(DragDropModifiers.Alt) || rawEvent.Modifiers.HasFlag(DragDropModifiers.Control | DragDropModifiers.Shift))
-					{
-						captionText = string.Format(Strings.LinkToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						operationType = DataPackageOperation.Link;
-					}
-					else if (rawEvent.Modifiers.HasFlag(DragDropModifiers.Control))
-					{
-						captionText = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						operationType = DataPackageOperation.Copy;
-					}
-					else if (rawEvent.Modifiers.HasFlag(DragDropModifiers.Shift))
-					{
-						captionText = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						// Some applications such as Edge can't raise the drop event by the Move flag (#14008), so we set the Copy flag as well.
-						operationType = DataPackageOperation.Move | DataPackageOperation.Copy;
-					}
-					else if (storageItems.Any(x => x.IsArchiveMember())
-						|| ZipStorageFolder.IsZipPath(locationItem.Path))
-					{
-						captionText = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						operationType = DataPackageOperation.Copy;
-					}
-					else if (locationItem.IsDefaultLocation || storageItems.AreItemsInSameDrive(locationItem.Path!))
-					{
-						captionText = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						// Some applications such as Edge can't raise the drop event by the Move flag (#14008), so we set the Copy flag as well.
-						operationType = DataPackageOperation.Move | DataPackageOperation.Copy;
+						var caption = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
+						CompleteDragEventArgs(rawEvent, caption, DataPackageOperation.Move | DataPackageOperation.Copy);
 					}
 					else
 					{
-						captionText = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), locationItem.Text);
-						operationType = DataPackageOperation.Copy;
+						Utils.Storage.FilesystemHelpers.SetFolderDropOperation(rawEvent, locationItem.Text,
+							locationItem.IsDefaultLocation || storageItems.AreItemsInSameDrive(locationItem.Path!),
+							storageItems.Any(x => x.IsArchiveMember()) || ZipStorageFolder.IsZipPath(locationItem.Path));
 					}
-					CompleteDragEventArgs(rawEvent, captionText, operationType);
 				}
 			}
 		}
@@ -1373,36 +1342,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 			else
 			{
-				string captionText;
-				DataPackageOperation operationType;
-				if (args.RawEvent.Modifiers.HasFlag(DragDropModifiers.Alt) || args.RawEvent.Modifiers.HasFlag(DragDropModifiers.Control | DragDropModifiers.Shift))
-				{
-					captionText = string.Format(Strings.LinkToFolderCaptionText.GetLocalizedResource(), driveItem.Text);
-					operationType = DataPackageOperation.Link;
-				}
-				else if (args.RawEvent.Modifiers.HasFlag(DragDropModifiers.Control))
-				{
-					captionText = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), driveItem.Text);
-					operationType = DataPackageOperation.Copy;
-				}
-				else if (args.RawEvent.Modifiers.HasFlag(DragDropModifiers.Shift))
-				{
-					captionText = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), driveItem.Text);
-					// Some applications such as Edge can't raise the drop event by the Move flag (#14008), so we set the Copy flag as well.
-					operationType = DataPackageOperation.Move | DataPackageOperation.Copy;
-				}
-				else if (storageItems.AreItemsInSameDrive(drivePath))
-				{
-					captionText = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), driveItem.Text);
-					// Some applications such as Edge can't raise the drop event by the Move flag (#14008), so we set the Copy flag as well.
-					operationType = DataPackageOperation.Move | DataPackageOperation.Copy;
-				}
-				else
-				{
-					captionText = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), driveItem.Text);
-					operationType = DataPackageOperation.Copy;
-				}
-				CompleteDragEventArgs(args.RawEvent, captionText, operationType);
+				Utils.Storage.FilesystemHelpers.SetFolderDropOperation(args.RawEvent, driveItem.Text, storageItems.AreItemsInSameDrive(drivePath));
 			}
 		}
 
