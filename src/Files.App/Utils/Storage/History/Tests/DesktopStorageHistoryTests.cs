@@ -67,7 +67,7 @@ namespace Files.App.Utils.Storage
 			Assert.HasCount(1, history.Destination);
 			Assert.AreEqual(destination, history.Destination[0].Path);
 			Assert.IsInstanceOfType<StorableWithPath>(history.Destination[0]);
-			Assert.IsNull(history.Destination[0].Item);
+			Assert.IsNull(history.Destination[0].Storable);
 			return history;
 		}
 

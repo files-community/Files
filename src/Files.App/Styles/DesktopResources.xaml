@@ -344,7 +344,7 @@
 		</ResourceDictionary>
 		<ResourceDictionary x:Key="HighContrast">
 			<SolidColorBrush x:Key="Files.Details.ForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
-			<SolidColorBrush x:Key="Files.Linux.FlyoutSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+			<SolidColorBrush x:Key="Files.Desktop.FlyoutSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
 		</ResourceDictionary>
 	</ResourceDictionary.ThemeDictionaries>
 

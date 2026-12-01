@@ -15,8 +15,8 @@ namespace Files.Platform.Linux.Launching
 	{
 		/// <summary>
 		/// Installs the hook. The shared POSIX helper has no reference back to this assembly, so this
-		/// must run before anything can start a child process; <c>AddLinuxPlatform</c> calls it while
-		/// the container is being configured.
+		/// must run before anything can start a child process. Startup installs it before platform
+		/// initialization, and <c>AddLinuxPlatform</c> also installs it for other consumers.
 		/// </summary>
 		internal static void Register()
 			=> TracedProcess.PrepareStartInfo = info =>
