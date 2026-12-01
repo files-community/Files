@@ -164,7 +164,7 @@ namespace Files.App.Views.Shells
 				ItemDisplayFrame.CurrentSourcePageType == typeof(GridLayoutPage))
 			{
 				// Reset DataGrid Rows that may be in "cut" command mode
-				ContentPage!.ResetItemOpacity();
+				ContentPage?.ResetItemOpacity();
 			}
 
 			var parameters = (e.Parameter as NavigationArguments)!;
