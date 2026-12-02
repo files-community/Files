@@ -34,6 +34,7 @@
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageVersion Include="TagLibSharp" Version="2.3.0" />
     <PackageVersion Include="Krafs.Publicizer" Version="2.3.0" />
+    <PackageVersion Include="Uno.WinRT" Version="6.7.135" />
     <PackageVersion Include="Uno.WinUI" Version="6.7.135" />
     <PackageVersion Include="Uno.WinUI.Runtime.Skia.X11" Version="6.7.135" />
     <PackageVersion Include="Uno.Microsoft.Xaml.Behaviors.WinUI.Managed" Version="2.4.2" />

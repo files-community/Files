@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.App.Controls.DragDrop;
 using Files.Platform.Abstractions.Clipboard;
 using Microsoft.Extensions.Logging;
 using System.IO;
@@ -98,6 +99,7 @@ namespace Files.App.Services.Desktop
 		/// </summary>
 		public static void StartDrag(DataPackage data, IEnumerable<string?> paths)
 		{
+			data.Properties[FileDragActions.InternalDragProperty] = true;
 			if (!HostDragsToOtherApps)
 			{
 				StartExternalDrag(paths);

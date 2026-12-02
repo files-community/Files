@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.App.Controls.DragDrop;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
@@ -56,6 +57,7 @@ namespace Files.App.UserControls.Widgets
 				dataPackage.SetStorageItems(storageItems);
 				e.Data.SetDataProvider(StandardDataFormats.StorageItems, request => request.SetData(storageItems));
 
+				e.Data.Properties[FileDragActions.InternalDragProperty] = true;
 				e.Data.RequestedOperation = DataPackageOperation.Move | DataPackageOperation.Copy | DataPackageOperation.Link;
 			}
 		}
