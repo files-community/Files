@@ -32,12 +32,21 @@ namespace Files.Platform.Tests.SystemIntegration
 				if (string.IsNullOrEmpty(candidate) || !System.IO.Path.IsPathRooted(candidate) || !Directory.Exists(candidate) || Encoding.UTF8.GetByteCount(candidate) > MaxBaseBytes)
 					continue;
 
+				var path = System.IO.Path.Combine(candidate, prefix + Guid.NewGuid().ToString("N")[..8]);
 				try
 				{
-					var path = System.IO.Path.Combine(candidate, prefix + Guid.NewGuid().ToString("N")[..8]);
 					Directory.CreateDirectory(path, Private);
-					// CreateDirectory honours the umask; make the mode exact.
-					File.SetUnixFileMode(path, Private);
+					try
+					{
+						// CreateDirectory honours the umask; make the mode exact.
+						File.SetUnixFileMode(path, Private);
+					}
+					catch
+					{
+						try { Directory.Delete(path, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+						throw;
+					}
+
 					return new ShortTempDirectory(path);
 				}
 				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

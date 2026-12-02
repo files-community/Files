@@ -49,6 +49,29 @@ namespace Files.Platform.Tests.SystemIntegration
 			var path = Path.Combine(directory, name); File.WriteAllText(path, contents); return path;
 		}
 
+		private static bool AncestorsSatisfy(string directory, StatxFileOwnershipInspector inspector, uint rootOwner, uint currentUser, bool requireWorldSearchable)
+		{
+			const UnixFileMode AllSearch = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+			const UnixFileMode GroupOtherWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+
+			var current = "/";
+			foreach (var segment in directory.Split('/', StringSplitOptions.RemoveEmptyEntries).Prepend(""))
+			{
+				if (segment.Length > 0)
+					current = current == "/" ? "/" + segment : current + "/" + segment;
+
+				if (!inspector.TryGetInfo(current, out var info) || !info.IsDirectory || info.IsSymbolicLink)
+					return false;
+				if ((info.OwnerUserId != rootOwner && info.OwnerUserId != currentUser)
+					|| ((info.Mode & GroupOtherWrite) != 0 && !(info.OwnerUserId == rootOwner && info.Mode.HasFlag(UnixFileMode.StickyBit))))
+					return false;
+				if (requireWorldSearchable && (info.Mode & AllSearch) != AllSearch)
+					return false;
+			}
+
+			return true;
+		}
+
 		private static string CreateWorldSearchableSharedDirectory(UnixFileMode mode)
 		{
 			var inspector = new StatxFileOwnershipInspector();
@@ -57,14 +80,24 @@ namespace Files.Platform.Tests.SystemIntegration
 
 			foreach (var candidate in new[] { Path.GetTempPath().TrimEnd('/'), "/tmp", "/dev/shm" }.Distinct(StringComparer.Ordinal))
 			{
-				if (string.IsNullOrEmpty(candidate) || !Path.IsPathRooted(candidate) || !AncestorsWorldSearchable(candidate))
+				if (string.IsNullOrEmpty(candidate) || !Path.IsPathRooted(candidate)
+					|| !AncestorsSatisfy(candidate, inspector, rootOwner, currentUser, requireWorldSearchable: true))
 					continue;
 
 				var path = Path.Combine(candidate, "files-elevation-shared-" + Guid.NewGuid().ToString("N"));
 				try
 				{
 					Directory.CreateDirectory(path, mode);
-					File.SetUnixFileMode(path, mode);
+					try
+					{
+						File.SetUnixFileMode(path, mode);
+					}
+					catch
+					{
+						try { Directory.Delete(path, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+						throw;
+					}
+
 					return path;
 				}
 				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -74,29 +107,36 @@ namespace Files.Platform.Tests.SystemIntegration
 
 			Assert.Inconclusive("Requires a writable temporary directory with world-searchable ancestors.");
 			return null!;
+		}
 
-			bool AncestorsWorldSearchable(string directory)
+		private static string FindWritableRootOwnedDirectory()
+		{
+			var inspector = new StatxFileOwnershipInspector();
+			var rootOwner = RootOwner();
+			var currentUser = ProcessIdentityNative.CurrentUserId;
+
+			foreach (var candidate in new[] { Path.GetTempPath().TrimEnd('/'), "/tmp", "/dev/shm" }.Distinct(StringComparer.Ordinal))
 			{
-				const UnixFileMode AllSearch = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
-				const UnixFileMode GroupOtherWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+				if (string.IsNullOrEmpty(candidate) || !Path.IsPathRooted(candidate)
+					|| !AncestorsSatisfy(candidate, inspector, rootOwner, currentUser, requireWorldSearchable: false)
+					|| !inspector.TryGetInfo(candidate, out var info)
+					|| info.OwnerUserId != rootOwner)
+					continue;
 
-				var current = "/";
-				foreach (var segment in directory.Split('/', StringSplitOptions.RemoveEmptyEntries).Prepend(""))
+				var probe = Path.Combine(candidate, "files-probe-" + Guid.NewGuid().ToString("N"));
+				try
 				{
-					if (segment.Length > 0)
-						current = current == "/" ? "/" + segment : current + "/" + segment;
-
-					if (!inspector.TryGetInfo(current, out var info) || !info.IsDirectory || info.IsSymbolicLink)
-						return false;
-					if ((info.OwnerUserId != rootOwner && info.OwnerUserId != currentUser)
-						|| ((info.Mode & GroupOtherWrite) != 0 && !(info.OwnerUserId == rootOwner && info.Mode.HasFlag(UnixFileMode.StickyBit))))
-						return false;
-					if ((info.Mode & AllSearch) != AllSearch)
-						return false;
+					Directory.CreateDirectory(probe);
+					Directory.Delete(probe);
+					return candidate;
 				}
-
-				return true;
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+				}
 			}
+
+			Assert.Inconclusive("Requires a root-owned writable temporary directory.");
+			return null!;
 		}
 
 		[TestMethod]
@@ -316,9 +356,7 @@ namespace Files.Platform.Tests.SystemIntegration
 		[TestMethod]
 		public void RootOwnedDestinationKeepsPrivateOutputModes()
 		{
-			var destination = Path.GetTempPath().TrimEnd('/');
-			Assert.IsTrue(new StatxFileOwnershipInspector().TryGetInfo(destination, out var info));
-			if (info.OwnerUserId == ProcessIdentityNative.CurrentUserId) Assert.Inconclusive("Requires root-owned temporary directory.");
+			var destination = FindWritableRootOwnedDirectory();
 			var name = "files-private-copy-" + Guid.NewGuid().ToString("N");
 			var folder = Directory.CreateDirectory(Path.Combine(source, name)).FullName;
 			FileAt(folder, "a");

@@ -152,45 +152,129 @@ namespace Files.Platform.Tests.SystemIntegration
 		}
 
 		[TestMethod]
-		public async Task RuntimeDirectoryTooLongForASocketFallsBackToAShortPrivateDirectory()
+		public async Task HashedSocketNameFitsWithinLimitAndIsUniquePerRuntimeDirectory()
 		{
 			using var scratch = ShortTempDirectory.Create("fs-");
-			var longDir = Path.Combine(scratch.Path, new string('a', 60), new string('b', 60));
-			Directory.CreateDirectory(longDir, Private);
-			var fallback = Path.Combine(scratch.Path, "fallback");
-			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = longDir, FallbackRuntimeDirectory = fallback };
+			// 70 bytes total: "<scratch>/<pad>" + "/io.github.memergamer.LinuxFiles.sock" (>100),
+			// while "<scratch>/<pad>" + "/f-<16hex>.sock" fits within 100 bytes.
+			var padLen = Math.Max(10, 70 - scratch.Path.Length - 1);
+			var dirA = Path.Combine(scratch.Path, "a" + new string('x', padLen - 1));
+			var dirB = Path.Combine(scratch.Path, "b" + new string('x', padLen - 1));
+			Directory.CreateDirectory(dirA, Private);
+			Directory.CreateDirectory(dirB, Private);
+			const string BusName = "io.github.memergamer.LinuxFiles";
 
+			var (lockA, sockA) = LinuxSingleInstanceService.ResolveSocketPaths(dirA, BusName);
+			var (_, sockB) = LinuxSingleInstanceService.ResolveSocketPaths(dirB, BusName);
+			var (lockASlash, sockASlash) = LinuxSingleInstanceService.ResolveSocketPaths(dirA + "/", BusName);
+
+			Assert.IsLessThanOrEqualTo(100, System.Text.Encoding.UTF8.GetByteCount(sockA));
+			Assert.IsLessThanOrEqualTo(100, System.Text.Encoding.UTF8.GetByteCount(sockB));
+			Assert.AreEqual(dirA, Path.GetDirectoryName(sockA));
+			Assert.AreEqual(dirB, Path.GetDirectoryName(sockB));
+			Assert.AreNotEqual(Path.GetFileName(sockA), Path.GetFileName(sockB), "Hashed socket names must differ across runtime directories.");
+			Assert.AreEqual(lockA, lockASlash);
+			Assert.AreEqual(sockA, sockASlash);
+
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dirA, BusName = BusName };
 			await using var first = new LinuxSingleInstanceService(options);
 			var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
 			first.RequestReceived += (_, r) => received.Enqueue(r);
 			Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+			Assert.IsTrue(File.Exists(sockA), "Socket is created at the hashed path inside the runtime directory.");
 
-			// Still coordinates: the second launch forwards instead of becoming a second primary
 			await using var second = new LinuxSingleInstanceService(options);
 			Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", ["/etc"])));
 			Assert.IsTrue(received.TryDequeue(out var request));
 			Assert.AreEqual("/w", request.WorkingDirectory);
-
-			Assert.AreEqual(Private, File.GetUnixFileMode(fallback) & (UnixFileMode)0x1FF, "The fallback directory is created owner-only.");
-			Assert.AreEqual(0, Directory.GetFileSystemEntries(longDir).Length, "Nothing is created in the oversized directory.");
 		}
 
 		[TestMethod]
-		public async Task UntrustedFallbackDirectoryIsRefusedSoLongRuntimeDirectoryRunsUncoordinated()
+		public async Task DistinctOversizedRuntimeDirectoriesDoNotShareAnEndpoint()
 		{
 			using var scratch = ShortTempDirectory.Create("fs-");
-			var longDir = Path.Combine(scratch.Path, new string('a', 60), new string('b', 60));
-			Directory.CreateDirectory(longDir, Private);
-			var open = Path.Combine(scratch.Path, "open");
-			Directory.CreateDirectory(open, Private | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-			File.SetUnixFileMode(open, Private | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = longDir, FallbackRuntimeDirectory = open };
+			var padLen = Math.Max(10, 70 - scratch.Path.Length - 1);
+			var dirA = Path.Combine(scratch.Path, "a" + new string('y', padLen - 1));
+			var dirB = Path.Combine(scratch.Path, "b" + new string('y', padLen - 1));
+			Directory.CreateDirectory(dirA, Private);
+			Directory.CreateDirectory(dirB, Private);
+
+			var optionsA = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dirA };
+			var optionsB = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dirB };
+
+			await using var primaryA = new LinuxSingleInstanceService(optionsA);
+			var receivedA = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+			primaryA.RequestReceived += (_, r) => receivedA.Enqueue(r);
+			Assert.IsTrue(await primaryA.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/a", [])));
+
+			await using var primaryB = new LinuxSingleInstanceService(optionsB);
+			var receivedB = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+			primaryB.RequestReceived += (_, r) => receivedB.Enqueue(r);
+			Assert.IsTrue(await primaryB.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/b", [])));
+
+			await using var secondA = new LinuxSingleInstanceService(optionsA);
+			Assert.IsFalse(await secondA.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/from-a", [])));
+			await using var secondB = new LinuxSingleInstanceService(optionsB);
+			Assert.IsFalse(await secondB.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/from-b", [])));
+
+			Assert.IsTrue(receivedA.TryDequeue(out var reqA));
+			Assert.AreEqual("/from-a", reqA.WorkingDirectory);
+			Assert.IsTrue(receivedB.TryDequeue(out var reqB));
+			Assert.AreEqual("/from-b", reqB.WorkingDirectory);
+		}
+
+		[TestMethod]
+		public async Task RuntimeDirectoryTooLongEvenForHashedSocketRunsUncoordinated()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var tooLongDir = Path.Combine(scratch.Path, new string('a', 50), new string('b', 50));
+			Directory.CreateDirectory(tooLongDir, Private);
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = tooLongDir };
 
 			await using var first = new LinuxSingleInstanceService(options);
 			Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
 			await using var second = new LinuxSingleInstanceService(options);
 			Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
-			Assert.AreEqual(0, Directory.GetFileSystemEntries(open).Length, "Nothing is created in a directory that other users can enter.");
+			Assert.AreEqual(0, Directory.GetFileSystemEntries(tooLongDir).Length, "Nothing is created when even the hashed socket path exceeds the limit.");
+		}
+
+		[TestMethod]
+		public async Task ClientRefusesServerWithForeignPeerUidBeforeWritingLaunchData()
+		{
+			var dir = NewPrivateDir();
+			try
+			{
+				var ours = ProcessIdentityNative.CurrentUserId;
+				var lockPath = Path.Combine(dir, "io.github.memergamer.LinuxFiles.lock");
+				var socketPath = Path.Combine(dir, "io.github.memergamer.LinuxFiles.sock");
+
+				using var lockStream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+				using var server = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+				server.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(socketPath));
+				server.Listen(1);
+
+				var acceptedBytes = Task.Run(async () =>
+				{
+					using var accepted = await server.AcceptAsync();
+					using var stream = new System.Net.Sockets.NetworkStream(accepted, ownsSocket: false);
+					var buffer = new byte[64];
+					return await stream.ReadAsync(buffer);
+				});
+
+				await using var client = new LinuxSingleInstanceService(new SingleInstanceOptions
+				{
+					DisableDBus = true,
+					RuntimeDirectory = dir,
+					PeerUserIdReader = _ => ours + 1,
+				});
+
+				Assert.IsTrue(await client.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/secret-cwd", ["secret-arg"])));
+				Assert.AreEqual(0, await acceptedBytes.WaitAsync(TimeSpan.FromSeconds(5)), "Client must not write launch data to a server with a foreign UID.");
+			}
+			finally
+			{
+				Directory.Delete(dir, true);
+			}
 		}
 
 		[TestMethod]
