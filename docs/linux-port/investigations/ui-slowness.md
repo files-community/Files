@@ -41,6 +41,13 @@ compositor/GPU behaviour is not covered.
 Visual changes at idle: 0 in 5 s. Idle CPU is zero because nothing requests a frame. Caveat found while measuring: simply
 subscribing to `CompositionTarget.Rendering` makes Uno render at 60 fps (about 8% CPU idle), so do not add such a probe.
 
+Follow-up (2026-12-02, Uno fork wayland.9 cohort): select-all of 10k items dropped to a warm median of 674 -> 315 ms on
+Details (10,003 items; fork `SelectedItems` add/clear fix and a `ContainerFromItem` index check, MemerGamer/uno#3; see
+[investigations/select-all-10k.md](select-all-10k.md)). Window resize on Wayland submits more distinct buffer sizes per
+drag (7-15 of 118 configures vs 4-6) and records layout 20.7 -> 16.0-17.3 ms median from configure; the X11 geometry
+pacing gain (3.6 ms per sampled step on an X11-only artifact) did not reproduce on the combined wayland.9 head
+(MemerGamer/uno#2).
+
 ## Findings
 
 1. **Rendering backend.** `RenderingBackendSelector` picks Uno's software renderer when no GPU node exists or
@@ -79,8 +86,10 @@ subscribing to `CompositionTarget.Rendering` makes Uno render at 60 fps (about 8
 - Context menu model building now runs on a worker (`context-menu-snapshot` ~2-14 ms and `context-menu-flyout` ~1-15 ms on the UI
   thread, `context-menu-model` off-thread). Before, a file/folder menu blocked the UI thread for 150-175 ms (headless, same fixture).
   A newer menu request cancels the previous build.
-- Select-all of 10k items is still O(n^2) inside Uno (`SelectedItems.Add`); the app-side workaround only avoids the per-item
-  `ContainerFromItem` theme pass (stall 817 -> 604-630 ms headless). A real fix needs a bulk selection API in Uno.
+- Select-all of 10k items is still O(n^2) in shape inside Uno (`SelectedItems.Add` per item); the app-side workaround only avoids the per-item
+  `ContainerFromItem` theme pass (stall 817 -> 604-630 ms headless), and the fork's index check plus selection-copy fix cut the warm median
+  to 315 ms at 10,003 items (MemerGamer/uno#3, wayland.9). Remaining cost sits in per-add selection events; a bulk selection API in Uno
+  would remove it entirely.
 
 ## Reproducing
 

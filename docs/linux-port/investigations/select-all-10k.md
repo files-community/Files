@@ -23,7 +23,18 @@ Run with `FILES_TRACE=1`. Existing `select-all` encloses two new child scopes:
 - `select-all.control-mutation`: individual Uno SelectedItems additions, including suppressed event dispatch and synchronous control work.
 - `select-all.page-refresh`: final aggregate event, selection publication, theme/checkbox updates, and synchronous subscribers.
 
-The existing bounded background trace writer reports milliseconds, parent IDs and UI-thread state without paths or filenames. Disabled tracing uses the existing no-op scope. Fully selected repeat invocations have only the outer scope. Compare before/after on the same machine with 1k, 5k and 10k items, keeping grouping, viewport, layout and preview settings fixed; collect several warm runs and report medians. A dominant quadratic mutation phase identifies remaining Uno work; a reduced refresh phase validates this app-side fix. No timings have been collected here.
+The existing bounded background trace writer reports milliseconds, parent IDs and UI-thread state without paths or filenames. Disabled tracing uses the existing no-op scope. Fully selected repeat invocations have only the outer scope. Compare before/after on the same machine with 1k, 5k and 10k items, keeping grouping, viewport, layout and preview settings fixed; collect several warm runs and report medians. A dominant quadratic mutation phase identifies remaining Uno work; a reduced refresh phase validates this app-side fix. No timings have been collected here for the app-side change itself.
+
+### Measured (2026-12-02, Uno fork wayland.9 cohort)
+
+Headless LinuxFiles Details view, 10,003 items, software rendering, from [MemerGamer/uno#3](https://github.com/MemerGamer/uno/pull/3) (`ContainerFromItem` index check plus selection-copy avoidance; packages 6.7.135-wayland.9):
+
+- Warm select-all: 670 and 677 ms before, 347 and 283 ms after — median **674 → 315 ms**. Median `select-all.control-mutation` fell 634 → 292 ms.
+- First (cold) invocation: 872 → 604 ms.
+- Two clear-and-reselect cycles ended with all 10,003 items selected.
+- In a separate sampled baseline, `ContainerFromItem` accounted for ~246 ms inclusive, `ListViewBase.OnSelectionChanged` 176 ms and `List.AddRange` 60 ms (overlapping).
+
+The per-add event cadence is preserved (direct item changes, as documented by Microsoft); Uno no longer pays the unguarded backing lookup per add. Native WinUI runtime parity remains unverified.
 
 ## Headless verification and screenshots
 
