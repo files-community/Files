@@ -174,12 +174,71 @@ namespace Files.Platform.Tests.Search
 			Assert.IsNull(GitDirectoryResolver.Resolve(Path.Combine(_root, "a")));
 		}
 
+		private static string CreateTrustedTestRoot()
+		{
+			string?[] candidates =
+			[
+				Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"),
+				Environment.GetEnvironmentVariable("XDG_CACHE_HOME"),
+				Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+				Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+				AppContext.BaseDirectory,
+			];
+
+			foreach (var candidate in candidates)
+			{
+				if (string.IsNullOrWhiteSpace(candidate) || !Path.IsPathRooted(candidate))
+					continue;
+
+				var baseDir = Path.GetFullPath(candidate).TrimEnd('/');
+				if (!Directory.Exists(baseDir) || !IsTrustedDirectoryChain(baseDir))
+					continue;
+
+				var root = Path.Combine(baseDir, "files-trust-" + Guid.NewGuid().ToString("N"));
+				try
+				{
+					CreateOwnerOnlyDirectory(root);
+					return root;
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+				}
+			}
+
+			Assert.Fail("Could not find a trusted, writable base directory for TrustedNativeDirectory tests.");
+			return string.Empty;
+		}
+
+		private static void CreateOwnerOnlyDirectory(string path)
+		{
+			const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+			Directory.CreateDirectory(path, ownerOnly);
+			File.SetUnixFileMode(path, ownerOnly);
+		}
+
+		private static bool IsTrustedDirectoryChain(string directory)
+		{
+			var current = "/";
+			foreach (var part in directory.Split('/', StringSplitOptions.RemoveEmptyEntries))
+			{
+				current = Path.Combine(current, part);
+				var info = new DirectoryInfo(current);
+				if (!info.Exists || info.LinkTarget is not null)
+					return false;
+
+				var mode = File.GetUnixFileMode(current);
+				if ((mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != 0)
+					return false;
+			}
+
+			return true;
+		}
+
 		[TestMethod]
 		[SupportedOSPlatform("linux")]
 		public void TrustedNativeDirectory_RejectsUnsafeInputsAndLoadsThroughDescriptor()
 		{
-			var root = Path.Combine(AppContext.BaseDirectory, "trust-" + Guid.NewGuid().ToString("N"));
-			Directory.CreateDirectory(root);
+			var root = CreateTrustedTestRoot();
 			try
 			{
 				var rootOwned = "/bin/sh";
@@ -223,9 +282,10 @@ namespace Files.Platform.Tests.Search
 		[SupportedOSPlatform("linux")]
 		public void TrustedNativeDirectory_UsesPerProcessDirectoriesAndResolvesDotDotLinks()
 		{
-			var root = Path.Combine(AppContext.BaseDirectory, "trust-" + Guid.NewGuid().ToString("N"));
-			Directory.CreateDirectory(Path.Combine(root, "bundle", "native"));
-			Directory.CreateDirectory(Path.Combine(root, "bundle", "shared"));
+			var root = CreateTrustedTestRoot();
+			CreateOwnerOnlyDirectory(Path.Combine(root, "bundle"));
+			CreateOwnerOnlyDirectory(Path.Combine(root, "bundle", "native"));
+			CreateOwnerOnlyDirectory(Path.Combine(root, "bundle", "shared"));
 			try
 			{
 				var lib = Path.Combine(root, "bundle", "shared", "libgit2.so.1.9");
@@ -267,8 +327,7 @@ namespace Files.Platform.Tests.Search
 		[SupportedOSPlatform("linux")]
 		public void TrustedNativeDirectory_HeldLockPreventsRemovalAndMountRootsAreSkipped()
 		{
-			var root = Path.Combine(AppContext.BaseDirectory, "trust-" + Guid.NewGuid().ToString("N"));
-			Directory.CreateDirectory(root);
+			var root = CreateTrustedTestRoot();
 			try
 			{
 				var lib = "/bin/sh";
