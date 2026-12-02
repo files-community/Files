@@ -184,6 +184,25 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		// Makes the arrow keys start from the first item instead of the position focused in the previous folder
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		protected void ResetKeyboardFocusPosition()
+		{
+			if (XamlRoot is null)
+				return;
+
+			var focusedElement = FocusManager.GetFocusedElement(XamlRoot);
+			var isFileListFocused = ReferenceEquals(focusedElement, ListViewBase) || focusedElement is SelectorItem focusedItem && ListViewBase.IndexFromContainer(focusedItem) >= 0;
+			if (!isFileListFocused || ListViewBase.SelectedItems.Count > 0 || ListViewBase.ContainerFromIndex(0) is not SelectorItem firstItem)
+				return;
+
+			// The list only updates its position when the focus actually moves
+			if (ReferenceEquals(focusedElement, firstItem))
+				(ListViewBase.ContainerFromIndex(1) as SelectorItem)?.Focus(FocusState.Programmatic);
+
+			firstItem.Focus(FocusState.Programmatic);
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		protected virtual void ItemManipulationModel_FocusFileListInvoked(object? sender, EventArgs e)
 		{

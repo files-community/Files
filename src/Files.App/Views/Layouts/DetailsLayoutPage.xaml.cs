@@ -176,6 +176,7 @@ namespace Files.App.Views.Layouts
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
 		{
 			ContentScroller?.ChangeView(null, 0, null, true);
+			ResetKeyboardFocusPosition();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
