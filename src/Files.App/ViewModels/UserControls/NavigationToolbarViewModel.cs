@@ -680,6 +680,9 @@ namespace Files.App.ViewModels.UserControls
 			}
 			else if (ShellHelpers.TryGetShellPathFromName(normalizedInput, out var shellPath))
 			{
+				if (currentPath is not null && currentPath.Equals(shellPath, StringComparison.OrdinalIgnoreCase))
+					return true;
+
 				SavePathToHistory(shellPath);
 				shellPage.NavigateToPath(shellPath);
 			}
