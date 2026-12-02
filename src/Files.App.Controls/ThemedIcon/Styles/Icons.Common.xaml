@@ -451,7 +451,7 @@
 					<local:ThemedIconLayer
 						LayerSize="16"
 						LayerType="Alt"
-						PathData="m14,2H2l1.24,10.79c.15,1.26,1.21,2.21,2.48,2.21h2c-1.06-1-1.73-2.42-1.73-4,0-3.04,2.46-5.5,5.5-5.5.72,0,1.42.14,2.05.39l.45-3.89Z" />
+						PathData="m14,2.5H2l1.24,10.79c.15,1.26,1.21,2.21,2.48,2.21h2c-1.06-1-1.73-2.42-1.73-4,0-3.04,2.46-5.5,5.5-5.5.72,0,1.42.14,2.05.39l.45-3.89Z" />
 					<local:ThemedIconLayer
 						LayerSize="16"
 						LayerType="Base"
@@ -1031,7 +1031,7 @@
 					<local:ThemedIconLayer
 						LayerSize="16"
 						LayerType="AccentContrast"
-						PathData="m.5,7.5c0-1.93,1.57-3.5,3.5-3.5h8c1.93,0,3.5,1.57,3.5,3.5s-1.57,3.5-3.5,3.5H4c-1.93,0-3.5-1.57-3.5-3.5Z" />
+						PathData="m.5,8c0-1.93,1.57-3.5,3.5-3.5h8c1.93,0,3.5,1.57,3.5,3.5s-1.57,3.5-3.5,3.5H4c-1.93,0-3.5-1.57-3.5-3.5Z" />
 					<local:ThemedIconLayer
 						LayerSize="16"
 						LayerType="Base"
