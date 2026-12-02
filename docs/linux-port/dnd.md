@@ -71,11 +71,18 @@ threw away the host window's other X events while waiting for data, so KWin's `X
 KWin waited for an answer forever and ignored the window for later drags. `XdndFinished` now also waits for the drop handlers.
 Verified in a fresh nested KWin: Dolphin to the file list and onto a folder, repeated drops, Escape.
 
-For incoming folder drops, Files uses the source's explicit copy or move request when the host exposes it, or a single
-allowed action when the source offers only one. When both copy and move are offered without a request, Files defaults to
-copy. The pinned X11 host keeps the `XdndPosition` request private, so an XDND move request can appear as an ambiguous
-copy-or-move offer. The Wayland host exposes the offered `wl_data_offer.source_actions` mask and negotiates the action
-accepted by Files. Ctrl and Shift override the default where the host reports the modifier and offers the selected action.
+For incoming folder drops, Files uses the source's explicit Copy, Move, or Link request when the host exposes it (if
+supported by the destination), or a single allowed action (`Copy`, `Move`, or `Link` when the destination supports it;
+otherwise rejected) when the source offers only one. When multiple actions are allowed without a single explicit request,
+Files preserves the pre-existing default (move on the same drive, copy across drives, copy for archives) so X11 does not
+regress: the pinned Uno X11 host keeps the `XdndPosition` request internal, so a dual-action source requesting Move arrives
+with `RequestedOperation = None` and `Copy | Move` allowed. Exact X11 requested-action handling needs a separate Uno fork
+change to expose the XDND request on `DataView.RequestedOperation` (deferred for a later decision). The Wayland host
+exposes `wl_data_offer.source_actions` and negotiates the action accepted by Files. `Ctrl` (Copy), `Shift` (Move), and
+`Alt` or `Ctrl+Shift` (Link) override the default when the host reports modifiers and the destination/offer supports that
+action (the native hosts do not generally report external source key states through `DragEventArgs.Modifiers`). The
+legacy `[Obsolete]` breadcrumb target (`NavigationToolbarViewModel.PathBoxItem_DragOver`) retains its `Move | Copy` /
+archive `Copy` behavior without modifier overrides.
 
 To trace a drag on a real desktop: `UNO_X11_DND_LOG=/tmp/xdnd.log` makes Uno's X11 host append every XDND message it sends and
 receives (both directions) to that file.

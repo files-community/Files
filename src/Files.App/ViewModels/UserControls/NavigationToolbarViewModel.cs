@@ -545,10 +545,19 @@ namespace Files.App.ViewModels.UserControls
 				e.AcceptedOperation = DataPackageOperation.None;
 			}
 
+			// Copy be default when dragging from zip
+			else if (storageItems.Any(x => x.IsArchiveMember()) ||
+					ZipStorageFolder.IsZipPath(pathBoxItem.Path))
+			{
+				e.DragUIOverride.Caption = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), pathBoxItem.Title);
+				e.AcceptedOperation = DataPackageOperation.Copy;
+			}
 			else
 			{
-				FilesystemHelpers.SetFolderDropOperation(e, pathBoxItem.Title, defaultToMove: true,
-					copyFromArchive: storageItems.Any(x => x.IsArchiveMember()) || ZipStorageFolder.IsZipPath(pathBoxItem.Path));
+				e.DragUIOverride.IsCaptionVisible = true;
+				e.DragUIOverride.Caption = string.Format(Strings.MoveToFolderCaptionText.GetLocalizedResource(), pathBoxItem.Title);
+				// Some applications such as Edge can't raise the drop event by the Move flag (#14008), so we set the Copy flag as well.
+				e.AcceptedOperation = DataPackageOperation.Move | DataPackageOperation.Copy;
 			}
 
 			deferral.Complete();

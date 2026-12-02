@@ -12,11 +12,11 @@ namespace Files.App.Utils.Storage
 {
 	public sealed partial class FilesystemHelpers
 	{
-		internal static void SetFolderDropOperation(DragEventArgs e, string folderName, bool defaultToMove, bool copyFromArchive = false)
+		internal static void SetFolderDropOperation(DragEventArgs e, string folderName, bool defaultToMove, bool copyFromArchive = false, bool supportsLink = true)
 		{
 			var isInternal = e.DataView.Properties.TryGetValue(FileDragActions.InternalDragProperty, out var value) && value is true;
 			var operation = FileDragActions.ChooseFolderOperation(e.DataView.RequestedOperation, e.AllowedOperations, e.Modifiers,
-				isInternal, defaultToMove, copyFromArchive);
+				isInternal, defaultToMove, copyFromArchive, supportsLink);
 			e.AcceptedOperation = operation;
 			e.DragUIOverride.IsCaptionVisible = operation != DataPackageOperation.None;
 			if (operation == DataPackageOperation.None)
