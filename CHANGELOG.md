@@ -5,6 +5,7 @@ LinuxFiles is an independent Linux-only fork of [Files](https://github.com/files
 ## Unreleased
 
 - The Release notes page shows the LinuxFiles GitHub release notes for the running version, rendered from Markdown with clickable links. Offline or on errors it links to the release page instead.
+- Subpixel (LCD) text on X11/XWayland now reads the monitor's subpixel order correctly ([Uno 6.7.135-wayland.10](https://github.com/MemerGamer/uno/releases/tag/uno-wayland-6.7.135-wayland.10), [MemerGamer/uno#6](https://github.com/MemerGamer/uno/pull/6)). Before, the X11 host decoded the RandR order with the wrong numbering: the most common panels (horizontal RGB) never got LCD text, other layouts were checked against the wrong order, and a monitor reporting no subpixel layout could turn LCD text on with vertical BGR. Native Wayland and `UNO_SKIA_TEXT_LCD=off` are unaffected.
 
 ## 0.1.0-alpha8 - 2026-10-16
 
