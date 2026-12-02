@@ -27,7 +27,7 @@ namespace Files.App.Views.Layouts
 		// Fields
 
 		protected int NextRenameIndex = 0;
-		private bool isSelectingAll;
+		private bool isApplyingBulkSelection;
 		private Microsoft.UI.Dispatching.DispatcherQueueTimer? listJumpTimer;
 		private ListedItem? pendingListJumpItem;
 		private ListedItem? lastListJumpItem;
@@ -236,46 +236,51 @@ namespace Files.App.Views.Layouts
 			// Uno doesn't implement SelectAll. Each Add raises SelectionChanged, so update the page once at the end instead of per item.
 			var selected = ListViewBase.SelectedItems.ToHashSet(ReferenceEqualityComparer.Instance);
 			var added = GetAllItems().Where(item => !selected.Contains(item)).Cast<object>().ToList();
-			if (added.Count == 0)
+			ApplyBulkSelection(added, [], "select-all");
+		}
+
+		protected virtual void ItemManipulationModel_ClearSelectionInvoked(object? sender, EventArgs e)
+		{
+			using var trace = Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Begin("clear-selection", DispatcherQueue.HasThreadAccess);
+			var removed = ListViewBase.SelectedItems.ToList();
+			ApplyBulkSelection([], removed, "clear-selection");
+		}
+
+		protected virtual void ItemManipulationModel_InvertSelectionInvoked(object? sender, EventArgs e)
+		{
+			using var trace = Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Begin("invert-selection", DispatcherQueue.HasThreadAccess);
+			var removed = ListViewBase.SelectedItems.ToList();
+			var selected = removed.ToHashSet(ReferenceEqualityComparer.Instance);
+			var added = GetAllItems().Where(item => !selected.Contains(item)).Cast<object>().ToList();
+			ApplyBulkSelection(added, removed, "invert-selection");
+		}
+
+		private void ApplyBulkSelection(List<object> added, List<object> removed, string operation)
+		{
+			if (added.Count == 0 && removed.Count == 0)
 				return;
 
-			isSelectingAll = true;
+			isApplyingBulkSelection = true;
 			try
 			{
-				using var mutationTrace = Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Begin("select-all.control-mutation", DispatcherQueue.HasThreadAccess);
+				using var mutationTrace = Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Enabled
+					? Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Begin($"{operation}.control-mutation", DispatcherQueue.HasThreadAccess)
+					: default;
+				if (removed.Count != 0)
+					ListViewBase.SelectedItems.Clear();
+
 				foreach (var item in added)
 					ListViewBase.SelectedItems.Add(item);
 			}
 			finally
 			{
-				isSelectingAll = false;
+				isApplyingBulkSelection = false;
 			}
 
-			using var refreshTrace = Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Begin("select-all.page-refresh", DispatcherQueue.HasThreadAccess);
-			FileList_SelectionChanged(ListViewBase, new SelectionChangedEventArgs([], added));
-		}
-
-		protected virtual void ItemManipulationModel_ClearSelectionInvoked(object? sender, EventArgs e)
-		{
-			ListViewBase.SelectedItems.Clear();
-		}
-
-		protected virtual void ItemManipulationModel_InvertSelectionInvoked(object? sender, EventArgs e)
-		{
-			if (SelectedItems.Count < GetAllItems().Count() / 2)
-			{
-				var oldSelectedItems = SelectedItems.ToList();
-				ItemManipulationModel.SelectAllItems();
-				ItemManipulationModel.RemoveSelectedItems(oldSelectedItems);
-				return;
-			}
-
-			List<ListedItem> newSelectedItems = GetAllItems()
-				.Cast<ListedItem>()
-				.Except(SelectedItems)
-				.ToList();
-
-			ItemManipulationModel.SetSelectedItems(newSelectedItems);
+			using var refreshTrace = Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Enabled
+				? Files.Platform.Abstractions.Diagnostics.PerformanceTrace.Begin($"{operation}.page-refresh", DispatcherQueue.HasThreadAccess)
+				: default;
+			FileList_SelectionChanged(ListViewBase, new SelectionChangedEventArgs(removed, added));
 		}
 
 		protected virtual void ItemManipulationModel_StartRenameItemInvoked(object? sender, EventArgs e)
@@ -297,7 +302,7 @@ namespace Files.App.Views.Layouts
 			if (e is not null && e.AddedItems.Count == 0 && e.RemovedItems.Count == 0)
 				return;
 
-			if (isSelectingAll)
+			if (isApplyingBulkSelection)
 				return;
 
 			foreach (var header in ListViewBase.SelectedItems.Where(x => x is not ListedItem).ToList())
