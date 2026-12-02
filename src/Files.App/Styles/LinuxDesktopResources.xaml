@@ -276,18 +276,18 @@
 	<ResourceDictionary.ThemeDictionaries>
 		<!--  No Mica on Linux: the window backdrop is a solid fill equal to the Mica base colour, so the translucent Files layers on top keep their look  -->
 		<ResourceDictionary x:Key="Light">
-			<SolidColorBrush x:Key="Files.Details.ForegroundBrush" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForeground" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForegroundPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForegroundPressed" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForegroundSubMenuOpened" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForeground" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForegroundPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForegroundPressed" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForegroundSubMenuOpened" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarToggleButtonForeground" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarToggleButtonForegroundPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarToggleButtonForegroundPressed" Color="{ThemeResource TextFillColorPrimary}" />
+			<StaticResource x:Key="Files.Details.ForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForeground" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForegroundSubMenuOpened" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForeground" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForegroundSubMenuOpened" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarToggleButtonForeground" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarToggleButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarToggleButtonForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
 			<SolidColorBrush x:Key="App.Theme.FileArea.BackgroundBrush" Color="#C0FCFCFC" />
 			<SolidColorBrush x:Key="TabViewItemHeaderBackgroundPointerOver" Color="#0F000000" />
 			<SolidColorBrush x:Key="TabViewItemHeaderBackgroundPressed" Color="#0A000000" />
@@ -310,18 +310,18 @@
 			<SolidColorBrush x:Key="Files.Tile.BorderSelected" Color="{ThemeResource SystemAccentColor}" Opacity="0.5" />
 		</ResourceDictionary>
 		<ResourceDictionary x:Key="Dark">
-			<SolidColorBrush x:Key="Files.Details.ForegroundBrush" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForeground" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForegroundPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForegroundPressed" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonForegroundSubMenuOpened" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForeground" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForegroundPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForegroundPressed" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarButtonSubItemChevronForegroundSubMenuOpened" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarToggleButtonForeground" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarToggleButtonForegroundPointerOver" Color="{ThemeResource TextFillColorPrimary}" />
-			<SolidColorBrush x:Key="AppBarToggleButtonForegroundPressed" Color="{ThemeResource TextFillColorPrimary}" />
+			<StaticResource x:Key="Files.Details.ForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForeground" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonForegroundSubMenuOpened" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForeground" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarButtonSubItemChevronForegroundSubMenuOpened" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarToggleButtonForeground" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarToggleButtonForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+			<StaticResource x:Key="AppBarToggleButtonForegroundPressed" ResourceKey="TextFillColorPrimaryBrush" />
 			<SolidColorBrush x:Key="TabViewItemHeaderBackgroundPointerOver" Color="#14FFFFFF" />
 			<SolidColorBrush x:Key="TabViewItemHeaderBackgroundPressed" Color="#0DFFFFFF" />
 			<SolidColorBrush x:Key="Files.Linux.FlyoutSurfaceBrush" Color="#2B2B2B" />

@@ -108,6 +108,16 @@ namespace Files.App.Services
 				{
 					var resolvedTheme = ResolveRootTheme((ElementTheme)rootTheme);
 					rootElement.RequestedTheme = resolvedTheme;
+#if HAS_UNO
+					// Keep Uno's visual root (XamlIslandRoot, parent of WindowChrome, PopupRoot, and
+					// FocusVisualRoot) aligned with rootElement so SystemFocusVisual does not propagate
+					// the startup base theme onto controls when they receive keyboard focus.
+					var visualRoot = rootElement;
+					while ((VisualTreeHelper.GetParent(visualRoot) ?? visualRoot.Parent) is FrameworkElement parent)
+						visualRoot = parent;
+					if (!ReferenceEquals(visualRoot, rootElement))
+						visualRoot.RequestedTheme = resolvedTheme;
+#endif
 				}
 
 				if (titleBar is not null)
