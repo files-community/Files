@@ -4,7 +4,7 @@
 
 # LinuxFiles
 
-LinuxFiles is an independent Linux-only file manager built with C#/.NET 10 and Uno Platform's Skia desktop host. Alpha8 prefers native Wayland through the forked Uno packages (6.7.135-wayland.7 in the alpha8 release, wayland.8 on main) and falls back to X11/XWayland, without Windows or Wine.
+LinuxFiles is an independent Linux-only file manager built with C#/.NET 10 and Uno Platform's Skia desktop host. Alpha8 prefers native Wayland through the forked Uno packages (6.7.135-wayland.7 in the alpha8 release, wayland.9 on main) and falls back to X11/XWayland, without Windows or Wine.
 
 Based on [Files](https://github.com/files-community/Files) by the [Files Community](https://github.com/files-community) and its [contributors](https://github.com/files-community/Files/graphs/contributors), this fork is not affiliated with or endorsed by the Files Community. LinuxFiles has no Windows support or upstream sync. Individual upstream fixes may be brought over selectively with attribution; see the [upstream policy](../docs/linux-port/upstream-policy.md).
 
