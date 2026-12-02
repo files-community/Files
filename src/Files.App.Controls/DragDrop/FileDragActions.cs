@@ -56,7 +56,7 @@ namespace Files.App.Controls.DragDrop
 					else
 					{
 						// When the host leaves RequestedOperation unset and multiple actions are allowed
-						// (such as XDND on X11), preserve the pre-PR same-drive move / cross-drive copy default.
+						// (such as an XDND source that sends no requested action), preserve the pre-PR same-drive move / cross-drive copy default.
 						var defaultOperation = defaultToMove ? DataPackageOperation.Move : DataPackageOperation.Copy;
 						if ((effectiveAllowed & defaultOperation) != DataPackageOperation.None)
 							operation = defaultOperation;
