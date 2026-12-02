@@ -336,7 +336,7 @@ namespace Files.App.Utils.Storage
 				history?.Destination is { } historyDestinations &&
 				source.Any((item) => !string.IsNullOrWhiteSpace(item.Path)))
 			{
-				foreach (var (histSrcItem, histDestItem) in history.Source.Zip(historyDestinations))
+				foreach (var (histSrcItem, histDestItem) in history.Source.Zip(historyDestinations).ToList())
 				{
 					foreach (var conflictItem in itemsResult)
 					{
@@ -485,7 +485,7 @@ namespace Files.App.Utils.Storage
 				history?.Destination is { } historyDestinations &&
 				source.Any((item) => !string.IsNullOrWhiteSpace(item.Path)))
 			{
-				foreach (var (histSrcItem, histDestItem) in history.Source.Zip(historyDestinations))
+				foreach (var (histSrcItem, histDestItem) in history.Source.Zip(historyDestinations).ToList())
 				{
 					foreach (var conflictItem in itemsResult)
 					{
