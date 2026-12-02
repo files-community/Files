@@ -176,7 +176,9 @@ namespace Files.App.Views.Layouts
 
 		private void ColumnViewBase_GotFocus(object sender, RoutedEventArgs e)
 		{
-			if (FileList.SelectedItem == null && openedFolderPresenter != null)
+			// Keeps the selection of another column when focus returns here on its own, e.g. after switching tabs
+			if (FileList.SelectedItem == null && openedFolderPresenter != null &&
+				this.FindAscendant<ColumnsLayoutPage>()?.HasSelectionInOtherColumn(this) is not true)
 			{
 				openedFolderPresenter.Focus(FocusState.Programmatic);
 				FileList.SelectedItem = FileList.ItemFromContainer(openedFolderPresenter);
