@@ -321,21 +321,42 @@ namespace Files.Platform.Linux.Instance
 
 		private uint UserId => options.CurrentUserId ?? ProcessIdentityNative.CurrentUserId;
 
+		private static string? NormalizeRootedDirectory(string? dir)
+		{
+			if (string.IsNullOrEmpty(dir) || !Path.IsPathRooted(dir))
+				return null;
+
+			try
+			{
+				return Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
+			}
+			catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
+			{
+				return null;
+			}
+		}
+
 		/// <summary>
 		/// Returns a directory only this user controls, or null if none can be trusted (then there is no socket coordination).
 		/// </summary>
 		private string? ResolveRuntimeDirectory(out bool createdTempDirectory)
 		{
 			createdTempDirectory = false;
-			var dir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-			if (!string.IsNullOrEmpty(dir) && Path.IsPathRooted(dir))
-				return SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
+			var rawDir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+			if (!string.IsNullOrEmpty(rawDir) && Path.IsPathRooted(rawDir))
+			{
+				var dir = NormalizeRootedDirectory(rawDir);
+				return dir is not null && SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
+			}
 
 			// No runtime directory: a private, randomly named directory (created 0700). Other launches cannot find it, which only
 			// costs single-instance coordination, never safety. Never a predictable path under /tmp.
 			try
 			{
-				var created = Directory.CreateTempSubdirectory("files-").FullName;
+				var created = NormalizeRootedDirectory(Directory.CreateTempSubdirectory("files-").FullName);
+				if (created is null)
+					return null;
+
 				createdTempDirectory = true;
 				if (SingleInstanceSecurity.IsTrustedDirectory(created, Inspector, UserId))
 					return created;
@@ -355,16 +376,16 @@ namespace Files.Platform.Linux.Instance
 		/// </summary>
 		internal static (string LockPath, string SocketPath) ResolveSocketPaths(string directory, string busName)
 		{
-			var lockPath = Path.Combine(directory, busName + ".lock");
-			var path = Path.Combine(directory, busName + ".sock");
+			var normalizedDir = NormalizeRootedDirectory(directory) ?? Path.TrimEndingDirectorySeparator(directory);
+			var lockPath = Path.Combine(normalizedDir, busName + ".lock");
+			var path = Path.Combine(normalizedDir, busName + ".sock");
 			if (Encoding.UTF8.GetByteCount(path) <= MaxSocketPathBytes)
 				return (lockPath, path);
 
-			// Keep the endpoint inside the trusted runtime directory with a shorter deterministic name tied to that directory and bus name.
-			var normalizedDir = Path.TrimEndingDirectorySeparator(directory);
-			var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{normalizedDir}\0{busName}")).AsSpan(0, 8));
+			// Keep the endpoint inside the trusted runtime directory with a shorter deterministic name derived from the bus name.
+			var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(busName)).AsSpan(0, 8));
 			var shortBase = "f-" + hash;
-			return (Path.Combine(directory, shortBase + ".lock"), Path.Combine(directory, shortBase + ".sock"));
+			return (Path.Combine(normalizedDir, shortBase + ".lock"), Path.Combine(normalizedDir, shortBase + ".sock"));
 		}
 
 		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, CancellationToken cancellationToken)

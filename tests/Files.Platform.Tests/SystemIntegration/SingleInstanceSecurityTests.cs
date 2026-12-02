@@ -152,7 +152,7 @@ namespace Files.Platform.Tests.SystemIntegration
 		}
 
 		[TestMethod]
-		public async Task HashedSocketNameFitsWithinLimitAndIsUniquePerRuntimeDirectory()
+		public async Task HashedSocketNameFitsWithinLimitAndIsSeparatedByRuntimeDirectory()
 		{
 			using var scratch = ShortTempDirectory.Create("fs-");
 			// 70 bytes total: "<scratch>/<pad>" + "/io.github.memergamer.LinuxFiles.sock" (>100),
@@ -166,15 +166,19 @@ namespace Files.Platform.Tests.SystemIntegration
 
 			var (lockA, sockA) = LinuxSingleInstanceService.ResolveSocketPaths(dirA, BusName);
 			var (_, sockB) = LinuxSingleInstanceService.ResolveSocketPaths(dirB, BusName);
-			var (lockASlash, sockASlash) = LinuxSingleInstanceService.ResolveSocketPaths(dirA + "/", BusName);
+			var (_, sockOtherBus) = LinuxSingleInstanceService.ResolveSocketPaths(dirA, BusName + ".Other");
+			var equivalentDirA = Path.GetDirectoryName(dirA)! + "//./" + Path.GetFileName(dirA) + "/";
+			var (lockAEquiv, sockAEquiv) = LinuxSingleInstanceService.ResolveSocketPaths(equivalentDirA, BusName);
 
 			Assert.IsLessThanOrEqualTo(100, System.Text.Encoding.UTF8.GetByteCount(sockA));
 			Assert.IsLessThanOrEqualTo(100, System.Text.Encoding.UTF8.GetByteCount(sockB));
 			Assert.AreEqual(dirA, Path.GetDirectoryName(sockA));
 			Assert.AreEqual(dirB, Path.GetDirectoryName(sockB));
-			Assert.AreNotEqual(Path.GetFileName(sockA), Path.GetFileName(sockB), "Hashed socket names must differ across runtime directories.");
-			Assert.AreEqual(lockA, lockASlash);
-			Assert.AreEqual(sockA, sockASlash);
+			Assert.AreNotEqual(sockA, sockB, "Endpoints must stay separated by their runtime directory.");
+			Assert.AreEqual(Path.GetFileName(sockA), Path.GetFileName(sockB), "Hashed filename depends only on the bus name.");
+			Assert.AreNotEqual(Path.GetFileName(sockA), Path.GetFileName(sockOtherBus), "Different bus names hash to distinct filenames.");
+			Assert.AreEqual(lockA, lockAEquiv);
+			Assert.AreEqual(sockA, sockAEquiv);
 
 			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dirA, BusName = BusName };
 			await using var first = new LinuxSingleInstanceService(options);
@@ -187,6 +191,33 @@ namespace Files.Platform.Tests.SystemIntegration
 			Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", ["/etc"])));
 			Assert.IsTrue(received.TryDequeue(out var request));
 			Assert.AreEqual("/w", request.WorkingDirectory);
+		}
+
+		[TestMethod]
+		public async Task EquivalentSpellingsOfOversizedAndBoundaryRuntimeDirectoriesForwardToPrimary()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			// Test both an oversized directory (70 bytes -> hashed) and a directory right at the hashed limit (76 bytes: 76+1+23 = 100),
+			// plus the unhashed boundary (63 bytes: 63+1+36 = 100), ensuring //, /./ and trailing / never split or flip behavior.
+			foreach (var targetDirBytes in new[] { 63, 70, 76 })
+			{
+				var padLen = targetDirBytes - scratch.Path.Length - 1;
+				if (padLen < 2) continue;
+				var dir = Path.Combine(scratch.Path, $"d{targetDirBytes}_" + new string('z', padLen - 4));
+				Directory.CreateDirectory(dir, Private);
+				var equivalent = Path.GetDirectoryName(dir)! + "//./" + Path.GetFileName(dir) + "/";
+
+				await using var first = new LinuxSingleInstanceService(new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dir });
+				var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+				first.RequestReceived += (_, r) => received.Enqueue(r);
+				Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+
+				await using var second = new LinuxSingleInstanceService(new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = equivalent });
+				Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/equiv", ["/etc"])),
+					$"Equivalent spelling '{equivalent}' for {targetDirBytes}-byte dir must forward to primary.");
+				Assert.IsTrue(received.TryDequeue(out var request));
+				Assert.AreEqual("/equiv", request.WorkingDirectory);
+			}
 		}
 
 		[TestMethod]
