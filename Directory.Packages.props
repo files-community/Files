@@ -52,7 +52,7 @@
   </ItemGroup>
   <!--  Native Wayland host from the MemerGamer/uno fork; see docs/linux-port/wayland-packages.md  -->
   <PropertyGroup>
-    <UnoWaylandVersion Condition="'$(UnoWaylandVersion)' == ''">6.7.135-wayland.7</UnoWaylandVersion>
+    <UnoWaylandVersion Condition="'$(UnoWaylandVersion)' == ''">6.7.135-wayland.8</UnoWaylandVersion>
     <!--  Set to true with the first UnoWaylandVersion whose X11 host drags to other apps itself (wayland/host-x11dnd); Files then stops starting its own X11 drag source.  -->
     <FilesUnoX11NativeDrag Condition="'$(FilesUnoX11NativeDrag)' == ''">true</FilesUnoX11NativeDrag>
   </PropertyGroup>
@@ -66,7 +66,7 @@
   </ItemGroup>
   <!--  Uno.Sdk rejects any Uno.WinUI other than its own release (UNOB0005); allow only the reviewed fork cohort with its unchanged 6.7.135 SDK base.
        Runs before UnoSdkVersionCheck evaluates its condition, which is the only user of PkgUno_WinUI.  -->
-  <Target Name="_FilesAllowUnoWaylandPackages" BeforeTargets="BeforeBuild;ResolveReferences" Condition="'$(FilesUseUnoWayland)' == 'true' And '$(UnoWaylandVersion)' == '6.7.135-wayland.7' And '$(UnoVersion)' == '6.7.135' And $([System.IO.Path]::GetFileName($(PkgUno_WinUI))) == '$(UnoWaylandVersion)'">
+  <Target Name="_FilesAllowUnoWaylandPackages" BeforeTargets="BeforeBuild;ResolveReferences" Condition="'$(FilesUseUnoWayland)' == 'true' And '$(UnoWaylandVersion)' == '6.7.135-wayland.8' And '$(UnoVersion)' == '6.7.135' And $([System.IO.Path]::GetFileName($(PkgUno_WinUI))) == '$(UnoWaylandVersion)'">
     <PropertyGroup>
       <PkgUno_WinUI />
     </PropertyGroup>
