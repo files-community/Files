@@ -50,7 +50,9 @@ namespace Files.Platform.Tests.SystemIntegration
 		public async Task WithKeyring_RoundTripsThroughSecretService()
 		{
 			using var bus = PrivateBus.Start();
-			var home = Path.Combine(Path.GetTempPath(), "fkr-" + Guid.NewGuid().ToString("N")[..8]);
+			// gnome-keyring-daemon binds a Unix socket under $XDG_RUNTIME_DIR/keyring/, so keep the path short whatever $TMPDIR is.
+			using var homeDir = ShortTempDirectory.Create("fkr-");
+			var home = homeDir.Path;
 			Directory.CreateDirectory(Path.Combine(home, "run"));
 			File.SetUnixFileMode(Path.Combine(home, "run"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
@@ -115,7 +117,6 @@ namespace Files.Platform.Tests.SystemIntegration
 				try { daemon!.Kill(); } catch (InvalidOperationException) { }
 				daemon!.WaitForExit(2000);
 				daemon.Dispose();
-				try { Directory.Delete(home, true); } catch (IOException) { }
 			}
 		}
 	}

@@ -49,6 +49,96 @@ namespace Files.Platform.Tests.SystemIntegration
 			var path = Path.Combine(directory, name); File.WriteAllText(path, contents); return path;
 		}
 
+		private static bool AncestorsSatisfy(string directory, StatxFileOwnershipInspector inspector, uint rootOwner, uint currentUser, bool requireWorldSearchable)
+		{
+			const UnixFileMode AllSearch = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+			const UnixFileMode GroupOtherWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+
+			var current = "/";
+			foreach (var segment in directory.Split('/', StringSplitOptions.RemoveEmptyEntries).Prepend(""))
+			{
+				if (segment.Length > 0)
+					current = current == "/" ? "/" + segment : current + "/" + segment;
+
+				if (!inspector.TryGetInfo(current, out var info) || !info.IsDirectory || info.IsSymbolicLink)
+					return false;
+				if ((info.OwnerUserId != rootOwner && info.OwnerUserId != currentUser)
+					|| ((info.Mode & GroupOtherWrite) != 0 && !(info.OwnerUserId == rootOwner && info.Mode.HasFlag(UnixFileMode.StickyBit))))
+					return false;
+				if (requireWorldSearchable && (info.Mode & AllSearch) != AllSearch)
+					return false;
+			}
+
+			return true;
+		}
+
+		private static string CreateWorldSearchableSharedDirectory(UnixFileMode mode)
+		{
+			var inspector = new StatxFileOwnershipInspector();
+			var rootOwner = RootOwner();
+			var currentUser = ProcessIdentityNative.CurrentUserId;
+
+			foreach (var candidate in new[] { Path.GetTempPath().TrimEnd('/'), "/tmp", "/dev/shm" }.Distinct(StringComparer.Ordinal))
+			{
+				if (string.IsNullOrEmpty(candidate) || !Path.IsPathRooted(candidate)
+					|| !AncestorsSatisfy(candidate, inspector, rootOwner, currentUser, requireWorldSearchable: true))
+					continue;
+
+				var path = Path.Combine(candidate, "files-elevation-shared-" + Guid.NewGuid().ToString("N"));
+				try
+				{
+					Directory.CreateDirectory(path, mode);
+					try
+					{
+						File.SetUnixFileMode(path, mode);
+					}
+					catch
+					{
+						try { Directory.Delete(path, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+						throw;
+					}
+
+					return path;
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+				}
+			}
+
+			Assert.Inconclusive("Requires a writable temporary directory with world-searchable ancestors.");
+			return null!;
+		}
+
+		private static string FindWritableRootOwnedDirectory()
+		{
+			var inspector = new StatxFileOwnershipInspector();
+			var rootOwner = RootOwner();
+			var currentUser = ProcessIdentityNative.CurrentUserId;
+
+			foreach (var candidate in new[] { Path.GetTempPath().TrimEnd('/'), "/tmp", "/dev/shm" }.Distinct(StringComparer.Ordinal))
+			{
+				if (string.IsNullOrEmpty(candidate) || !Path.IsPathRooted(candidate)
+					|| !AncestorsSatisfy(candidate, inspector, rootOwner, currentUser, requireWorldSearchable: false)
+					|| !inspector.TryGetInfo(candidate, out var info)
+					|| info.OwnerUserId != rootOwner)
+					continue;
+
+				var probe = Path.Combine(candidate, "files-probe-" + Guid.NewGuid().ToString("N"));
+				try
+				{
+					Directory.CreateDirectory(probe);
+					Directory.Delete(probe);
+					return candidate;
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+				}
+			}
+
+			Assert.Inconclusive("Requires a root-owned writable temporary directory.");
+			return null!;
+		}
+
 		[TestMethod]
 		[DataRow(false)]
 		[DataRow(true)]
@@ -266,9 +356,7 @@ namespace Files.Platform.Tests.SystemIntegration
 		[TestMethod]
 		public void RootOwnedDestinationKeepsPrivateOutputModes()
 		{
-			var destination = Path.GetTempPath().TrimEnd('/');
-			Assert.IsTrue(new StatxFileOwnershipInspector().TryGetInfo(destination, out var info));
-			if (info.OwnerUserId == ProcessIdentityNative.CurrentUserId) Assert.Inconclusive("Requires root-owned temporary directory.");
+			var destination = FindWritableRootOwnedDirectory();
 			var name = "files-private-copy-" + Guid.NewGuid().ToString("N");
 			var folder = Directory.CreateDirectory(Path.Combine(source, name)).FullName;
 			FileAt(folder, "a");
@@ -306,11 +394,10 @@ namespace Files.Platform.Tests.SystemIntegration
 		public void HandoverNeverWidensSourcePermissions()
 		{
 			// A shared parent lets other users reach the source, so same-group group/other bits may survive.
-			var shared = Path.Combine(Path.GetTempPath(), "files-elevation-shared-" + Guid.NewGuid().ToString("N"));
-			Directory.CreateDirectory(shared, (UnixFileMode)0x1ED);
+			// Use a directory whose ancestors are all world-searchable so $TMPDIR (e.g. under a 0700 $HOME) does not hide the source.
+			var shared = CreateWorldSearchableSharedDirectory((UnixFileMode)0x1ED);
 			try
 			{
-				File.SetUnixFileMode(shared, (UnixFileMode)0x1ED);
 				var origin = Directory.CreateDirectory(Path.Combine(shared, "origin")).FullName;
 				File.SetUnixFileMode(origin, (UnixFileMode)0x1ED);
 				var hidden = Directory.CreateDirectory(Path.Combine(origin, "hidden")).FullName;
@@ -378,11 +465,9 @@ namespace Files.Platform.Tests.SystemIntegration
 		[DataRow(0x1E5U, false)] // group members never fall through to the other search bit
 		public void AncestorThatNotEveryoneCanSearchHidesSource(uint ancestorMode, bool acl)
 		{
-			var shared = Path.Combine(Path.GetTempPath(), "files-elevation-shared-" + Guid.NewGuid().ToString("N"));
-			Directory.CreateDirectory(shared, (UnixFileMode)0x1ED);
+			var shared = CreateWorldSearchableSharedDirectory((UnixFileMode)ancestorMode);
 			try
 			{
-				File.SetUnixFileMode(shared, (UnixFileMode)ancestorMode);
 				if (acl) RequireAcl("-m", "u:nobody:---", shared);
 				var origin = Directory.CreateDirectory(Path.Combine(shared, "origin")).FullName;
 				File.SetUnixFileMode(origin, (UnixFileMode)0x1ED);

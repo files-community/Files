@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -86,6 +87,10 @@ namespace Files.Platform.Linux.Instance
 		private const string InstanceInterface = "io.github.memergamer.LinuxFiles.Instance";
 		private static readonly TimeSpan BusTimeout = TimeSpan.FromSeconds(3);
 		private static readonly TimeSpan ForwardTimeout = TimeSpan.FromSeconds(5);
+
+		// sun_path holds 108 bytes including the terminator; stay clear of it.
+		private const int MaxSocketPathBytes = 100;
+		private static int oversizedRuntimeLogged;
 
 		private readonly SingleInstanceOptions options;
 		private readonly object gate = new();
@@ -316,21 +321,48 @@ namespace Files.Platform.Linux.Instance
 
 		private uint UserId => options.CurrentUserId ?? ProcessIdentityNative.CurrentUserId;
 
+		private static string? NormalizeRootedDirectory(string? dir)
+		{
+			if (string.IsNullOrEmpty(dir) || !Path.IsPathRooted(dir))
+				return null;
+
+			try
+			{
+				return Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
+			}
+			catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
+			{
+				return null;
+			}
+		}
+
 		/// <summary>
 		/// Returns a directory only this user controls, or null if none can be trusted (then there is no socket coordination).
 		/// </summary>
-		private string? ResolveRuntimeDirectory()
+		private string? ResolveRuntimeDirectory(out bool createdTempDirectory)
 		{
-			var dir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-			if (!string.IsNullOrEmpty(dir) && Path.IsPathRooted(dir))
-				return SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
+			createdTempDirectory = false;
+			var rawDir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+			if (!string.IsNullOrEmpty(rawDir) && Path.IsPathRooted(rawDir))
+			{
+				var dir = NormalizeRootedDirectory(rawDir);
+				return dir is not null && SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
+			}
 
 			// No runtime directory: a private, randomly named directory (created 0700). Other launches cannot find it, which only
 			// costs single-instance coordination, never safety. Never a predictable path under /tmp.
 			try
 			{
-				var created = Directory.CreateTempSubdirectory("files-").FullName;
-				return SingleInstanceSecurity.IsTrustedDirectory(created, Inspector, UserId) ? created : null;
+				var created = NormalizeRootedDirectory(Directory.CreateTempSubdirectory("files-").FullName);
+				if (created is null)
+					return null;
+
+				createdTempDirectory = true;
+				if (SingleInstanceSecurity.IsTrustedDirectory(created, Inspector, UserId))
+					return created;
+
+				try { Directory.Delete(created, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				return null;
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 			{
@@ -338,18 +370,49 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
+		/// <summary>
+		/// Computes the lock and socket paths inside <paramref name="directory"/>, shortening the base name to a hash if the full name
+		/// would exceed <see cref="MaxSocketPathBytes"/>.
+		/// </summary>
+		internal static (string LockPath, string SocketPath) ResolveSocketPaths(string directory, string busName)
+		{
+			var normalizedDir = NormalizeRootedDirectory(directory) ?? Path.TrimEndingDirectorySeparator(directory);
+			var lockPath = Path.Combine(normalizedDir, busName + ".lock");
+			var path = Path.Combine(normalizedDir, busName + ".sock");
+			if (Encoding.UTF8.GetByteCount(path) <= MaxSocketPathBytes)
+				return (lockPath, path);
+
+			// Keep the endpoint inside the trusted runtime directory with a shorter deterministic name derived from the bus name.
+			var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(busName)).AsSpan(0, 8));
+			var shortBase = "f-" + hash;
+			return (Path.Combine(normalizedDir, shortBase + ".lock"), Path.Combine(normalizedDir, shortBase + ".sock"));
+		}
+
 		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, CancellationToken cancellationToken)
 		{
-			var dir = ResolveRuntimeDirectory();
+			var dir = ResolveRuntimeDirectory(out var createdTempDirectory);
 			if (dir is null)
 				return true;
 
-			var lockPath = Path.Combine(dir, options.BusName + ".lock");
-			var path = Path.Combine(dir, options.BusName + ".sock");
+			var (lockPath, path) = ResolveSocketPaths(dir, options.BusName);
 
-			// A Unix socket path is limited to ~108 bytes; if ours does not fit we cannot coordinate
-			if (Encoding.UTF8.GetByteCount(path) > 100)
+			// A Unix socket path is limited to ~108 bytes (sun_path); if even the hashed name does not fit we cannot coordinate safely.
+			var pathBytes = Encoding.UTF8.GetByteCount(path);
+			if (pathBytes > MaxSocketPathBytes)
+			{
+				if (createdTempDirectory)
+				{
+					try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				}
+
+				if (Interlocked.Exchange(ref oversizedRuntimeLogged, 1) == 0)
+				{
+					try { Console.Error.WriteLine($"[Files] Runtime directory is too long for a Unix socket ({pathBytes} > {MaxSocketPathBytes} bytes); running uncoordinated."); }
+					catch (IOException) { }
+				}
+
 				return true;
+			}
 
 			if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
 				return true;
@@ -384,8 +447,11 @@ namespace Files.Platform.Linux.Instance
 			while (DateTime.UtcNow < deadline)
 			{
 				cancellationToken.ThrowIfCancellationRequested();
-				if (await TrySendAsync(path, launchRequest, cancellationToken).ConfigureAwait(false))
+				var attempt = await TrySendAsync(path, launchRequest, cancellationToken).ConfigureAwait(false);
+				if (attempt == ForwardAttemptResult.Forwarded)
 					return false;
+				if (attempt == ForwardAttemptResult.RefusedPeer)
+					return true;
 
 				await Task.Delay(100, cancellationToken).ConfigureAwait(false);
 			}
@@ -452,7 +518,14 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
-		private static async Task<bool> TrySendAsync(string path, InstanceRequest request, CancellationToken cancellationToken)
+		private enum ForwardAttemptResult
+		{
+			Forwarded,
+			Retry,
+			RefusedPeer,
+		}
+
+		private async Task<ForwardAttemptResult> TrySendAsync(string path, InstanceRequest request, CancellationToken cancellationToken)
 		{
 			try
 			{
@@ -461,6 +534,12 @@ namespace Files.Platform.Linux.Instance
 				timeout.CancelAfter(ForwardTimeout);
 
 				await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), timeout.Token).ConfigureAwait(false);
+
+				// Verify the server belongs to the same user before sending any launch arguments or working directory.
+				var peerUid = (options.PeerUserIdReader ?? ProcessIdentityNative.GetPeerUserId)(socket);
+				if (peerUid is null || peerUid != UserId)
+					return ForwardAttemptResult.RefusedPeer;
+
 				using var stream = new NetworkStream(socket, ownsSocket: false);
 
 				var buffer = new MemoryStream();
@@ -477,12 +556,14 @@ namespace Files.Platform.Linux.Instance
 
 				// Wait for the acknowledgement so we know the primary took it
 				var ack = new byte[1];
-				return await stream.ReadAsync(ack, timeout.Token).ConfigureAwait(false) == 1;
+				return await stream.ReadAsync(ack, timeout.Token).ConfigureAwait(false) == 1
+					? ForwardAttemptResult.Forwarded
+					: ForwardAttemptResult.Retry;
 			}
 			catch (Exception ex) when (ex is SocketException or IOException or OperationCanceledException)
 			{
 				cancellationToken.ThrowIfCancellationRequested();
-				return false;
+				return ForwardAttemptResult.Retry;
 			}
 		}
 

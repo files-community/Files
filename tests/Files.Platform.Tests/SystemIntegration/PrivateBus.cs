@@ -14,11 +14,11 @@ namespace Files.Platform.Tests.SystemIntegration
 	internal sealed class PrivateBus : IDisposable
 	{
 		private readonly Process process;
-		private readonly string directory;
+		private readonly ShortTempDirectory directory;
 
 		public string Address { get; }
 
-		private PrivateBus(Process process, string directory, string address)
+		private PrivateBus(Process process, ShortTempDirectory directory, string address)
 		{
 			this.process = process;
 			this.directory = directory;
@@ -27,55 +27,67 @@ namespace Files.Platform.Tests.SystemIntegration
 
 		public static PrivateBus Start()
 		{
-			var directory = Path.Combine(Path.GetTempPath(), "fbus-" + Guid.NewGuid().ToString("N")[..8]);
-			Directory.CreateDirectory(directory);
-			var config = Path.Combine(directory, "bus.conf");
-			File.WriteAllText(config, $"""
-				<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-				<busconfig>
-				  <type>session</type>
-				  <listen>unix:path={directory}/bus</listen>
-				  <auth>EXTERNAL</auth>
-				  <policy context="default">
-				    <allow send_destination="*" eavesdrop="true"/>
-				    <allow eavesdrop="true"/>
-				    <allow own="*"/>
-				  </policy>
-				</busconfig>
-				""");
-
-			var startInfo = new ProcessStartInfo("dbus-daemon")
-			{
-				UseShellExecute = false,
-				RedirectStandardOutput = true,
-				RedirectStandardError = false,
-			};
-			startInfo.ArgumentList.Add("--nofork");
-			startInfo.ArgumentList.Add("--nosyslog");
-			startInfo.ArgumentList.Add("--print-address");
-			startInfo.ArgumentList.Add("--config-file=" + config);
-
-			Process? process;
+			// The bus listens on a Unix socket inside this directory: keep the path short whatever $TMPDIR is.
+			var directory = ShortTempDirectory.Create("fbus-");
+			Process? process = null;
 			try
 			{
-				process = Process.Start(startInfo);
-			}
-			catch (System.ComponentModel.Win32Exception)
-			{
-				Directory.Delete(directory, true);
-				Assert.Inconclusive("dbus-daemon is not installed.");
-				throw;
-			}
+				var config = Path.Combine(directory.Path, "bus.conf");
+				File.WriteAllText(config, $"""
+					<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+					<busconfig>
+					  <type>session</type>
+					  <listen>unix:path={directory.Path}/bus</listen>
+					  <auth>EXTERNAL</auth>
+					  <policy context="default">
+					    <allow send_destination="*" eavesdrop="true"/>
+					    <allow eavesdrop="true"/>
+					    <allow own="*"/>
+					  </policy>
+					</busconfig>
+					""");
 
-			var address = process!.StandardOutput.ReadLine();
-			if (string.IsNullOrEmpty(address))
-			{
-				process.Kill();
-				Directory.Delete(directory, true);
-				Assert.Inconclusive("dbus-daemon did not start.");
-			}
+				var startInfo = new ProcessStartInfo("dbus-daemon")
+				{
+					UseShellExecute = false,
+					RedirectStandardOutput = true,
+					RedirectStandardError = false,
+				};
+				startInfo.ArgumentList.Add("--nofork");
+				startInfo.ArgumentList.Add("--nosyslog");
+				startInfo.ArgumentList.Add("--print-address");
+				startInfo.ArgumentList.Add("--config-file=" + config);
 
-			return new PrivateBus(process, directory, address!.Trim());
+				try
+				{
+					process = Process.Start(startInfo);
+				}
+				catch (System.ComponentModel.Win32Exception)
+				{
+					Assert.Inconclusive("dbus-daemon is not installed.");
+					throw;
+				}
+
+				var address = process!.StandardOutput.ReadLine();
+				if (string.IsNullOrEmpty(address))
+					Assert.Inconclusive("dbus-daemon did not start.");
+
+				var bus = new PrivateBus(process, directory, address!.Trim());
+				directory = null;
+				process = null;
+				return bus;
+			}
+			finally
+			{
+				if (process is not null)
+				{
+					try { process.Kill(); } catch (InvalidOperationException) { }
+					process.WaitForExit(2000);
+					process.Dispose();
+				}
+
+				directory?.Dispose();
+			}
 		}
 
 		public void Dispose()
@@ -83,7 +95,7 @@ namespace Files.Platform.Tests.SystemIntegration
 			try { process.Kill(); } catch (InvalidOperationException) { }
 			process.WaitForExit(2000);
 			process.Dispose();
-			try { Directory.Delete(directory, true); } catch (IOException) { }
+			directory.Dispose();
 		}
 	}
 }
