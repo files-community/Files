@@ -284,7 +284,7 @@ namespace Files.App.Views
 					{
 						keyReleased = false;
 						e.Handled = command.IsExecutable;
-						await command.ExecuteAsync();
+						DispatcherQueue.TryEnqueue(async () => await command.ExecuteAsync());
 					}
 					break;
 			}
