@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace Files.Platform.Tests.SystemIntegration
@@ -201,8 +202,8 @@ namespace Files.Platform.Tests.SystemIntegration
 			// plus the unhashed boundary (63 bytes: 63+1+36 = 100), ensuring //, /./ and trailing / never split or flip behavior.
 			foreach (var targetDirBytes in new[] { 63, 70, 76 })
 			{
-				var padLen = targetDirBytes - scratch.Path.Length - 1;
-				if (padLen < 2) continue;
+				var padLen = targetDirBytes - Encoding.UTF8.GetByteCount(scratch.Path) - 1;
+				Assert.IsTrue(padLen >= 4, "Scratch path leaves insufficient room for the test directory name.");
 				var dir = Path.Combine(scratch.Path, $"d{targetDirBytes}_" + new string('z', padLen - 4));
 				Directory.CreateDirectory(dir, Private);
 				var equivalent = Path.GetDirectoryName(dir)! + "//./" + Path.GetFileName(dir) + "/";
@@ -255,11 +256,16 @@ namespace Files.Platform.Tests.SystemIntegration
 		}
 
 		[TestMethod]
-		public async Task RuntimeDirectoryTooLongEvenForHashedSocketRunsUncoordinated()
+		[DataRow(77)]
+		[DataRow(120)]
+		public async Task RuntimeDirectoryTooLongEvenForHashedSocketRunsUncoordinated(int targetDirBytes)
 		{
 			using var scratch = ShortTempDirectory.Create("fs-");
-			var tooLongDir = Path.Combine(scratch.Path, new string('a', 50), new string('b', 50));
+			var padLen = targetDirBytes - Encoding.UTF8.GetByteCount(scratch.Path) - 1;
+			Assert.IsTrue(padLen > 0, "Scratch path leaves insufficient room for the test directory name.");
+			var tooLongDir = Path.Combine(scratch.Path, new string('a', padLen));
 			Directory.CreateDirectory(tooLongDir, Private);
+			Assert.IsTrue(SingleInstanceSecurity.IsTrustedDirectory(tooLongDir, new StatxFileOwnershipInspector(), ProcessIdentityNative.CurrentUserId));
 			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = tooLongDir };
 
 			await using var first = new LinuxSingleInstanceService(options);
@@ -267,6 +273,53 @@ namespace Files.Platform.Tests.SystemIntegration
 			await using var second = new LinuxSingleInstanceService(options);
 			Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
 			Assert.AreEqual(0, Directory.GetFileSystemEntries(tooLongDir).Length, "Nothing is created when even the hashed socket path exceeds the limit.");
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task DisposingLaunchesWithoutRuntimeDirectoryRemovesTheirPrivateTempDirectories()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var oldRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+			var oldTemp = Environment.GetEnvironmentVariable("TMPDIR");
+			try
+			{
+				Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", null);
+				Environment.SetEnvironmentVariable("TMPDIR", scratch.Path);
+				var options = new SingleInstanceOptions { DisableDBus = true };
+				var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
+
+				await using (var live = new LinuxSingleInstanceService(options))
+				{
+					Assert.IsTrue(await live.TryBecomePrimaryAsync(request));
+					var liveDirectory = AssertSingleDirectory(scratch.Path);
+					for (var i = 0; i < 3; i++)
+					{
+						await using (var launch = new LinuxSingleInstanceService(options))
+						{
+							Assert.IsTrue(await launch.TryBecomePrimaryAsync(request));
+							Assert.AreEqual(2, Directory.GetDirectories(scratch.Path).Length);
+						}
+
+						Assert.AreEqual(liveDirectory, AssertSingleDirectory(scratch.Path));
+						Assert.AreEqual(2, Directory.GetFileSystemEntries(liveDirectory).Length);
+					}
+				}
+
+				Assert.AreEqual(0, Directory.GetFileSystemEntries(scratch.Path).Length);
+			}
+			finally
+			{
+				Environment.SetEnvironmentVariable("TMPDIR", oldTemp);
+				Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", oldRuntime);
+			}
+
+			static string AssertSingleDirectory(string parent)
+			{
+				var directories = Directory.GetDirectories(parent);
+				Assert.AreEqual(1, directories.Length);
+				return directories[0];
+			}
 		}
 
 		[TestMethod]

@@ -91,6 +91,7 @@ namespace Files.Platform.Linux.Instance
 		// sun_path holds 108 bytes including the terminator; stay clear of it.
 		private const int MaxSocketPathBytes = 100;
 		private static int oversizedRuntimeLogged;
+		private static int refusedPeerLogged;
 
 		private readonly SingleInstanceOptions options;
 		private readonly object gate = new();
@@ -101,6 +102,8 @@ namespace Files.Platform.Linux.Instance
 		private FileStream? lockFile;
 		private Socket? listener;
 		private string? socketPath;
+		private string? privateTempDirectory;
+		private string? privateTempLockPath;
 		private CancellationTokenSource? acceptCts;
 
 		/// <summary>
@@ -176,10 +179,23 @@ namespace Files.Platform.Linux.Instance
 			if (socketPath is not null)
 			{
 				try { File.Delete(socketPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				socketPath = null;
 			}
 
 			lockFile?.Dispose();
 			lockFile = null;
+
+			if (privateTempLockPath is not null)
+			{
+				try { File.Delete(privateTempLockPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				privateTempLockPath = null;
+			}
+
+			if (privateTempDirectory is not null)
+			{
+				try { Directory.Delete(privateTempDirectory, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				privateTempDirectory = null;
+			}
 
 			connection?.Dispose();
 			connection = null;
@@ -417,6 +433,13 @@ namespace Files.Platform.Linux.Instance
 			if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
 				return true;
 
+			// Each fallback launch creates its own private directory. Configured runtime directories are shared.
+			if (createdTempDirectory)
+			{
+				privateTempDirectory = dir;
+				privateTempLockPath = lockPath;
+			}
+
 			// .NET takes an advisory flock() on the file for FileShare.None, released when the process exits (even if it crashes)
 			try
 			{
@@ -451,7 +474,15 @@ namespace Files.Platform.Linux.Instance
 				if (attempt == ForwardAttemptResult.Forwarded)
 					return false;
 				if (attempt == ForwardAttemptResult.RefusedPeer)
+				{
+					if (Interlocked.Exchange(ref refusedPeerLogged, 1) == 0)
+					{
+						try { Console.Error.WriteLine("[Files] Could not verify the Unix socket peer as the current user; running uncoordinated."); }
+						catch (IOException) { }
+					}
+
 					return true;
+				}
 
 				await Task.Delay(100, cancellationToken).ConfigureAwait(false);
 			}
