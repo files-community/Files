@@ -75,9 +75,10 @@ For incoming folder drops, Files uses the source's explicit Copy, Move, or Link 
 supported by the destination), or a single allowed action (`Copy`, `Move`, or `Link` when the destination supports it;
 otherwise rejected) when the source offers only one. When multiple actions are allowed without a single explicit request,
 Files preserves the pre-existing default (move on the same drive, copy across drives, copy for archives) so X11 does not
-regress: the pinned Uno X11 host keeps the `XdndPosition` request internal, so a dual-action source requesting Move arrives
-with `RequestedOperation = None` and `Copy | Move` allowed. Exact X11 requested-action handling needs a separate Uno fork
-change to expose the XDND request on `DataView.RequestedOperation` (deferred for a later decision). The Wayland host
+regress: before `6.7.135-wayland.8` the Uno X11 host kept the `XdndPosition` request internal, so a dual-action source
+requesting Move arrived with `RequestedOperation = None` and `Copy | Move` allowed. From `6.7.135-wayland.8`
+(MemerGamer/uno#1) the X11 host exposes the XDND requested action on `DataView.RequestedOperation`, so an explicit Copy,
+Move or Link request from an X11 source is honoured; the default above remains for sources that send none. The Wayland host
 exposes `wl_data_offer.source_actions` and negotiates the action accepted by Files. `Ctrl` (Copy), `Shift` (Move), and
 `Alt` or `Ctrl+Shift` (Link) override the default when the host reports modifiers and the destination/offer supports that
 action (the native hosts do not generally report external source key states through `DragEventArgs.Modifiers`). The
