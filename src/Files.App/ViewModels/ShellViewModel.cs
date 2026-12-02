@@ -3283,6 +3283,7 @@ namespace Files.App.ViewModels
 											{
 												renamed.ItemPath = newPath;
 												renamed.ItemNameRaw = Path.GetFileName(newPath);
+												renamed.ItemFile = null;
 												if (isFile)
 													renamed.FileExtension = newExtension;
 
