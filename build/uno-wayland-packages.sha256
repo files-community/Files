@@ -50,3 +50,11 @@
 6.7.135-wayland.9 3a5f176c21139022848ebe3a0d2802be8d6b7f61788e606ba4fdc838e97ba86b Uno.WinUI.Runtime.Skia.6.7.135-wayland.9.nupkg
 6.7.135-wayland.9 810f76ba9f649898eb75d1b7067cdfb8e1379ed0ea21409e39bc20aabfeef6a7 Uno.WinUI.Runtime.Skia.Wayland.6.7.135-wayland.9.nupkg
 6.7.135-wayland.9 2e3dff7fe6c57a94d5707ecb87c06da4cd3a7eee528466c8033e26520fba18e2 Uno.WinUI.Runtime.Skia.X11.6.7.135-wayland.9.nupkg
+6.7.135-wayland.10 da995c9f4504c2353cdd3b70b734b5634010607146ba562886e575108a453c5c Uno.Foundation.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 5b7b0d241184bc70722e57615bb6837204f28cfb86c98a95a3eb9780cda97b53 Uno.Foundation.Logging.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 4b809450ab8d4efb4c607515e33b50da7778d39e86abf946679d45cdacbeac75 Uno.UI.Adapter.Microsoft.Extensions.Logging.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 ac5d76fd8689b10d814ab5b537493d8f7a71dac42ca4a7dde5de3962342c0343 Uno.WinRT.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 8fb59c45e8966b7c7a8dcbc402042a3222d6a7cf1dafcd25fcb8216948a37a7c Uno.WinUI.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 00c8fecc0d3c859d2107a3130fc43f7cca3327e18ae38bb036241fbe850375dc Uno.WinUI.Runtime.Skia.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 a83432575f532dc1271be37b827e74ad921fd27c1dc84ae7030829b305abd3a8 Uno.WinUI.Runtime.Skia.Wayland.6.7.135-wayland.10.nupkg
+6.7.135-wayland.10 3d4bb7f765dcb2e50b82869155f66986eb4999d19e27281d416843e936c32170 Uno.WinUI.Runtime.Skia.X11.6.7.135-wayland.10.nupkg
