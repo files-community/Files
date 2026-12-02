@@ -526,7 +526,7 @@ namespace Files.App.Views.Layouts
 				{
 					var shellPages = ColumnHost.ActiveBlades.ToList()
 						.Select(x => (x.Content as Frame)!.Content as IShellPage);
-					var activeInstance = shellPages.SingleOrDefault(x => x!.IsCurrentInstance);
+					var activeInstance = shellPages.SingleOrDefault(x => x?.IsCurrentInstance is true);
 					return activeInstance ?? shellPages.Last();
 				}
 
