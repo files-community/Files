@@ -2336,7 +2336,12 @@ namespace Files.App.ViewModels
 			stopwatch.Start();
 
 			var isRecycleBin = path.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal);
-			var enumerated = await EnumerateItemsFromStandardFolderAsync(path, addFilesCTS.Token, library);
+			var cancellationToken = addFilesCTS.Token;
+			var enumerated = await EnumerateItemsFromStandardFolderAsync(path, cancellationToken, library);
+
+			// A cancelled load must not start watching the folder that was left
+			if (cancellationToken.IsCancellationRequested)
+				enumerated = -1;
 
 			// Hide progressbar after enumeration
 			IsLoadingItems = false;
