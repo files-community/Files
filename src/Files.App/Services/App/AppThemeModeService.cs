@@ -112,9 +112,14 @@ namespace Files.App.Services
 					// Keep Uno's visual root (XamlIslandRoot, parent of WindowChrome, PopupRoot, and
 					// FocusVisualRoot) aligned with rootElement so SystemFocusVisual does not propagate
 					// the startup base theme onto controls when they receive keyboard focus.
+					// Scope the walk to rootElement's own XamlRoot so it stays within this window.
+					var xamlRoot = rootElement.XamlRoot;
 					var visualRoot = rootElement;
-					while ((VisualTreeHelper.GetParent(visualRoot) ?? visualRoot.Parent) is FrameworkElement parent)
+					while ((VisualTreeHelper.GetParent(visualRoot) ?? visualRoot.Parent) is FrameworkElement parent &&
+						(xamlRoot is null || ReferenceEquals(parent.XamlRoot, xamlRoot)))
+					{
 						visualRoot = parent;
+					}
 					if (!ReferenceEquals(visualRoot, rootElement))
 						visualRoot.RequestedTheme = resolvedTheme;
 #endif

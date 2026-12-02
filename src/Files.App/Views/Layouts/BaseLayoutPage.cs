@@ -1460,6 +1460,13 @@ namespace Files.App.Views.Layouts
 			}
 			else
 			{
+				// Recycled containers from a cached page can retain the previous theme's RequestedTheme
+				// when returning from Settings after a live theme switch.
+				if (ActualTheme is not ElementTheme.Default &&
+					(container.RequestedTheme != ActualTheme || container.ActualTheme != ActualTheme))
+				{
+					container.RequestedTheme = ActualTheme;
+				}
 				container.Loaded += FileListItem_Loaded;
 				container.PointerPressed += FileListItem_PointerPressed;
 				container.PointerEntered += FileListItem_PointerEntered;
