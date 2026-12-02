@@ -74,9 +74,8 @@ namespace Files.Platform.Tests.SystemIntegration
 
 		private static string NewPrivateDir()
 		{
-			var dir = Path.Combine(Path.GetTempPath(), "fs-" + Guid.NewGuid().ToString("N")[..8]);
-			Directory.CreateDirectory(dir, Private);
-			return dir;
+			// Holds a Unix socket, so it must stay under the 108-byte sun_path limit whatever $TMPDIR is.
+			return ShortTempDirectory.Create("fs-").Path;
 		}
 
 		[TestMethod]
@@ -150,6 +149,48 @@ namespace Files.Platform.Tests.SystemIntegration
 			{
 				Directory.Delete(dir, true);
 			}
+		}
+
+		[TestMethod]
+		public async Task RuntimeDirectoryTooLongForASocketFallsBackToAShortPrivateDirectory()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var longDir = Path.Combine(scratch.Path, new string('a', 60), new string('b', 60));
+			Directory.CreateDirectory(longDir, Private);
+			var fallback = Path.Combine(scratch.Path, "fallback");
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = longDir, FallbackRuntimeDirectory = fallback };
+
+			await using var first = new LinuxSingleInstanceService(options);
+			var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+			first.RequestReceived += (_, r) => received.Enqueue(r);
+			Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+
+			// Still coordinates: the second launch forwards instead of becoming a second primary
+			await using var second = new LinuxSingleInstanceService(options);
+			Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", ["/etc"])));
+			Assert.IsTrue(received.TryDequeue(out var request));
+			Assert.AreEqual("/w", request.WorkingDirectory);
+
+			Assert.AreEqual(Private, File.GetUnixFileMode(fallback) & (UnixFileMode)0x1FF, "The fallback directory is created owner-only.");
+			Assert.AreEqual(0, Directory.GetFileSystemEntries(longDir).Length, "Nothing is created in the oversized directory.");
+		}
+
+		[TestMethod]
+		public async Task UntrustedFallbackDirectoryIsRefusedSoLongRuntimeDirectoryRunsUncoordinated()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var longDir = Path.Combine(scratch.Path, new string('a', 60), new string('b', 60));
+			Directory.CreateDirectory(longDir, Private);
+			var open = Path.Combine(scratch.Path, "open");
+			Directory.CreateDirectory(open, Private | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+			File.SetUnixFileMode(open, Private | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = longDir, FallbackRuntimeDirectory = open };
+
+			await using var first = new LinuxSingleInstanceService(options);
+			Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+			await using var second = new LinuxSingleInstanceService(options);
+			Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+			Assert.AreEqual(0, Directory.GetFileSystemEntries(open).Length, "Nothing is created in a directory that other users can enter.");
 		}
 
 		[TestMethod]

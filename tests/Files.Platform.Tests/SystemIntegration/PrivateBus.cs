@@ -27,8 +27,8 @@ namespace Files.Platform.Tests.SystemIntegration
 
 		public static PrivateBus Start()
 		{
-			var directory = Path.Combine(Path.GetTempPath(), "fbus-" + Guid.NewGuid().ToString("N")[..8]);
-			Directory.CreateDirectory(directory);
+			// The bus listens on a Unix socket inside this directory: keep the path short whatever $TMPDIR is.
+			var directory = ShortTempDirectory.Create("fbus-").Path;
 			var config = Path.Combine(directory, "bus.conf");
 			File.WriteAllText(config, $"""
 				<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">

@@ -137,11 +137,8 @@ namespace Files.Platform.Tests.SystemIntegration
 		[TestMethod]
 		public async Task SocketFallbackForwardsWithoutABus()
 		{
-			var runtime = Path.Combine(Path.GetTempPath(), "fr-" + Guid.NewGuid().ToString("N")[..8]);
-			Directory.CreateDirectory(runtime);
-#pragma warning disable CA1416
-			File.SetUnixFileMode(runtime, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-#pragma warning restore CA1416
+			// A short, private directory: the socket path must stay under the 108-byte sun_path limit whatever $TMPDIR is.
+			var runtime = ShortTempDirectory.Create("fr-").Path;
 			try
 			{
 				var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = runtime };

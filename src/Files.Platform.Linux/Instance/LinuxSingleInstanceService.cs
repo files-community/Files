@@ -35,6 +35,9 @@ namespace Files.Platform.Linux.Instance
 		/// <summary>Gets the directory for the fallback socket and lock file. Null means <c>$XDG_RUNTIME_DIR</c>.</summary>
 		public string? RuntimeDirectory { get; init; }
 
+		/// <summary>Gets the directory used when the runtime directory is too long for a socket path. Null means <c>/tmp/files-&lt;uid&gt;</c>.</summary>
+		public string? FallbackRuntimeDirectory { get; init; }
+
 		/// <summary>Gets the file ownership lookup (a test seam; defaults to <c>statx</c>).</summary>
 		public IFileOwnershipInspector? Inspector { get; init; }
 
@@ -86,6 +89,9 @@ namespace Files.Platform.Linux.Instance
 		private const string InstanceInterface = "io.github.memergamer.LinuxFiles.Instance";
 		private static readonly TimeSpan BusTimeout = TimeSpan.FromSeconds(3);
 		private static readonly TimeSpan ForwardTimeout = TimeSpan.FromSeconds(5);
+
+		// sun_path holds 108 bytes including the terminator; stay clear of it.
+		private const int MaxSocketPathBytes = 100;
 
 		private readonly SingleInstanceOptions options;
 		private readonly object gate = new();
@@ -319,8 +325,9 @@ namespace Files.Platform.Linux.Instance
 		/// <summary>
 		/// Returns a directory only this user controls, or null if none can be trusted (then there is no socket coordination).
 		/// </summary>
-		private string? ResolveRuntimeDirectory()
+		private string? ResolveRuntimeDirectory(out bool createdTempDirectory)
 		{
+			createdTempDirectory = false;
 			var dir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 			if (!string.IsNullOrEmpty(dir) && Path.IsPathRooted(dir))
 				return SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
@@ -330,7 +337,12 @@ namespace Files.Platform.Linux.Instance
 			try
 			{
 				var created = Directory.CreateTempSubdirectory("files-").FullName;
-				return SingleInstanceSecurity.IsTrustedDirectory(created, Inspector, UserId) ? created : null;
+				createdTempDirectory = true;
+				if (SingleInstanceSecurity.IsTrustedDirectory(created, Inspector, UserId))
+					return created;
+
+				try { Directory.Delete(created, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				return null;
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 			{
@@ -338,18 +350,57 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
+		/// <summary>
+		/// Returns the short per-user directory (<c>/tmp/files-&lt;uid&gt;</c>, created <c>0700</c>) for when the runtime directory is too long
+		/// to hold a socket, or null if it cannot be trusted. Being owner-only and checked like the runtime directory, another user
+		/// cannot squat it (they can only make coordination unavailable, which is the pre-fallback behavior).
+		/// </summary>
+		private string? ResolveFallbackDirectory()
+		{
+			var dir = options.FallbackRuntimeDirectory ?? Path.Combine("/tmp", "files-" + UserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+			if (string.IsNullOrEmpty(dir) || !Path.IsPathRooted(dir))
+				return null;
+
+			try
+			{
+				if (!Directory.Exists(dir))
+					Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				return null;
+			}
+
+			return SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
+		}
+
 		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, CancellationToken cancellationToken)
 		{
-			var dir = ResolveRuntimeDirectory();
+			var dir = ResolveRuntimeDirectory(out var createdTempDirectory);
 			if (dir is null)
 				return true;
 
 			var lockPath = Path.Combine(dir, options.BusName + ".lock");
 			var path = Path.Combine(dir, options.BusName + ".sock");
 
-			// A Unix socket path is limited to ~108 bytes; if ours does not fit we cannot coordinate
-			if (Encoding.UTF8.GetByteCount(path) > 100)
-				return true;
+			// A Unix socket path is limited to ~108 bytes (sun_path). A long $XDG_RUNTIME_DIR must not silently disable single
+			// instance: use a short private per-user directory instead, which every launch of this user resolves identically.
+			if (Encoding.UTF8.GetByteCount(path) > MaxSocketPathBytes)
+			{
+				if (createdTempDirectory)
+				{
+					try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+				}
+
+				dir = ResolveFallbackDirectory();
+				if (dir is null)
+					return true;
+
+				lockPath = Path.Combine(dir, options.BusName + ".lock");
+				path = Path.Combine(dir, options.BusName + ".sock");
+				if (Encoding.UTF8.GetByteCount(path) > MaxSocketPathBytes)
+					return true;
+			}
 
 			if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
 				return true;
