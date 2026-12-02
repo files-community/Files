@@ -452,7 +452,7 @@ namespace Files.App.UserControls
 			else if (e.NewMode == OmnibarSearchMode)
 			{
 				// Preserve existing search query or clear for new search
-				if (!viewModel.InstanceViewModel.IsPageTypeSearchResults)
+				if (viewModel.InstanceViewModel?.IsPageTypeSearchResults is not true)
 					viewModel.OmnibarSearchModeText = string.Empty;
 				else
 					viewModel.OmnibarSearchModeText = viewModel.InstanceViewModel.CurrentSearchQuery;
