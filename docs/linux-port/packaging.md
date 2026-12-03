@@ -31,7 +31,7 @@ A proper SVG should replace these when design provides one.
 
 ## Wayland host and package feed
 
-Current source builds prefer native Wayland and retain X11 fallback. CI and `scripts/linux/publish.sh` fetch the pinned Uno fork release with `build/fetch-uno-wayland.sh`; contributors using `dotnet build` run that script first. The initial fork packages must be built, their hashes committed in LinuxFiles, and those exact bytes published before restore. Fetch/import fails until all eight reviewed pins exist. See [the release asset contract, runtime overrides and build handoff](wayland-packages.md). `-p:UseUnoWayland=false` or `scripts/linux/publish.sh --x11` uses upstream X11 packages without fetching the fork. Alpha4 release assets and the current Nix application pin remain X11-only.
+Current source builds prefer native Wayland and retain X11 fallback. CI and `scripts/linux/publish.sh` fetch the pinned Uno fork release with `build/fetch-uno-wayland.sh`; contributors using `dotnet build` run that script first. The initial fork packages must be built, their hashes committed in LinuxFiles, and those exact bytes published before restore. Fetch/import fails until all eight reviewed pins exist. See [the release asset contract, runtime overrides and build handoff](wayland-packages.md). `-p:UseUnoWayland=false` or `scripts/linux/publish.sh --x11` uses upstream X11 packages without fetching the fork. The alpha4 release assets were X11-only. The current Nix pin uses the alpha9 release tarballs, which prefer native Wayland and retain X11 fallback.
 
 AUR binary and Nix packages use LinuxFiles release tarballs and require no Uno credentials/feed. Source AUR recipes declare the eight pinned Uno nupkgs, mark them `noextract`, and import them from `$srcdir` without downloads before publishing. AppImage uses host Wayland client/cursor/EGL and xkbcommon libraries; Flatpak uses its Freedesktop runtime and exposes both Wayland and X11 sockets. Validate both packaged hosts before publishing the next release and bumping Nix's application version/hashes. Previous package measurements and smoke checks below describe the older X11 builds.
 
@@ -159,7 +159,7 @@ First used for `linux-v0.1.0-alpha1` (prerelease; install instructions are in `.
 
 `flake.nix` (with `flake.lock`, pinned to `nixos-unstable`) exposes `packages.x86_64-linux.{linuxfiles,default}`, `apps.x86_64-linux.default`, `overlays.default` (adds `pkgs.linuxfiles`), and `nixosModules.default`. The package repackages the pinned release tarballs, patches all ELF files with `autoPatchelfHook` (including the retained Native AOT helper), and installs the app under `$out/lib/linuxfiles`. Runtime dlopen libraries are added to ELF runpaths rather than the launch environment, so child programs do not inherit Nix libraries. The unused CoreCLR LTTng tracing provider remains exempt from dependency checking.
 
-Plain `nix run` and `nix profile install` retain `.root-actions-disabled`: all root actions remain off. Installing a profile cannot activate host polkit. NixOS administrators may opt in through their configuration flake with the compatible alpha4 runtime:
+Plain `nix run` and `nix profile install` retain `.root-actions-disabled`: all root actions remain off. Installing a profile cannot activate host polkit. NixOS administrators may opt in through their configuration flake with the pinned runtime:
 
 ```nix
 # inputs.linuxfiles.url = "github:MemerGamer/LinuxFiles";
@@ -174,7 +174,7 @@ The module selects the package's `enableRootActions` variant, removes its disabl
 
 `pkexec` uses `/run/wrappers/bin` before the system profile and `/usr/bin`/`/bin`. The module enables `security.polkit.enablePkexecWrapper` when present; older nixpkgs uses `security.wrappers.pkexec`. Only pkexec is setuid, never the LinuxFiles helper. A session authentication agent and an administrator identity are still required. The narrow store exception accepts a root-owned sticky `/nix/store` with group write (1775), but rejects other write there, non-root ownership, and any writable entries beneath it. Native `/usr` helper/policy checks retain their existing restrictions.
 
-The flake pins `0.1.0-alpha8` until the alpha9 tarballs and checksums are published. The pinned app supports deployment-manifest and Nix elevation-wrapper discovery. Its `passthru.supportsNixRootActions` marker is true, so the module accepts `rootActions = true`. Overrides with a false or missing marker are still rejected by the runtime-capability assertion. For future releases, verify that both runtime changes are present before retaining the compatible-runtime marker.
+The flake pins `0.1.0-alpha9`. The pinned app supports deployment-manifest and Nix elevation-wrapper discovery. Its `passthru.supportsNixRootActions` marker is true, so the module accepts `rootActions = true`. Overrides with a false or missing marker are still rejected by the runtime-capability assertion. For future releases, verify that both runtime changes are present before retaining the compatible-runtime marker.
 
 Per release (after CI has attached `SHA256SUMS`; the flake's tag is `linux-v<version>`):
 
@@ -185,7 +185,7 @@ scripts/linux/update-nix-flake.sh X.Y.Z[-pre] SHA256SUMS   # rewrites version + 
 
 Commit `flake.nix` in a PR. It is deliberately not a CI step: the hashes only exist after the release job has uploaded the assets, and `main` takes changes through PRs. Run `nix flake update` separately to bump nixpkgs.
 
-The earlier plain package passed `nix flake check --no-build` and `nix build` with nix-portable. The `checks.x86_64-linux.root-actions-module` check covers rejection of packages with a false or missing capability marker, opt-out defaults, and compatible-runtime module wiring using the pinned alpha4 package. When built, it also checks helper presence, marker state, and the generated policy path. Re-run `nix flake check` against the locked revision after the release bump; sandboxed DNS failures cannot establish NixOS evaluation or packaged loader startup. See the headless checklist below.
+The earlier plain package passed `nix flake check --no-build` and `nix build` with nix-portable. The `checks.x86_64-linux.root-actions-module` check covers rejection of packages with a false or missing capability marker, opt-out defaults, and compatible-runtime module wiring using the pinned package. When built, it also checks helper presence, marker state, and the generated policy path. Re-run `nix flake check` against the locked revision after the release bump; sandboxed DNS failures cannot establish NixOS evaluation or packaged loader startup. See the headless checklist below.
 
 ## Nightly builds
 
