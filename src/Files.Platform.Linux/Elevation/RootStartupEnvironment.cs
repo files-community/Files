@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.Platform.Linux.Launching;
 using Files.Platform.Linux.Native;
 using System;
 using System.Collections.Generic;
@@ -14,6 +15,7 @@ namespace Files.Platform.Linux.Elevation
 	{
 		public static void Apply()
 		{
+			TracedProcessRegistration.Register();
 			if (ProcessIdentityNative.CurrentUserId != 0) return;
 			var home = ElevationNative.HomeDirectory(0);
 			var overrides = GetOverrides(home);

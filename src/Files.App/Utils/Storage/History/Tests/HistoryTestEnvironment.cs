@@ -15,6 +15,14 @@ global using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
+namespace Files.App.Utils.FileTags
+{
+	internal static class FileTagsHelper
+	{
+		public static void UpdatePath(string source, string? destination, bool recursive, bool xattrStale) { }
+	}
+}
+
 namespace Files.App.Utils.Storage
 {
 	// UI-only dependencies; the operations, history, progress and platform services are linked unchanged.

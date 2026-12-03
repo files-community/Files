@@ -26,13 +26,13 @@
 			<!--  Workaround for https://github.com/files-community/Files/issues/13078  -->
 			<!--  Skia acrylic can smear file thumbnails; use the themed Linux surface.  -->
 			<Style TargetType="FlyoutPresenter">
-				<Setter Property="Background" Value="{ThemeResource Files.Linux.FlyoutSurfaceBrush}" />
+				<Setter Property="Background" Value="{ThemeResource Files.Desktop.FlyoutSurfaceBrush}" />
 				<Setter Target="HighContrastAdjustment" Value="None" />
 				<Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
 			</Style>
 
 			<Style TargetType="MenuFlyoutPresenter">
-				<Setter Property="Background" Value="{ThemeResource Files.Linux.FlyoutSurfaceBrush}" />
+				<Setter Property="Background" Value="{ThemeResource Files.Desktop.FlyoutSurfaceBrush}" />
 				<Setter Target="HighContrastAdjustment" Value="None" />
 			</Style>
 
@@ -181,7 +181,7 @@
 				</ResourceDictionary>
 
 				<!--  Linux desktop overrides (fonts, Mica fallback); must stay last  -->
-				<ResourceDictionary Source="ms-appx:///Styles/LinuxDesktopResources.xaml" />
+				<ResourceDictionary Source="ms-appx:///Styles/DesktopResources.xaml" />
 			</ResourceDictionary.MergedDictionaries>
 
 		</ResourceDictionary>

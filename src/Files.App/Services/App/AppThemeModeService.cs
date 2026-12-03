@@ -65,8 +65,8 @@ namespace Files.App.Services
 			UISettings.ColorValuesChanged += UISettings_ColorValuesChanged;
 
 #if HAS_UNO
-			Files.Platform.Linux.Theme.LinuxColorScheme.Initialize();
-			Files.Platform.Linux.Theme.LinuxColorScheme.Changed += async (_, _) =>
+			var appearance = Ioc.Default.GetRequiredService<Files.Platform.Abstractions.Appearance.ISystemAppearanceService>();
+			appearance.Changed += async (_, _) =>
 				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(() => SetAppThemeMode());
 #endif
 		}
@@ -78,7 +78,13 @@ namespace Files.App.Services
 		{
 #if HAS_UNO
 			if (theme is ElementTheme.Default)
-				return Files.Platform.Linux.Theme.LinuxColorScheme.IsDark ? ElementTheme.Dark : ElementTheme.Light;
+			{
+				// Linux supplies its effective scheme through IsDark; other desktop implementations
+				// can fall back to the palette when their preference is unavailable.
+				var appearance = Ioc.Default.GetService<Files.Platform.Abstractions.Appearance.ISystemAppearanceService>()?.Current;
+
+				return (appearance?.IsDark ?? appearance?.PaletteIsDark ?? false) ? ElementTheme.Dark : ElementTheme.Light;
+			}
 #endif
 			return theme;
 		}

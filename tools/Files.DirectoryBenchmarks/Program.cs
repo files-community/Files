@@ -11,7 +11,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using Files.Platform.Abstractions.Enumeration;
-using Files.Platform.Linux.Enumeration;
+using Files.Platform.Posix.Enumeration;
+using Files.Platform.Posix.Native;
 using Files.Platform.Linux.Native;
 using Microsoft.Win32.SafeHandles;
 using Entry = Files.Platform.Linux.Native.DirectoryBenchmarkNative.Entry;
@@ -111,7 +112,7 @@ namespace Files.DirectoryBenchmarks
 		private static async Task<object> Service(string path, bool includeUnixMode)
 		{
 			var entries = new List<FileSystemEntryInfo>();
-			await foreach (var batch in new LinuxFileSystemEnumerator().EnumerateBatchesAsync(path,
+			await foreach (var batch in new PosixFileSystemEnumerator().EnumerateBatchesAsync(path,
 				new() { IncludeHidden = true, IncludeUnixMode = includeUnixMode }).ConfigureAwait(false))
 				entries.AddRange(batch);
 			return entries;

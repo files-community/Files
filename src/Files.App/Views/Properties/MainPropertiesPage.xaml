@@ -9,7 +9,7 @@
 	xmlns:helpers="using:Files.App.Helpers"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:vm="using:Files.App.ViewModels.Properties"
-	Background="{ThemeResource Files.Linux.FlyoutSurfaceBrush}"
+	Background="{ThemeResource Files.Desktop.FlyoutSurfaceBrush}"
 	DataContext="{x:Bind MainPropertiesViewModel, Mode=OneWay}"
 	HighContrastAdjustment="None"
 	KeyDown="Page_KeyDown"

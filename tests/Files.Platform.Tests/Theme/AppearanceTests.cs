@@ -7,6 +7,9 @@ using Files.Platform.Linux.Windowing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Threading;
 using System.IO;
 using System.Threading.Tasks;
 using Tmds.DBus.Protocol;
@@ -76,6 +79,38 @@ namespace Files.Platform.Tests.Theme
 			Assert.IsNull(LinuxSystemAppearanceService.ReadAccent(Struct.Create(double.NaN, 0d, 0d)));
 			Assert.IsNull(LinuxSystemAppearanceService.ReadAccent(Struct.Create(2d, 0d, 0d)));
 			Assert.IsNull(LinuxSystemAppearanceService.ReadAccent(Struct.Create(1u, 0u, 0u)));
+		}
+
+		[TestMethod]
+		public async Task Refresh_DiscardsPaletteReadBeforeSchemeChange()
+		{
+			var dark = false;
+			var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var reads = new ConcurrentQueue<bool>();
+			var count = 0;
+			using var service = new LinuxSystemAppearanceService(() => dark, async (scheme, token) =>
+			{
+				reads.Enqueue(scheme);
+				if (Interlocked.Increment(ref count) == 1)
+				{
+					reading.SetResult();
+					await resume.Task.WaitAsync(token);
+				}
+				return new Dictionary<string, AppearanceColor> { ["scheme"] = new(scheme ? (byte)1 : (byte)0, 0, 0) };
+			}, false);
+
+			var refresh = service.RefreshAsync();
+			await reading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+			dark = true;
+			service.OnColorSchemeChanged(null, EventArgs.Empty);
+			Assert.AreEqual(true, service.Current.IsDark);
+			resume.SetResult();
+			await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+			Assert.AreEqual(true, service.Current.IsDark);
+			Assert.IsTrue(service.Current.PaletteIsDark);
+			Assert.AreEqual(new AppearanceColor(1, 0, 0), service.Current.NamedColors["scheme"]);
+			CollectionAssert.AreEqual(new[] { false, true }, reads.Take(2).ToArray());
 		}
 
 		[TestMethod]
