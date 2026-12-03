@@ -8,6 +8,7 @@ using Files.Platform.Linux.DBus;
 using Files.Platform.Linux.Native;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Sockets;
@@ -33,7 +34,7 @@ namespace Files.Platform.Linux.Instance
 		/// <summary>Gets a value indicating whether to skip D-Bus and use only the socket (forced fallback).</summary>
 		public bool DisableDBus { get; init; }
 
-		/// <summary>Gets the directory for the fallback socket and lock file. Null means <c>$XDG_RUNTIME_DIR</c>.</summary>
+		/// <summary>Gets the directory for the fallback socket and lock file. Null means <c>$XDG_RUNTIME_DIR</c>, or else <c>$TMPDIR/files-&lt;uid&gt;</c>.</summary>
 		public string? RuntimeDirectory { get; init; }
 
 		/// <summary>Gets the file ownership lookup (a test seam; defaults to <c>statx</c>).</summary>
@@ -66,6 +67,23 @@ namespace Files.Platform.Linux.Instance
 		}
 
 		/// <summary>
+		/// A parent for the per-user fallback directory is safe when it is a real directory (not a symbolic link) owned by
+		/// <paramref name="userId"/> or root, and either nobody else can write to it or it is sticky (like <c>/tmp</c>), so other
+		/// users can neither replace nor rename the entries this user creates in it.
+		/// </summary>
+		public static bool IsSafeParentDirectory(string path, IFileOwnershipInspector inspector, uint userId)
+		{
+			if (!inspector.TryGetInfo(path, out var info) || !info.IsDirectory || info.IsSymbolicLink)
+				return false;
+
+			if (info.OwnerUserId != userId && info.OwnerUserId != 0)
+				return false;
+
+			const UnixFileMode OthersWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+			return (info.Mode & OthersWrite) == 0 || (info.Mode & UnixFileMode.StickyBit) != 0;
+		}
+
+		/// <summary>
 		/// An entry (lock file or socket) is safe to reuse when it does not exist, or is a non-directory, non-symlink owned by <paramref name="userId"/>.
 		/// </summary>
 		public static bool IsSafeEntry(string path, IFileOwnershipInspector inspector, uint userId)
@@ -79,7 +97,8 @@ namespace Files.Platform.Linux.Instance
 
 	/// <summary>
 	/// Single instance through a D-Bus well-known name (<c>org.freedesktop.Application</c> plus a <c>Launch</c> method for full command lines);
-	/// without a session bus, through a Unix domain socket in <c>$XDG_RUNTIME_DIR</c> guarded by a lock file (<c>flock</c>).
+	/// without a session bus, through a Unix domain socket in <c>$XDG_RUNTIME_DIR</c> (or a private per-user directory under <c>$TMPDIR</c>)
+	/// guarded by a lock file (<c>flock</c>).
 	/// </summary>
 	public sealed class LinuxSingleInstanceService : ISingleInstanceService
 	{
@@ -92,6 +111,10 @@ namespace Files.Platform.Linux.Instance
 		private const int MaxSocketPathBytes = 100;
 		private static int oversizedRuntimeLogged;
 		private static int refusedPeerLogged;
+		private static int untrustedFallbackLogged;
+
+		// mkdir(2) errno when the entry already exists.
+		private const int EEXIST = 17;
 
 		private readonly SingleInstanceOptions options;
 		private readonly object gate = new();
@@ -102,8 +125,6 @@ namespace Files.Platform.Linux.Instance
 		private FileStream? lockFile;
 		private Socket? listener;
 		private string? socketPath;
-		private string? privateTempDirectory;
-		private string? privateTempLockPath;
 		private CancellationTokenSource? acceptCts;
 
 		/// <summary>
@@ -182,20 +203,9 @@ namespace Files.Platform.Linux.Instance
 				socketPath = null;
 			}
 
+			// The lock file stays: unlinking it would let a launch that already opened it and a new one both win the lock.
 			lockFile?.Dispose();
 			lockFile = null;
-
-			if (privateTempLockPath is not null)
-			{
-				try { File.Delete(privateTempLockPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-				privateTempLockPath = null;
-			}
-
-			if (privateTempDirectory is not null)
-			{
-				try { Directory.Delete(privateTempDirectory, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-				privateTempDirectory = null;
-			}
 
 			connection?.Dispose();
 			connection = null;
@@ -354,10 +364,11 @@ namespace Files.Platform.Linux.Instance
 
 		/// <summary>
 		/// Returns a directory only this user controls, or null if none can be trusted (then there is no socket coordination).
+		/// <paramref name="createdDirectory"/> is true when this call created the directory; the caller removes it or hands it on.
 		/// </summary>
-		private string? ResolveRuntimeDirectory(out bool createdTempDirectory)
+		private string? ResolveRuntimeDirectory(out bool createdDirectory)
 		{
-			createdTempDirectory = false;
+			createdDirectory = false;
 			var rawDir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 			if (!string.IsNullOrEmpty(rawDir) && Path.IsPathRooted(rawDir))
 			{
@@ -365,25 +376,55 @@ namespace Files.Platform.Linux.Instance
 				return dir is not null && SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
 			}
 
-			// No runtime directory: a private, randomly named directory (created 0700). Other launches cannot find it, which only
-			// costs single-instance coordination, never safety. Never a predictable path under /tmp.
-			try
-			{
-				var created = NormalizeRootedDirectory(Directory.CreateTempSubdirectory("files-").FullName);
-				if (created is null)
-					return null;
+			return ResolveFallbackDirectory(out createdDirectory);
+		}
 
-				createdTempDirectory = true;
-				if (SingleInstanceSecurity.IsTrustedDirectory(created, Inspector, UserId))
-					return created;
+		/// <summary>
+		/// Without a runtime directory, launches of the same user meet in <c>$TMPDIR/files-&lt;uid&gt;</c>. It is created with
+		/// <c>mkdir</c> mode <c>0700</c> (never through an existing entry) and used only if it is a real directory owned by this user
+		/// that nobody else can enter. Anything else, such as a symlink or a directory another user created first in a shared
+		/// <c>/tmp</c>, is left untouched and the launch runs uncoordinated.
+		/// </summary>
+		private string? ResolveFallbackDirectory(out bool createdDirectory)
+		{
+			createdDirectory = false;
+			var parent = NormalizeRootedDirectory(Path.GetTempPath());
+			if (parent is null || !SingleInstanceSecurity.IsSafeParentDirectory(parent, Inspector, UserId))
+				return RefuseFallback(parent ?? Path.GetTempPath());
 
-				try { Directory.Delete(created, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+			var dir = Path.Combine(parent, "files-" + UserId.ToString(CultureInfo.InvariantCulture));
+			if (PosixNative.MakeDirectoryAt(PosixNative.AtFdCwd, dir, out var errno))
+				createdDirectory = true;
+			else if (errno != EEXIST)
 				return null;
-			}
-			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+			if (SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId))
+				return dir;
+
+			if (createdDirectory)
 			{
-				return null;
+				RemoveCreatedDirectory(dir);
+				createdDirectory = false;
 			}
+
+			return RefuseFallback(dir);
+		}
+
+		private static string? RefuseFallback(string path)
+		{
+			if (Interlocked.Exchange(ref untrustedFallbackLogged, 1) == 0)
+			{
+				try { Console.Error.WriteLine($"[Files] '{path}' is not private to the current user; running uncoordinated."); }
+				catch (IOException) { }
+			}
+
+			return null;
+		}
+
+		private static void RemoveCreatedDirectory(string dir)
+		{
+			// Non-recursive: only an empty directory goes, so a launch that started using it meanwhile keeps its files.
+			try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
 		}
 
 		/// <summary>
@@ -406,7 +447,7 @@ namespace Files.Platform.Linux.Instance
 
 		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, CancellationToken cancellationToken)
 		{
-			var dir = ResolveRuntimeDirectory(out var createdTempDirectory);
+			var dir = ResolveRuntimeDirectory(out var createdDirectory);
 			if (dir is null)
 				return true;
 
@@ -416,10 +457,8 @@ namespace Files.Platform.Linux.Instance
 			var pathBytes = Encoding.UTF8.GetByteCount(path);
 			if (pathBytes > MaxSocketPathBytes)
 			{
-				if (createdTempDirectory)
-				{
-					try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-				}
+				if (createdDirectory)
+					RemoveCreatedDirectory(dir);
 
 				if (Interlocked.Exchange(ref oversizedRuntimeLogged, 1) == 0)
 				{
@@ -431,15 +470,14 @@ namespace Files.Platform.Linux.Instance
 			}
 
 			if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
-				return true;
-
-			// Each fallback launch creates its own private directory. Configured runtime directories are shared.
-			if (createdTempDirectory)
 			{
-				privateTempDirectory = dir;
-				privateTempLockPath = lockPath;
+				if (createdDirectory)
+					RemoveCreatedDirectory(dir);
+
+				return true;
 			}
 
+			// From here the directory is shared with later launches, like a runtime directory, and stays after this one exits.
 			// .NET takes an advisory flock() on the file for FileShare.None, released when the process exits (even if it crashes)
 			try
 			{

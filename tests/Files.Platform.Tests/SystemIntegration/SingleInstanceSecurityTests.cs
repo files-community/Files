@@ -275,51 +275,168 @@ namespace Files.Platform.Tests.SystemIntegration
 			Assert.AreEqual(0, Directory.GetFileSystemEntries(tooLongDir).Length, "Nothing is created when even the hashed socket path exceeds the limit.");
 		}
 
-		[TestMethod]
-		[DoNotParallelize]
-		public async Task DisposingLaunchesWithoutRuntimeDirectoryRemovesTheirPrivateTempDirectories()
+		private sealed class OverridingInspector(Func<string, FileEntryInfo?> overrideFor) : IFileOwnershipInspector
 		{
-			using var scratch = ShortTempDirectory.Create("fs-");
+			private readonly StatxFileOwnershipInspector real = new();
+
+			public bool TryGetInfo(string path, out FileEntryInfo info)
+			{
+				if (overrideFor(path) is { } forced)
+				{
+					info = forced;
+					return true;
+				}
+
+				return real.TryGetInfo(path, out info);
+			}
+		}
+
+		private static string FallbackDirectoryIn(string temp)
+			=> Path.Combine(temp, "files-" + ProcessIdentityNative.CurrentUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+		/// <summary>Runs <paramref name="body"/> with no <c>$XDG_RUNTIME_DIR</c> and <c>$TMPDIR</c> set to <paramref name="temp"/>.</summary>
+		private static async Task WithoutRuntimeDirectoryAsync(string temp, Func<Task> body)
+		{
 			var oldRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 			var oldTemp = Environment.GetEnvironmentVariable("TMPDIR");
 			try
 			{
 				Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", null);
-				Environment.SetEnvironmentVariable("TMPDIR", scratch.Path);
-				var options = new SingleInstanceOptions { DisableDBus = true };
-				var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
-
-				await using (var live = new LinuxSingleInstanceService(options))
-				{
-					Assert.IsTrue(await live.TryBecomePrimaryAsync(request));
-					var liveDirectory = AssertSingleDirectory(scratch.Path);
-					for (var i = 0; i < 3; i++)
-					{
-						await using (var launch = new LinuxSingleInstanceService(options))
-						{
-							Assert.IsTrue(await launch.TryBecomePrimaryAsync(request));
-							Assert.AreEqual(2, Directory.GetDirectories(scratch.Path).Length);
-						}
-
-						Assert.AreEqual(liveDirectory, AssertSingleDirectory(scratch.Path));
-						Assert.AreEqual(2, Directory.GetFileSystemEntries(liveDirectory).Length);
-					}
-				}
-
-				Assert.AreEqual(0, Directory.GetFileSystemEntries(scratch.Path).Length);
+				Environment.SetEnvironmentVariable("TMPDIR", temp);
+				await body();
 			}
 			finally
 			{
 				Environment.SetEnvironmentVariable("TMPDIR", oldTemp);
 				Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", oldRuntime);
 			}
+		}
 
-			static string AssertSingleDirectory(string parent)
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task LaunchesWithoutRuntimeDirectoryMeetInAPrivatePerUserDirectory()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
 			{
-				var directories = Directory.GetDirectories(parent);
-				Assert.AreEqual(1, directories.Length);
-				return directories[0];
+				var options = new SingleInstanceOptions { DisableDBus = true };
+				var fallback = FallbackDirectoryIn(scratch.Path);
+
+				await using (var first = new LinuxSingleInstanceService(options))
+				{
+					var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+					first.RequestReceived += (_, r) => received.Enqueue(r);
+					Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+
+					Assert.IsTrue(new StatxFileOwnershipInspector().TryGetInfo(fallback, out var info), "The per-user directory exists.");
+					Assert.IsTrue(info.IsDirectory && !info.IsSymbolicLink);
+					Assert.AreEqual(ProcessIdentityNative.CurrentUserId, info.OwnerUserId);
+					Assert.AreEqual((UnixFileMode)0, info.Mode & ~Private, "Created with mode 0700.");
+
+					await using var second = new LinuxSingleInstanceService(options);
+					Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", ["/etc"])),
+						"A second launch of the same user forwards to the first.");
+					Assert.IsTrue(received.TryDequeue(out var request));
+					Assert.AreEqual("/w", request.WorkingDirectory);
+				}
+
+				// Only the shared per-user directory and its lock file remain; the socket goes with the primary.
+				CollectionAssert.AreEqual(new[] { fallback }, Directory.GetFileSystemEntries(scratch.Path));
+				Assert.AreEqual(1, Directory.GetFileSystemEntries(fallback).Length);
+			});
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task FallbackDirectoryIsRemovedWhenItsEntriesAreUnsafe()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				// The lock file looks like a symlink: the launch gives up right after creating its directory.
+				var inspector = new OverridingInspector(path => path.EndsWith(".lock", StringComparison.Ordinal)
+					? new FileEntryInfo(false, true, ProcessIdentityNative.CurrentUserId, UnixFileMode.UserRead)
+					: null);
+
+				await using var service = new LinuxSingleInstanceService(new SingleInstanceOptions { DisableDBus = true, Inspector = inspector });
+				Assert.IsTrue(await service.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				Assert.AreEqual(0, Directory.GetFileSystemEntries(scratch.Path).Length, "The directory created by this launch is removed.");
+			});
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		[DataRow("symlink")]
+		[DataRow("open")]
+		[DataRow("foreign")]
+		public async Task UnsafePreexistingFallbackDirectoryIsLeftAloneAndRunsUncoordinated(string kind)
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			using var target = ShortTempDirectory.Create("ft-");
+			var fallback = FallbackDirectoryIn(scratch.Path);
+			var ours = ProcessIdentityNative.CurrentUserId;
+			IFileOwnershipInspector? inspector = null;
+			const UnixFileMode Open = Private | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+
+			switch (kind)
+			{
+				case "symlink":
+					Directory.CreateSymbolicLink(fallback, target.Path);
+					break;
+				case "open":
+					Directory.CreateDirectory(fallback);
+					File.SetUnixFileMode(fallback, Open);
+					break;
+				default:
+					// Another user created it first in a shared /tmp.
+					Directory.CreateDirectory(fallback, Private);
+					inspector = new OverridingInspector(path => path == fallback ? new FileEntryInfo(true, false, ours + 1, Private) : null);
+					break;
 			}
+
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true, Inspector = inspector };
+				await using var first = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				await using var second = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+
+				// No other directory is used instead, and nothing is created in, or changed on, the existing entry.
+				CollectionAssert.AreEqual(new[] { fallback }, Directory.GetFileSystemEntries(scratch.Path));
+				Assert.AreEqual(0, Directory.GetFileSystemEntries(kind == "symlink" ? target.Path : fallback).Length);
+				if (kind == "symlink")
+					Assert.IsNotNull(new FileInfo(fallback).LinkTarget, "The symlink is not replaced.");
+				if (kind == "open")
+					Assert.AreEqual(Open, File.GetUnixFileMode(fallback), "The mode is not repaired.");
+			});
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		[DataRow(false)]
+		[DataRow(true)]
+		public async Task FallbackNeedsATempDirectoryOthersCannotRenameIn(bool sticky)
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var shared = Path.Combine(scratch.Path, "t");
+			Directory.CreateDirectory(shared);
+			var everyone = Private | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
+				| UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+			File.SetUnixFileMode(shared, sticky ? everyone | UnixFileMode.StickyBit : everyone);
+
+			await WithoutRuntimeDirectoryAsync(shared, async () =>
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true };
+				await using var first = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				await using var second = new LinuxSingleInstanceService(options);
+				var forwarded = !await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", []));
+
+				// A sticky world-writable directory (like /tmp) is fine; a plain world-writable one is not, and nothing is created there.
+				Assert.AreEqual(sticky, forwarded);
+				Assert.AreEqual(sticky ? 1 : 0, Directory.GetFileSystemEntries(shared).Length);
+			});
 		}
 
 		[TestMethod]
