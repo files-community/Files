@@ -42,6 +42,57 @@ namespace Files.App.Helpers
 			}
 		}
 
+		public static IDisposable RegisterTitleBarDragRegion(this Window window, SetTitleBarDragRegionDelegate setTitleBarDragRegion)
+		{
+			var appWindow = window.AppWindow;
+			var xamlRoot = (window.Content as UIElement)?.XamlRoot;
+			var lastRasterizationScale = xamlRoot?.RasterizationScale ?? 0d;
+
+			void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+			{
+				if (args.DidSizeChange || args.DidPresenterChange || args.DidVisibilityChange)
+					window.RaiseSetTitleBarDragRegion(setTitleBarDragRegion);
+			}
+
+			void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
+			{
+				if (sender.RasterizationScale != lastRasterizationScale)
+				{
+					lastRasterizationScale = sender.RasterizationScale;
+					window.RaiseSetTitleBarDragRegion(setTitleBarDragRegion);
+				}
+			}
+
+			var disposed = false;
+			void Dispose()
+			{
+				if (disposed)
+					return;
+				disposed = true;
+
+				appWindow.Changed -= AppWindow_Changed;
+				if (xamlRoot is not null)
+					xamlRoot.Changed -= XamlRoot_Changed;
+				window.Closed -= Window_Closed;
+			}
+
+			void Window_Closed(object sender, WindowEventArgs args) => Dispose();
+
+			appWindow.Changed += AppWindow_Changed;
+			if (xamlRoot is not null)
+				xamlRoot.Changed += XamlRoot_Changed;
+			window.Closed += Window_Closed;
+
+			window.RaiseSetTitleBarDragRegion(setTitleBarDragRegion);
+
+			return new DragRegionSubscription(Dispose);
+		}
+
+		private sealed class DragRegionSubscription(Action dispose) : IDisposable
+		{
+			public void Dispose() => dispose();
+		}
+
 		private static RectInt32 GetScaledRect(this UIElement uiElement, RectInt32? r = null)
 		{
 			if (r is { } rect)

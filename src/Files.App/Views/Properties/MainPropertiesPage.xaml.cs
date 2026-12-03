@@ -23,7 +23,7 @@ namespace Files.App.Views.Properties
 
 		private MainPropertiesViewModel MainPropertiesViewModel { get; set; } = null!;
 
-		private double _lastRasterizationScale;
+		private IDisposable? _dragRegionSubscription;
 
 		public MainPropertiesPage()
 		{
@@ -72,14 +72,8 @@ namespace Files.App.Views.Properties
 			AppThemeModeService.ApplyResources();
 			UpdatePageLayout(this.Width);
 			PropertiesSidebar.SelectedItem = MainPropertiesViewModel.SelectedNavigationItem;
-			Window.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
-			Window.AppWindow.Changed += AppWindow_Changed;
-
-			if (XamlRoot is not null)
-			{
-				_lastRasterizationScale = XamlRoot.RasterizationScale;
-				XamlRoot.Changed += XamlRoot_Changed;
-			}
+			_dragRegionSubscription?.Dispose();
+			_dragRegionSubscription = Window.RegisterTitleBarDragRegion(SetTitleBarDragRegion);
 		}
 
 		private int SetTitleBarDragRegion(InputNonClientPointerSource source, SizeInt32 size, double scaleFactor, Func<UIElement, RectInt32?, RectInt32> getScaledRect)
@@ -117,30 +111,13 @@ namespace Files.App.Views.Properties
 		{
 			AppThemeModeService.AppThemeModeChanged -= AppThemeModeService_AppThemeModeChanged;
 			Window.Closed -= Window_Closed;
-			Window.AppWindow.Changed -= AppWindow_Changed;
-
-			if (XamlRoot is not null)
-				XamlRoot.Changed -= XamlRoot_Changed;
+			_dragRegionSubscription?.Dispose();
+			_dragRegionSubscription = null;
 
 			if (MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource is not null &&
 				!MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource.IsCancellationRequested)
 			{
 				MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource.Cancel();
-			}
-		}
-
-		private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs e)
-		{
-			if (e.DidSizeChange || e.DidPresenterChange || e.DidVisibilityChange)
-				Window.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
-		}
-
-		private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
-		{
-			if (sender.RasterizationScale != _lastRasterizationScale)
-			{
-				_lastRasterizationScale = sender.RasterizationScale;
-				Window.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
 			}
 		}
 
