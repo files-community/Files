@@ -9,6 +9,7 @@ using Files.Platform.Linux.Native;
 using Microsoft.Win32.SafeHandles;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -127,6 +128,8 @@ namespace Files.Platform.Linux.Instance
 		private static int oversizedRuntimeLogged;
 		private static int refusedPeerLogged;
 		private static int untrustedFallbackLogged;
+		private static int symlinkedPathLogged;
+		private static int procUnavailableLogged;
 
 		private readonly SingleInstanceOptions options;
 		private readonly object gate = new();
@@ -362,6 +365,7 @@ namespace Files.Platform.Linux.Instance
 		// ---- Unix socket fallback ----
 
 		private const int EINTR = 4;
+		private const int EACCES = 13;
 		private const int EWOULDBLOCK = 11;
 		private const int EEXIST = 17;
 		private const uint PrivateDirectoryMode = 0x1C0; // 0700
@@ -446,6 +450,50 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
+		private static void LogOnce(ref int flag, string message)
+		{
+			if (Interlocked.Exchange(ref flag, 1) == 0)
+			{
+				try { Console.Error.WriteLine(message); }
+				catch (IOException) { }
+			}
+		}
+
+		/// <summary>Logs once that a symbolic link in <paramref name="path"/> disables coordination, when <paramref name="ex"/> says so.</summary>
+		private static void LogIfSymlinked(Exception ex, string path)
+		{
+			if (PosixNative.IsNotFollowedError(ex.HResult))
+				LogOnce(ref symlinkedPathLogged, $"[Files] '{path}' contains a symbolic link (only /var/run -> /run is followed); running uncoordinated.");
+		}
+
+		private static string? ReadLinkOrNull(string path)
+		{
+			try { return PosixNative.ReadLinkAt(PosixNative.AtFdCwd, path, path); }
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+		}
+
+		/// <summary>
+		/// Rewrites <c>/var/run[/...]</c> to <c>/run[/...]</c> when <c>/var</c> is a root-owned directory others cannot write to and
+		/// <c>/var/run</c> is a root-owned symbolic link to <c>/run</c>, the usual system alias. Every other symbolic link in a runtime
+		/// directory path disables coordination, because the directory is opened without following links.
+		/// </summary>
+		internal static string MapVarRunAlias(string dir, IFileOwnershipInspector inspector, Func<string, string?> readLink)
+		{
+			const string Alias = "/var/run";
+			if (dir != Alias && !dir.StartsWith(Alias + "/", StringComparison.Ordinal))
+				return dir;
+
+			const UnixFileMode OthersWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+			if (!inspector.TryGetInfo("/var", out var parent) || !parent.IsDirectory || parent.IsSymbolicLink || parent.OwnerUserId != 0 || (parent.Mode & OthersWrite) != 0)
+				return dir;
+
+			if (!inspector.TryGetInfo(Alias, out var link) || !link.IsSymbolicLink || link.OwnerUserId != 0 || readLink(Alias) is not { Length: > 0 } target)
+				return dir;
+
+			var resolved = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target, "/var"));
+			return resolved == "/run" ? "/run" + dir[Alias.Length..] : dir;
+		}
+
 		private static FileEntryInfo ToEntryInfo(PosixStat stat)
 			=> new(stat.IsDirectory, stat.IsSymbolicLink, stat.OwnerUserId, (UnixFileMode)(stat.Mode & 0xFFF));
 
@@ -458,11 +506,11 @@ namespace Files.Platform.Linux.Instance
 			isFallback = false;
 			var rawDir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 			if (!string.IsNullOrEmpty(rawDir) && Path.IsPathRooted(rawDir))
-				return NormalizeRootedDirectory(rawDir);
+				return NormalizeRootedDirectory(rawDir) is { } dir ? MapVarRunAlias(dir, Inspector, ReadLinkOrNull) : null;
 
 			isFallback = true;
 			var parent = NormalizeRootedDirectory(Path.GetTempPath());
-			return parent is null ? null : Path.Combine(parent, "files-" + UserId.ToString(CultureInfo.InvariantCulture));
+			return parent is null ? null : Path.Combine(MapVarRunAlias(parent, Inspector, ReadLinkOrNull), "files-" + UserId.ToString(CultureInfo.InvariantCulture));
 		}
 
 		/// <summary>
@@ -488,6 +536,7 @@ namespace Files.Platform.Linux.Instance
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
 			{
+				LogIfSymlinked(ex, dir);
 				handle?.Dispose();
 				return null;
 			}
@@ -496,15 +545,22 @@ namespace Files.Platform.Linux.Instance
 		/// <summary>
 		/// Without a runtime directory, launches of the same user meet in <c>$TMPDIR/files-&lt;uid&gt;</c>. <c>$TMPDIR</c> is opened
 		/// without following links and must be owned by this user or root and not writable by others unless sticky (like <c>/tmp</c>).
-		/// The directory is created there with <c>mkdirat</c> mode <c>0700</c> and opened with <c>O_NOFOLLOW</c>; a newly created one
-		/// gets exactly <c>0700</c> through its descriptor, whatever the umask. Anything else, such as a symlink, a directory another
-		/// user created first or one with the wrong mode, is left untouched and the launch runs uncoordinated.
+		/// The directory is created there with <c>mkdirat</c> mode <c>0700</c> and opened with <c>O_PATH|O_DIRECTORY|O_NOFOLLOW</c>,
+		/// which needs no permission on it; a newly created one gets exactly <c>0700</c> through that descriptor, whatever the umask.
+		/// Anything else, such as a symlink, a directory another user created first or one with the wrong mode, is left untouched and
+		/// the launch runs uncoordinated. <paramref name="vanished"/> reports a directory removed by its creator before it was opened.
 		/// </summary>
-		private SocketDirectory? OpenFallbackDirectory(string dir)
+		private SocketDirectory? OpenFallbackDirectory(string dir, out bool vanished)
 		{
+			vanished = false;
 			var parentPath = Path.GetDirectoryName(dir);
 			if (parentPath is null || !SingleInstanceSecurity.IsSafeParentDirectory(parentPath, Inspector, UserId))
 				return RefuseFallback(parentPath ?? dir);
+
+			// An existing entry that is not private to this user is refused before anything is created. The decision on a directory
+			// that is used is made on its descriptor below.
+			if (Inspector.TryGetInfo(dir, out var existing) && !SingleInstanceSecurity.IsTrustedDirectory(existing, UserId))
+				return RefuseFallback(dir);
 
 			var name = Path.GetFileName(dir);
 			DirectoryHandle? parent = null;
@@ -519,11 +575,17 @@ namespace Files.Platform.Linux.Instance
 				if (!created && errno != EEXIST)
 					return null;
 
-				var handle = DirectoryHandle.TryOpen(parent.Descriptor, name, dir, noFollow: true, out _);
+				var handle = DirectoryHandle.TryOpen(parent.Descriptor, name, dir, noFollow: true, out var openErrno, pathOnly: true);
 				if (handle is null)
 				{
 					if (created)
 						TryRemoveDirectory(parent.Descriptor, name, dir);
+
+					if (PosixNative.IsNotFound(openErrno))
+					{
+						vanished = true;
+						return null;
+					}
 
 					return RefuseFallback(dir);
 				}
@@ -537,12 +599,12 @@ namespace Files.Platform.Linux.Instance
 				if (created)
 				{
 					// mkdir honours the umask, which may even drop owner bits; set the exact mode on the directory just verified as ours.
-					PosixNative.ChangeModeOfDescriptor(handle.Descriptor, false, PrivateDirectoryMode, dir);
+					PosixNative.ChangeModeOfDescriptor(handle.Descriptor, true, PrivateDirectoryMode, dir);
 					if (!PosixNative.TryStat(handle.Descriptor, out stat))
 						return null;
 				}
 
-				if (!SingleInstanceSecurity.IsTrustedDirectory(ToEntryInfo(stat), UserId) || !SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId))
+				if (!SingleInstanceSecurity.IsTrustedDirectory(ToEntryInfo(stat), UserId))
 					return RefuseFallback(dir);
 
 				var verified = result;
@@ -551,6 +613,7 @@ namespace Files.Platform.Linux.Instance
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
 			{
+				LogIfSymlinked(ex, parentPath);
 				return null;
 			}
 			finally
@@ -563,12 +626,7 @@ namespace Files.Platform.Linux.Instance
 
 		private static SocketDirectory? RefuseFallback(string path)
 		{
-			if (Interlocked.Exchange(ref untrustedFallbackLogged, 1) == 0)
-			{
-				try { Console.Error.WriteLine($"[Files] '{path}' is not private to the current user; running uncoordinated."); }
-				catch (IOException) { }
-			}
-
+			LogOnce(ref untrustedFallbackLogged, $"[Files] '{path}' is not private to the current user; running uncoordinated.");
 			return null;
 		}
 
@@ -611,11 +669,26 @@ namespace Files.Platform.Linux.Instance
 				return true;
 			}
 
+			// The socket is reached through the directory descriptor, which needs /proc.
+			if (!Directory.Exists("/proc/self/fd"))
+			{
+				LogOnce(ref procUnavailableLogged, "[Files] /proc/self/fd is unavailable; running uncoordinated.");
+				return true;
+			}
+
+			var clock = Stopwatch.StartNew();
 			for (var attempt = 0; attempt < MaxDirectoryAttempts; attempt++)
 			{
-				var directory = isFallback ? OpenFallbackDirectory(dir) : OpenRuntimeDirectory(dir);
+				var vanished = false;
+				var directory = isFallback ? OpenFallbackDirectory(dir, out vanished) : OpenRuntimeDirectory(dir);
 				if (directory is null)
+				{
+					// A contender removed the directory it had just created: resolve it again.
+					if (vanished)
+						continue;
+
 					return true;
+				}
 
 				if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
 				{
@@ -632,27 +705,57 @@ namespace Files.Platform.Linux.Instance
 					if (PosixNative.IsNotFound(errno))
 						continue;
 
+					// The creator has not yet given the new lock file its mode.
+					if (errno == EACCES)
+					{
+						await Task.Delay(20, cancellationToken).ConfigureAwait(false);
+						continue;
+					}
+
 					return true;
 				}
 
 				directory.Publish();
-				return await ElectAsync(directory, lockHandle, Path.GetFileName(path), launchRequest, cancellationToken).ConfigureAwait(false);
+				return await ElectAsync(directory, lockHandle, Path.GetFileName(path), clock, launchRequest, cancellationToken).ConfigureAwait(false);
 			}
 
 			return true;
 		}
 
-		/// <summary>Opens (creating if needed) the lock file without following links, and accepts only a regular file of this user.</summary>
+		/// <summary>
+		/// Opens (creating if needed) the lock file without following links, and accepts only a regular file of this user. A newly
+		/// created one gets exactly <c>0600</c> through its descriptor, so an umask cannot keep later launches from opening it.
+		/// </summary>
 		private SafeFileHandle? OpenLockFile(SocketDirectory directory, string name, out int errno)
 		{
-			const int ReadWriteCreate = 0x2 | 0x40; // O_RDWR | O_CREAT
-			var fd = PosixNative.OpenAt(directory.Handle.Descriptor, name, ReadWriteCreate | PosixNative.ONofollow | PosixNative.ReadOnlyFlags, out errno, PrivateFileMode);
+			const int ReadWrite = 0x2, Create = 0x40, Exclusive = 0x80; // O_RDWR, O_CREAT, O_EXCL
+			var flags = ReadWrite | PosixNative.ONofollow | PosixNative.NonBlockingFlags;
+			var dirfd = directory.Handle.Descriptor;
+			var created = true;
+			var fd = PosixNative.OpenAt(dirfd, name, flags | Create | Exclusive, out errno, PrivateFileMode);
+			if (fd < 0 && errno == EEXIST)
+			{
+				created = false;
+				fd = PosixNative.OpenAt(dirfd, name, flags, out errno);
+			}
+
 			if (fd < 0)
 				return null;
 
 			var handle = new SafeFileHandle(fd, ownsHandle: true);
-			if (PosixNative.TryStat(fd, out var stat) && stat.IsRegularFile && stat.OwnerUserId == UserId)
-				return handle;
+			try
+			{
+				if (PosixNative.TryStat(fd, out var stat) && stat.IsRegularFile && stat.OwnerUserId == UserId)
+				{
+					if (created)
+						PosixNative.ChangeModeOfDescriptor(fd, false, PrivateFileMode, name);
+
+					return handle;
+				}
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+			}
 
 			handle.Dispose();
 			errno = 0;
@@ -661,18 +764,22 @@ namespace Files.Platform.Linux.Instance
 
 		/// <summary>
 		/// Becomes primary by taking <c>flock(LOCK_EX|LOCK_NB)</c> on the lock file, or forwards to the holder. While the holder does
-		/// not answer, the lock is tried again until <see cref="ForwardTimeout"/>, so a holder that exits before listening is replaced.
+		/// not answer, the lock is tried again, so a holder that exits before listening is replaced. The whole election, including
+		/// every forward attempt and delay, stays within one <see cref="ForwardTimeout"/>.
 		/// </summary>
-		private async Task<bool> ElectAsync(SocketDirectory directory, SafeFileHandle lockHandle, string socketName, InstanceRequest launchRequest, CancellationToken cancellationToken)
+		private async Task<bool> ElectAsync(SocketDirectory directory, SafeFileHandle lockHandle, string socketName, Stopwatch clock, InstanceRequest launchRequest, CancellationToken cancellationToken)
 		{
 			var keep = false;
 			try
 			{
 				var endpoint = directory.EndpointFor(socketName);
-				var deadline = DateTime.UtcNow + ForwardTimeout;
+				TimeSpan Remaining() => ForwardTimeout - clock.Elapsed;
 				while (true)
 				{
 					cancellationToken.ThrowIfCancellationRequested();
+					if (Remaining() <= TimeSpan.Zero)
+						return true;
+
 					if (PosixNative.TryLockExclusive((int)lockHandle.DangerousGetHandle(), out var errno))
 					{
 						try
@@ -697,25 +804,21 @@ namespace Files.Platform.Linux.Instance
 					if (errno != EWOULDBLOCK)
 						return true;
 
-					var attempt = await TrySendAsync(endpoint, launchRequest, cancellationToken).ConfigureAwait(false);
+					var attempt = await TrySendAsync(endpoint, launchRequest, Remaining(), cancellationToken).ConfigureAwait(false);
 					if (attempt == ForwardAttemptResult.Forwarded)
 						return false;
 
 					if (attempt == ForwardAttemptResult.RefusedPeer)
 					{
-						if (Interlocked.Exchange(ref refusedPeerLogged, 1) == 0)
-						{
-							try { Console.Error.WriteLine("[Files] Could not verify the Unix socket peer as the current user; running uncoordinated."); }
-							catch (IOException) { }
-						}
-
+						LogOnce(ref refusedPeerLogged, "[Files] Could not verify the Unix socket peer as the current user; running uncoordinated.");
 						return true;
 					}
 
-					if (DateTime.UtcNow >= deadline)
+					var remaining = Remaining();
+					if (remaining <= TimeSpan.Zero)
 						return true;
 
-					await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+					await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
 				}
 			}
 			finally
@@ -787,7 +890,8 @@ namespace Files.Platform.Linux.Instance
 					return;
 				}
 
-				_ = Task.Run(() => HandleClientAsync(client, token), token);
+				// No token for Task.Run: a cancelled start would skip the handler, which disposes the accepted socket.
+				_ = Task.Run(() => HandleClientAsync(client, token));
 			}
 		}
 
@@ -824,13 +928,13 @@ namespace Files.Platform.Linux.Instance
 			RefusedPeer,
 		}
 
-		private async Task<ForwardAttemptResult> TrySendAsync(string path, InstanceRequest request, CancellationToken cancellationToken)
+		private async Task<ForwardAttemptResult> TrySendAsync(string path, InstanceRequest request, TimeSpan timeLimit, CancellationToken cancellationToken)
 		{
 			try
 			{
 				using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
 				using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-				timeout.CancelAfter(ForwardTimeout);
+				timeout.CancelAfter(timeLimit > TimeSpan.Zero ? timeLimit : TimeSpan.Zero);
 
 				await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), timeout.Token).ConfigureAwait(false);
 

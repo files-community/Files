@@ -354,12 +354,15 @@ namespace Files.Platform.Tests.SystemIntegration
 
 		[TestMethod]
 		[DoNotParallelize]
-		public async Task FallbackDirectoryIsExactlyPrivateUnderAnUmaskWithoutOwnerExecute()
+		[DataRow(0x40u)] // 0100: mkdir alone would give 0600, which cannot be entered
+		[DataRow(0x100u)] // 0400: 0300, which cannot be opened for reading
+		[DataRow(0x80u)] // 0200: 0500 and a read-only lock file later launches cannot open
+		public async Task FallbackEntriesAreExactlyPrivateWhateverTheUmask(uint mask)
 		{
 			using var scratch = ShortTempDirectory.Create("fs-");
 			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
 			{
-				var oldMask = SetUmask(0x40); // 0100: mkdir 0700 alone would give an unusable 0600
+				var oldMask = SetUmask(mask);
 				try
 				{
 					var options = new SingleInstanceOptions { DisableDBus = true };
@@ -367,7 +370,10 @@ namespace Files.Platform.Tests.SystemIntegration
 					var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
 					first.RequestReceived += (_, r) => received.Enqueue(r);
 					Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
-					Assert.AreEqual(Private, File.GetUnixFileMode(FallbackDirectoryIn(scratch.Path)));
+					var fallback = FallbackDirectoryIn(scratch.Path);
+					Assert.AreEqual(Private, File.GetUnixFileMode(fallback));
+					var (lockPath, _) = LinuxSingleInstanceService.ResolveSocketPaths(fallback, options.BusName);
+					Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(lockPath));
 
 					await using var second = new LinuxSingleInstanceService(options);
 					Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
@@ -448,6 +454,106 @@ namespace Files.Platform.Tests.SystemIntegration
 			{
 				Directory.Delete(dir, true);
 			}
+		}
+
+		[TestMethod]
+		public async Task ElectionStaysWithinOneForwardTimeout()
+		{
+			var dir = NewPrivateDir();
+			try
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dir };
+				var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(dir, options.BusName);
+
+				// A holder that keeps the lock and, late in the forward window, listens without ever answering.
+				using var holder = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+				using var silent = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+				var listenLate = Task.Run(async () =>
+				{
+					await Task.Delay(4000);
+					silent.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(socketPath));
+					silent.Listen(4);
+				});
+
+				await using var launch = new LinuxSingleInstanceService(options);
+				var clock = System.Diagnostics.Stopwatch.StartNew();
+				Assert.IsTrue(await launch.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				await listenLate;
+				Assert.IsLessThan(TimeSpan.FromSeconds(6.5), clock.Elapsed, "A late forward attempt does not get a fresh forward timeout.");
+			}
+			finally
+			{
+				Directory.Delete(dir, true);
+			}
+		}
+
+		[TestMethod]
+		public async Task RuntimeDirectoryBehindASymlinkedAncestorIsRefusedByTheDescriptorWalk()
+		{
+			using var real = ShortTempDirectory.Create("fs-");
+			using var links = ShortTempDirectory.Create("fl-");
+			var inner = Path.Combine(real.Path, "rt");
+			Directory.CreateDirectory(inner);
+			File.SetUnixFileMode(inner, Private);
+			var link = Path.Combine(links.Path, "l");
+			Directory.CreateSymbolicLink(link, real.Path);
+			var viaLink = Path.Combine(link, "rt");
+			Assert.IsTrue(SingleInstanceSecurity.IsTrustedDirectory(viaLink, new StatxFileOwnershipInspector(), ProcessIdentityNative.CurrentUserId), "The path check alone accepts it.");
+
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = viaLink };
+			await using var first = new LinuxSingleInstanceService(options);
+			Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+			await using var second = new LinuxSingleInstanceService(options);
+			Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+			Assert.AreEqual(0, Directory.GetFileSystemEntries(inner).Length, "Nothing is created through the link.");
+		}
+
+		[TestMethod]
+		public async Task NonRegularLockEntryIsRefusedByTheDescriptorCheck()
+		{
+			var dir = NewPrivateDir();
+			try
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dir };
+				var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(dir, options.BusName);
+				using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", [lockPath])!)
+				{
+					await mkfifo.WaitForExitAsync();
+					Assert.AreEqual(0, mkfifo.ExitCode);
+				}
+
+				Assert.IsTrue(SingleInstanceSecurity.IsSafeEntry(lockPath, new StatxFileOwnershipInspector(), ProcessIdentityNative.CurrentUserId), "The path check alone accepts it.");
+
+				await using var service = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await service.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				Assert.IsFalse(File.Exists(socketPath), "No listener was started.");
+			}
+			finally
+			{
+				Directory.Delete(dir, true);
+			}
+		}
+
+		[TestMethod]
+		public void VarRunIsMappedToRunOnlyThroughTheRootOwnedSystemAlias()
+		{
+			const UnixFileMode Shared = Private | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+			var fake = new FakeInspector();
+			fake.Entries["/var"] = new(true, false, 0, Shared);
+			fake.Entries["/var/run"] = new(false, true, 0, Shared | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite);
+
+			Assert.AreEqual("/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "../run"));
+			Assert.AreEqual("/run", LinuxSingleInstanceService.MapVarRunAlias("/var/run", fake, _ => "/run"));
+			Assert.AreEqual("/var/runner/x", LinuxSingleInstanceService.MapVarRunAlias("/var/runner/x", fake, _ => "/run"), "Only the /var/run component.");
+			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "/tmp/run"), "Another target.");
+			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => null), "Unreadable link.");
+
+			fake.Entries["/var/run"] = new(false, true, 1000, Shared);
+			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "/run"), "Not root-owned.");
+
+			fake.Entries["/var/run"] = new(false, true, 0, Shared);
+			fake.Entries["/var"] = new(true, false, 0, Shared | UnixFileMode.OtherWrite);
+			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "/run"), "/var writable by others.");
 		}
 
 		[TestMethod]
