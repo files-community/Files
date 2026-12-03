@@ -28,6 +28,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.0-alpha9" date="2026-12-03" type="development">
+      <url type="details">https://github.com/MemerGamer/LinuxFiles/releases/tag/linux-v0.1.0-alpha9</url>
+      <description>
+        <p>Mount LUKS-encrypted drives with a passphrase and read release notes in the app. Large selections are more responsive, drops from other apps follow supported copy or move requests, and toolbar icons and keyboard focus are easier to see.</p>
+        <p>Uno 6.7.135-wayland.10 improves Wayland resize pacing and fixes subpixel text detection on X11/XWayland. The Nix flake includes the libraries for media and HTML previews and pins alpha8 until the alpha9 tarballs and checksums are published.</p>
+      </description>
+    </release>
     <release version="0.1.0-alpha8" date="2026-10-16" type="development">
       <url type="details">https://github.com/MemerGamer/LinuxFiles/releases/tag/linux-v0.1.0-alpha8</url>
       <description>
