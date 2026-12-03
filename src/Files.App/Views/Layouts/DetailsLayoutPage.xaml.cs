@@ -1033,6 +1033,12 @@ namespace Files.App.Views.Layouts
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
 			const double OffsetCorrection = 88; // HeaderGrid (40) + ListViewHeaderItem (44 + 4 margin)
 
+			if (FileList.ItemsPanelRoot is { } itemsPanel)
+			{
+				itemsPanel.BringIntoViewRequested -= ItemsPanel_BringIntoViewRequested;
+				itemsPanel.BringIntoViewRequested += ItemsPanel_BringIntoViewRequested;
+			}
+
 			RootGridZoom.ViewChangeStarted += (_, args) =>
 			{
 				if (args.IsSourceZoomedInView || ContentScroller is not { } scroller)
@@ -1044,6 +1050,13 @@ namespace Files.App.Views.Layouts
 				}
 				scroller.ViewChanged += OnZoomScrolled;
 			};
+		}
+
+		// Keeps a row that is brought into view from ending up under the sticky header
+		private void ItemsPanel_BringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+		{
+			var headerHeight = HeaderGrid.ActualHeight;
+			args.TargetRect = new Rect(args.TargetRect.X, args.TargetRect.Y - headerHeight, args.TargetRect.Width, args.TargetRect.Height + headerHeight);
 		}
 
 		private void IconColumn_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
