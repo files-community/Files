@@ -39,6 +39,7 @@ SetWindowPos
 SetFocus
 SetActiveWindow
 IsIconic
+InSendMessage
 CopyFileFromApp
 MoveFileFromApp
 DeleteFileFromApp
