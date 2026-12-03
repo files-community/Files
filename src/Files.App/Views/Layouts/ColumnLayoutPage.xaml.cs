@@ -403,9 +403,18 @@ namespace Files.App.Views.Layouts
 			if (e.AddedItems.Count > 0)
 				columnsOwner?.HandleSelectionChange(this);
 
+			doubleClickTimer.Stop();
+
 			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
 			{
 				TryOpenSelectedFolder();
+			}
+			else if (SelectedItems?.Count == 1
+				&& SelectedItem?.PrimaryItemAttribute is StorageItemTypes.File
+				&& !isDraggingSelectionRectangle)
+			{
+				// A double click may follow, so the other columns are closed after the debounce
+				CheckDoubleClick(SelectedItem);
 			}
 			else if (SelectedItems?.Count > 1
 				|| SelectedItem?.PrimaryItemAttribute is StorageItemTypes.File
