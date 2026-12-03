@@ -110,12 +110,14 @@ internal static class DriveCatalog
 				kind = info.Type switch
 				{
 					System.IO.DriveType.Fixed => DriveType.Fixed,
-					System.IO.DriveType.Removable => DriveType.Removable,
 					System.IO.DriveType.Network => DriveType.Network,
 					System.IO.DriveType.Ram => DriveType.Ram,
 					System.IO.DriveType.CDRom => DriveType.CDRom,
 					System.IO.DriveType.NoRootDirectory => DriveType.NoRootDirectory,
-					_ => id.TrimEnd('\\') is "A:" or "B:" ? DriveType.FloppyDisk : DriveType.Unknown,
+					// Windows reports floppy drives as removable, so check A: and B: before Removable
+					_ when id.TrimEnd('\\', '/') is "A:" or "a:" or "B:" or "b:" => DriveType.FloppyDisk,
+					System.IO.DriveType.Removable => DriveType.Removable,
+					_ => DriveType.Unknown,
 				};
 				root = await StorageFolder.GetFolderFromPathAsync(id);
 			}
