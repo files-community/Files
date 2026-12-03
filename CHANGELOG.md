@@ -20,7 +20,7 @@ Ninth public alpha, with encrypted drive support, in-app release notes and impro
 ### Known limitations
 
 - Native Wayland is preferred. Set `UNO_SKIA_HOST=x11` to use X11/XWayland. Touch-started drags are untested, and Wayland has no link drag action.
-- Audio and video previews depend on mpv. HTML previews depend on WebKitGTK 4.1 and a working sandbox. The Nix flake now includes both preview backends and pins alpha8 until the alpha9 tarballs and checksums are published.
+- Audio and video previews depend on mpv. HTML previews depend on WebKitGTK 4.1 and a working sandbox. The Nix flake includes both preview backends and pins alpha9.
 - AT-SPI accessibility and Mica/Acrylic are unavailable. Plain Nix installs, AppImage and Flatpak keep root actions disabled.
 
 See the [full release notes](docs/linux-port/release-notes/0.1.0-alpha9.md).
