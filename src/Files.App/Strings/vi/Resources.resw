@@ -1722,7 +1722,7 @@
     <value>WSL</value>
   </data>
   <data name="SideBarHideSectionFromSideBarText" xml:space="preserve">
-    <value>Ẩn mục {0}</value>
+    <value>Ẩn phân mục {0}</value>
   </data>
   <data name="AddFile" xml:space="preserve">
     <value>Thêm tệp</value>
@@ -3241,6 +3241,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Nhấp vào 'Quyền truy cập nâng cao' để tiếp tục.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>Bạn phải là chủ sở hữu của khoản mục hoặc có quyền sửa quyền truy cập để có thể chỉnh sửa các phân mục này.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Bạn phải có quyền Đọc để xem các thuộc tính của khoản mục này.</value>
   </data>
@@ -3249,6 +3252,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>Không thể hiển thị quyền truy cập.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Không thể thay đổi chủ sở hữu của khoản mục này.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Đang thay đổi chủ sở hữu...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Không thể thêm phân mục quyền hạn.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Không thể loại bỏ phân mục quyền hạn.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Giữ các thay đổi của tôi trong '{0}'</value>
