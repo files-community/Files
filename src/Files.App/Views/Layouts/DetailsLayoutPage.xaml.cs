@@ -167,10 +167,13 @@ namespace Files.App.Views.Layouts
 
 		// Methods
 
+		// Compact rows overlap by the negative margin of their container
+		private int RowPitch => FileList.ItemContainerStyle == CompactItemContainerStyle ? RowHeight - 4 : RowHeight;
+
 		protected override void ItemManipulationModel_ScrollIntoViewInvoked(object? sender, ListedItem e)
 		{
 			FileList.ScrollIntoView(e);
-			ContentScroller?.ChangeView(null, FileList.Items.IndexOf(e) * RowHeight, null, true); // Scroll to index * item height
+			ContentScroller?.ChangeView(null, FileList.Items.IndexOf(e) * RowPitch, null, true); // Scroll to index * item height
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
@@ -185,7 +188,7 @@ namespace Files.App.Views.Layouts
 			if (SelectedItems?.Any() ?? false)
 			{
 				FileList.ScrollIntoView(SelectedItems.Last());
-				ContentScroller?.ChangeView(null, FileList.Items.IndexOf(SelectedItems.Last()) * RowHeight, null, false);
+				ContentScroller?.ChangeView(null, FileList.Items.IndexOf(SelectedItems.Last()) * RowPitch, null, false);
 				(FileList.ContainerFromItem(SelectedItems.Last()) as ListViewItem)?.Focus(FocusState.Keyboard);
 			}
 		}
