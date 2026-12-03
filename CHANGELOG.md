@@ -4,8 +4,25 @@ LinuxFiles is an independent Linux-only fork of [Files](https://github.com/files
 
 ## Unreleased
 
-- The Release notes page shows the LinuxFiles GitHub release notes for the running version, rendered from Markdown with clickable links. Offline or on errors it links to the release page instead.
-- Subpixel (LCD) text on X11/XWayland now reads the monitor's subpixel order correctly ([Uno 6.7.135-wayland.10](https://github.com/MemerGamer/uno/releases/tag/uno-wayland-6.7.135-wayland.10), [MemerGamer/uno#6](https://github.com/MemerGamer/uno/pull/6)). Before, the X11 host decoded the RandR order with the wrong numbering: the most common panels (horizontal RGB) never got LCD text, other layouts were checked against the wrong order, and a monitor reporting no subpixel layout could turn LCD text on with vertical BGR. Native Wayland and `UNO_SKIA_TEXT_LCD=off` are unaffected.
+## 0.1.0-alpha9 - 2026-12-03
+
+Ninth public alpha, with encrypted drive support, in-app release notes and improvements to file selection, drag and drop, and X11 text rendering. Expect rough edges and keep backups. [Report issues](https://github.com/MemerGamer/LinuxFiles/issues).
+
+### Highlights
+
+- Unlock LUKS-encrypted drives with a passphrase when mounting. LinuxFiles tries to lock drives it unlocked after unmounting or ejecting them. A locked desktop keyring prompts for unlock while the app stays responsive.
+- Read the notes for your installed version on the **Release notes** page. If the notes cannot load, the page offers a link to the GitHub release.
+- Drops from other apps use the source's supported copy or move request. Inverting, clearing and selecting all files respond faster in large folders.
+- Toolbar and status icons look sharper at 100% scale, and keyboard focus stays readable in the light theme. Forked Uno **6.7.135-wayland.10** also improves Wayland resize pacing and fixes detection of the monitor's subpixel order on X11/XWayland.
+- Includes upstream fixes for navigation, previews, tags and the Status Center, and uses a private fallback directory to coordinate launches when the session runtime directory is unavailable.
+
+### Known limitations
+
+- Native Wayland is preferred. Set `UNO_SKIA_HOST=x11` to use X11/XWayland. Touch-started drags are untested, and Wayland has no link drag action.
+- Audio and video previews depend on mpv. HTML previews depend on WebKitGTK 4.1 and a working sandbox. The Nix flake now includes both preview backends and pins alpha8 until the alpha9 tarballs and checksums are published.
+- AT-SPI accessibility and Mica/Acrylic are unavailable. Plain Nix installs, AppImage and Flatpak keep root actions disabled.
+
+See the [full release notes](docs/linux-port/release-notes/0.1.0-alpha9.md).
 
 ## 0.1.0-alpha8 - 2026-10-16
 

@@ -34,7 +34,7 @@ So the Wayland work did not need to match an existing X11 implementation. The ne
 ## Packaging
 
 - AUR: `mpv` and `webkit2gtk-4.1` are listed as optional dependencies.
-- Nix: neither library is in the flake's `runtimeLibs` yet, because WebKitGTK would add a large closure. Both previews fall back on NixOS until the flake adds them (perhaps behind an option).
+- The Nix flake includes mpv and WebKitGTK 4.1 in the app's library search path and puts Bubblewrap and `xdg-dbus-proxy` on the launcher's `PATH` for the HTML sandbox. [#209](https://github.com/MemerGamer/LinuxFiles/pull/209)
 - Flatpak: not covered yet.
 
 ## Release notes (implemented)

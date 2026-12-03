@@ -6,7 +6,7 @@ integrations, and the UI runs on .NET 10 with the [Uno Platform](https://platfor
 
 - **Native Wayland by default**, with an X11/XWayland fallback (`UNO_SKIA_HOST=x11`).
 - Status: **alpha** — expect rough edges and keep backups.
-  Current release: [0.1.0-alpha8](../../releases/tag/linux-v0.1.0-alpha8); a
+  Current release: [0.1.0-alpha9](../../releases/tag/linux-v0.1.0-alpha9). A
   [nightly](../../releases/tag/nightly) build tracks `main`.
 - Report issues in [this repository](../../issues).
 
