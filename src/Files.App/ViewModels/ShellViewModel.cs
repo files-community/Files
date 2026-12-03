@@ -2705,7 +2705,6 @@ namespace Files.App.ViewModels
 			CancelLoadAndClearFiles();
 			StopWatchingForLocationRestoration();
 			filterDebounceCS?.Cancel();
-			filterDebounceCS?.Dispose();
 			networkAvailabilityCTS?.Dispose();
 			semaphoreCTS.Cancel();
 			searchCTS?.Cancel();
@@ -2720,7 +2719,6 @@ namespace Files.App.ViewModels
 
 			addFilesCTS.Cancel();
 			loadPropsCTS.Cancel();
-			addFilesCTS.Dispose();
 			loadPropsCTS.Dispose();
 
 			// Cancel but don't dispose: fire-and-forget watcher setup may still read watcherCTS.Token,
