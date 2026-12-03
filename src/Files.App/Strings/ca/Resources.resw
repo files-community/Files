@@ -3241,6 +3241,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Feu clic a «Permisos avançats» per continuar.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>Heu de ser el propietari d'aquest element, o tenir permís per modificar els permisos, per editar aquestes entrades.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Heu de tenir permisos de lectura per veure les propietats d'aquest element.</value>
   </data>
@@ -3249,6 +3252,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>No es poden mostrar els permisos.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>No es pot canviar el propietari d'aquest element.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>S'està canviant el propietari...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>No s'ha pogut afegir l'entrada de permís.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>No s'ha pogut eliminar l'entrada de permís.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Deixa els meus canvis a "{0}"</value>
