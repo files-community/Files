@@ -2,7 +2,7 @@
 # Developer: LinuxFiles contributors (fork of Files by Files Community)
 # Maintainer: MemerGamer <kovacsbalinthunor13@gmail.com>
 pkgname=linuxfiles
-pkgver=0.1.0alpha9
+pkgver=0.1.0
 pkgrel=1
 pkgdesc='LinuxFiles, Files for Linux: unofficial port of Files by the Files Community (Uno Platform)'
 arch=('x86_64' 'aarch64')

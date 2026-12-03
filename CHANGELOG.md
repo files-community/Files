@@ -15,6 +15,7 @@ Ninth public alpha, with encrypted drive support, in-app release notes and impro
 - Drops from other apps use the source's supported copy or move request. Inverting, clearing and selecting all files respond faster in large folders.
 - Toolbar and status icons look sharper at 100% scale, and keyboard focus stays readable in the light theme. Forked Uno **6.7.135-wayland.10** also improves Wayland resize pacing and fixes detection of the monitor's subpixel order on X11/XWayland.
 - Includes upstream fixes for navigation, previews, tags and the Status Center, and uses a private fallback directory to coordinate launches when the session runtime directory is unavailable.
+- Lex (lextudio) moved shared desktop code into a separate layer to prepare for a future macOS port ([#202](https://github.com/MemerGamer/LinuxFiles/pull/202)).
 
 ### Known limitations
 
