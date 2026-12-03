@@ -68,7 +68,6 @@ namespace Files.App.Services
 			var appearance = Ioc.Default.GetRequiredService<Files.Platform.Abstractions.Appearance.ISystemAppearanceService>();
 			appearance.Changed += async (_, _) =>
 				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(() => SetAppThemeMode());
-			_ = appearance.RefreshAsync();
 #endif
 		}
 
@@ -80,8 +79,8 @@ namespace Files.App.Services
 #if HAS_UNO
 			if (theme is ElementTheme.Default)
 			{
-				// The portal only answers when one exists; PaletteIsDark carries LinuxColorScheme's
-				// fallback chain (GTK_THEME, kdeglobals, gsettings) and the FILES_COLOR_SCHEME override.
+				// Linux supplies its effective scheme through IsDark; other desktop implementations
+				// can fall back to the palette when their preference is unavailable.
 				var appearance = Ioc.Default.GetService<Files.Platform.Abstractions.Appearance.ISystemAppearanceService>()?.Current;
 
 				return (appearance?.IsDark ?? appearance?.PaletteIsDark ?? false) ? ElementTheme.Dark : ElementTheme.Light;

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 #if LINUX_DIRECTORY_BENCHMARK
+using Files.Platform.Posix.Native;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;

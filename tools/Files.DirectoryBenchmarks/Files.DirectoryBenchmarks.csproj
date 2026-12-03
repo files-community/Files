@@ -11,9 +11,11 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Link the current implementations, without changing production visibility or dependencies. -->
-    <Compile Include="../../src/Files.Platform.Linux/Native/PosixNative.cs" Link="Native/PosixNative.cs" />
+    <Compile Include="../../src/Files.Platform.Posix/Native/PosixNative.cs" Link="Native/PosixNative.cs" />
+    <Compile Include="../../src/Files.Platform.Posix/Native/PosixNative.Darwin.cs" Link="Native/PosixNative.Darwin.cs" />
+    <Compile Include="../../src/Files.Platform.Abstractions/Diagnostics/PerformanceTrace.cs" Link="Diagnostics/PerformanceTrace.cs" />
     <Compile Include="../../src/Files.Platform.Linux/Native/DirectoryBenchmarkNative.cs" Link="Native/DirectoryBenchmarkNative.cs" />
-    <Compile Include="../../src/Files.Platform.Linux/Enumeration/LinuxFileSystemEnumerator.cs" Link="Enumeration/LinuxFileSystemEnumerator.cs" />
+    <Compile Include="../../src/Files.Platform.Posix/Enumeration/PosixFileSystemEnumerator.cs" Link="Enumeration/PosixFileSystemEnumerator.cs" />
     <Compile Include="../../src/Files.Platform.Abstractions/Enumeration/*.cs" LinkBase="Enumeration" />
   </ItemGroup>
   <Target Name="RequireLinux" BeforeTargets="Build" Condition="!$([MSBuild]::IsOSPlatform('Linux'))">

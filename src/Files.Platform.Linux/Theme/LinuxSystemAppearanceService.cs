@@ -21,6 +21,11 @@ namespace Files.Platform.Linux.Theme
 		private const string Settings = "org.freedesktop.portal.Settings";
 		private const string Appearance = "org.freedesktop.appearance";
 		private readonly SemaphoreSlim _gate = new(1);
+		private readonly object _stateGate = new();
+		private readonly Func<bool> _getScheme;
+		private readonly Func<bool, CancellationToken, Task<IReadOnlyDictionary<string, AppearanceColor>>> _readPalette;
+		private readonly bool _watchScheme;
+		private long _schemeVersion;
 		private readonly CancellationTokenSource _lifetime = new();
 		private DBusConnection? _connection;
 		private IDisposable? _watch;
@@ -29,22 +34,37 @@ namespace Files.Platform.Linux.Theme
 		public event EventHandler? Changed;
 
 		public LinuxSystemAppearanceService()
+			: this(() => LinuxColorScheme.IsDark, ReadGtkAsync, LinuxColorScheme.Initialize(), true)
 		{
-			// Resolve the preference synchronously so the first window paints with the right theme even
-			// when the portal has not answered yet, and start the watcher that covers desktops without
-			// one. LinuxColorScheme also honours the FILES_COLOR_SCHEME override.
-			Current = Current with { PaletteIsDark = LinuxColorScheme.Initialize() };
-			LinuxColorScheme.Changed += OnColorSchemeChanged;
 		}
 
-		private void OnColorSchemeChanged(object? sender, EventArgs e)
+		internal LinuxSystemAppearanceService(Func<bool> getScheme,
+			Func<bool, CancellationToken, Task<IReadOnlyDictionary<string, AppearanceColor>>> readPalette,
+			bool initialScheme, bool watchScheme = false)
 		{
-			var paletteDark = LinuxColorScheme.IsDark;
-			if (Current.PaletteIsDark == paletteDark)
-				return;
+			_getScheme = getScheme;
+			_readPalette = readPalette;
+			_watchScheme = watchScheme;
+			Current = Current with { IsDark = initialScheme, PaletteIsDark = initialScheme };
+			if (_watchScheme)
+			{
+				LinuxColorScheme.Changed += OnColorSchemeChanged;
+				// Close the gap between initialization and subscribing to the watcher.
+				OnColorSchemeChanged(null, EventArgs.Empty);
+			}
+		}
 
-			Current = Current with { PaletteIsDark = paletteDark };
+		internal void OnColorSchemeChanged(object? sender, EventArgs e)
+		{
+			lock (_stateGate)
+			{
+				var dark = _getScheme();
+				if (Current.IsDark == dark) return;
+				_schemeVersion++;
+				Current = Current with { IsDark = dark };
+			}
 			Changed?.Invoke(this, EventArgs.Empty);
+			_ = RefreshSafelyAsync();
 		}
 
 		public async Task RefreshAsync(CancellationToken cancellationToken = default)
@@ -93,12 +113,21 @@ namespace Files.Platform.Linux.Theme
 					_watch?.Dispose(); _watch = null;
 					_connection?.Dispose(); _connection = null;
 				}
-				var dark = LinuxColorScheme.ForcedIsDark ?? ReadScheme(preferences.GetValueOrDefault("color-scheme"));
 				var contrast = ReadContrast(preferences.GetValueOrDefault("contrast"));
 				var accent = ReadAccent(preferences.GetValueOrDefault("accent-color"));
-				var paletteDark = dark ?? LinuxColorScheme.IsDark;
-				var colors = await ReadGtkAsync(paletteDark, linked.Token).ConfigureAwait(false);
-				Current = new(dark, contrast, accent, colors, paletteDark);
+				while (true)
+				{
+					bool dark;
+					long version;
+					lock (_stateGate) { dark = _getScheme(); version = _schemeVersion; }
+					var colors = await _readPalette(dark, linked.Token).ConfigureAwait(false);
+					lock (_stateGate)
+					{
+						if (version != _schemeVersion || dark != _getScheme()) continue;
+						Current = new(dark, contrast, accent, colors, dark);
+						break;
+					}
+				}
 			}
 			finally { _gate.Release(); }
 			Changed?.Invoke(this, EventArgs.Empty);
@@ -207,7 +236,7 @@ namespace Files.Platform.Linux.Theme
 		public void Dispose()
 		{
 			_disposed = true;
-			LinuxColorScheme.Changed -= OnColorSchemeChanged;
+			if (_watchScheme) LinuxColorScheme.Changed -= OnColorSchemeChanged;
 			_lifetime.Cancel();
 			_watch?.Dispose();
 			_connection?.Dispose();

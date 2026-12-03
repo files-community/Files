@@ -178,7 +178,7 @@ namespace Files.Platform.Tests.Theme
 				Environment.SetEnvironmentVariable("FILES_COLOR_SCHEME", scheme);
 				using var service = new LinuxSystemAppearanceService();
 
-				Assert.IsNull(service.Current.IsDark, "The portal must not be assumed to have answered.");
+				Assert.AreEqual(expectedDark, service.Current.IsDark);
 				Assert.AreEqual(expectedDark, service.Current.PaletteIsDark);
 			}
 			finally
