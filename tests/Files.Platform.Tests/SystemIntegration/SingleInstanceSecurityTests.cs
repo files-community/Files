@@ -47,6 +47,7 @@ namespace Files.Platform.Tests.SystemIntegration
 			fake.Entries["/run/user/sticky-tmp"] = new(true, false, 1000, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherWrite);
 			fake.Entries["/run/user/link"] = new(true, true, 1000, Private);
 			fake.Entries["/run/user/file"] = new(false, false, 1000, Private);
+			fake.Entries["/run/user/no-enter"] = new(true, false, 1000, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
 			Assert.IsTrue(SingleInstanceSecurity.IsTrustedDirectory("/run/user/1000", fake, 1000));
 			Assert.IsFalse(SingleInstanceSecurity.IsTrustedDirectory("/run/user/other", fake, 1000), "owned by someone else");
@@ -54,6 +55,7 @@ namespace Files.Platform.Tests.SystemIntegration
 			Assert.IsFalse(SingleInstanceSecurity.IsTrustedDirectory("/run/user/sticky-tmp", fake, 1000), "world writable");
 			Assert.IsFalse(SingleInstanceSecurity.IsTrustedDirectory("/run/user/link", fake, 1000), "symlink");
 			Assert.IsFalse(SingleInstanceSecurity.IsTrustedDirectory("/run/user/file", fake, 1000), "not a directory");
+			Assert.IsFalse(SingleInstanceSecurity.IsTrustedDirectory("/run/user/no-enter", fake, 1000), "the owner cannot enter it");
 			Assert.IsFalse(SingleInstanceSecurity.IsTrustedDirectory("/run/user/missing", fake, 1000));
 		}
 
@@ -331,7 +333,7 @@ namespace Files.Platform.Tests.SystemIntegration
 					Assert.IsTrue(new StatxFileOwnershipInspector().TryGetInfo(fallback, out var info), "The per-user directory exists.");
 					Assert.IsTrue(info.IsDirectory && !info.IsSymbolicLink);
 					Assert.AreEqual(ProcessIdentityNative.CurrentUserId, info.OwnerUserId);
-					Assert.AreEqual((UnixFileMode)0, info.Mode & ~Private, "Created with mode 0700.");
+					Assert.AreEqual(Private, info.Mode, "Created with mode 0700.");
 
 					await using var second = new LinuxSingleInstanceService(options);
 					Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", ["/etc"])),
@@ -342,8 +344,110 @@ namespace Files.Platform.Tests.SystemIntegration
 
 				// Only the shared per-user directory and its lock file remain; the socket goes with the primary.
 				CollectionAssert.AreEqual(new[] { fallback }, Directory.GetFileSystemEntries(scratch.Path));
-				Assert.AreEqual(1, Directory.GetFileSystemEntries(fallback).Length);
+				var (lockPath, _) = LinuxSingleInstanceService.ResolveSocketPaths(fallback, new SingleInstanceOptions().BusName);
+				CollectionAssert.AreEqual(new[] { lockPath }, Directory.GetFileSystemEntries(fallback));
 			});
+		}
+
+		[System.Runtime.InteropServices.DllImport("libc", EntryPoint = "umask")]
+		private static extern uint SetUmask(uint mask);
+
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task FallbackDirectoryIsExactlyPrivateUnderAnUmaskWithoutOwnerExecute()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				var oldMask = SetUmask(0x40); // 0100: mkdir 0700 alone would give an unusable 0600
+				try
+				{
+					var options = new SingleInstanceOptions { DisableDBus = true };
+					await using var first = new LinuxSingleInstanceService(options);
+					var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+					first.RequestReceived += (_, r) => received.Enqueue(r);
+					Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+					Assert.AreEqual(Private, File.GetUnixFileMode(FallbackDirectoryIn(scratch.Path)));
+
+					await using var second = new LinuxSingleInstanceService(options);
+					Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+					Assert.IsTrue(received.TryDequeue(out var request));
+					Assert.AreEqual("/w", request.WorkingDirectory);
+				}
+				finally
+				{
+					SetUmask(oldMask);
+				}
+			});
+		}
+
+		[TestMethod]
+		public async Task FailedListenerLeavesTheSuccessorsSocketAlone()
+		{
+			var dir = NewPrivateDir();
+			try
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dir };
+				var (_, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(dir, options.BusName);
+
+				var failed = new LinuxSingleInstanceService(options with { AfterBind = () => throw new IOException("listen failed") });
+				Assert.IsTrue(await failed.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])), "Runs uncoordinated.");
+				Assert.IsFalse(File.Exists(socketPath), "The endpoint it bound is removed.");
+
+				await using var successor = new LinuxSingleInstanceService(options);
+				var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+				successor.RequestReceived += (_, r) => received.Enqueue(r);
+				Assert.IsTrue(await successor.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+
+				await failed.DisposeAsync();
+				Assert.IsTrue(File.Exists(socketPath), "Disposing the failed launch leaves the successor's socket alone.");
+
+				await using var third = new LinuxSingleInstanceService(options);
+				Assert.IsFalse(await third.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+				Assert.IsTrue(received.TryDequeue(out var request));
+				Assert.AreEqual("/w", request.WorkingDirectory);
+			}
+			finally
+			{
+				Directory.Delete(dir, true);
+			}
+		}
+
+		[TestMethod]
+		public async Task LaunchTakesTheLockWhenTheHolderExitsWithoutListening()
+		{
+			var dir = NewPrivateDir();
+			try
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dir };
+				var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(dir, options.BusName);
+
+				// A primary that took the lock and exits before it listens.
+				var holder = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+				var release = Task.Run(async () =>
+				{
+					await Task.Delay(500);
+					holder.Dispose();
+				});
+
+				await using var launch = new LinuxSingleInstanceService(options);
+				var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+				launch.RequestReceived += (_, r) => received.Enqueue(r);
+				var clock = System.Diagnostics.Stopwatch.StartNew();
+				Assert.IsTrue(await launch.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				await release;
+				Assert.IsLessThan(TimeSpan.FromSeconds(4), clock.Elapsed, "The lock is retried instead of waiting out the forward timeout.");
+				Assert.IsTrue(File.Exists(socketPath), "It became the listening primary.");
+
+				await using var second = new LinuxSingleInstanceService(options);
+				Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+				Assert.IsTrue(received.TryDequeue(out var request));
+				Assert.AreEqual("/w", request.WorkingDirectory);
+			}
+			finally
+			{
+				Directory.Delete(dir, true);
+			}
 		}
 
 		[TestMethod]

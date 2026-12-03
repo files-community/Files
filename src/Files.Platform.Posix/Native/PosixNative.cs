@@ -176,6 +176,14 @@ namespace Files.Platform.Posix.Native
 		/// <summary>Takes an exclusive advisory lock on <paramref name="fd"/> without blocking; false when someone else holds it or on error.</summary>
 		public static bool TryLockExclusive(int fd) => flock(fd, 2 | 4) == 0; // LOCK_EX | LOCK_NB
 
+		/// <summary>Like <see cref="TryLockExclusive(int)"/>, with the errno of a failure (<c>EWOULDBLOCK</c> when someone else holds the lock).</summary>
+		public static bool TryLockExclusive(int fd, out int errno)
+		{
+			var ok = flock(fd, 2 | 4) == 0; // LOCK_EX | LOCK_NB
+			errno = ok ? 0 : Marshal.GetLastPInvokeError();
+			return ok;
+		}
+
 		/// <summary>Stats an open descriptor.</summary>
 		public static bool TryStat(int fd, out PosixStat stat)
 			=> TryStat(fd, string.Empty, AtEmptyPath, out stat, out _);

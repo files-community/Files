@@ -6,6 +6,7 @@
 using Files.Platform.Abstractions.Instance;
 using Files.Platform.Linux.DBus;
 using Files.Platform.Linux.Native;
+using Microsoft.Win32.SafeHandles;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -45,6 +46,9 @@ namespace Files.Platform.Linux.Instance
 
 		/// <summary>Gets how the user id of a connecting peer is read (a test seam; defaults to <c>SO_PEERCRED</c>).</summary>
 		public Func<Socket, uint?>? PeerUserIdReader { get; init; }
+
+		/// <summary>Gets an action run after the socket is bound and before it listens (a test seam for a failing listener).</summary>
+		internal Action? AfterBind { get; init; }
 	}
 
 	/// <summary>
@@ -53,17 +57,24 @@ namespace Files.Platform.Linux.Instance
 	public static class SingleInstanceSecurity
 	{
 		/// <summary>
-		/// A directory is trusted when it is a real directory (not a symbolic link) owned by <paramref name="userId"/> that nobody else can read, write or enter (<c>0700</c>).
+		/// A directory is trusted when it is a real directory (not a symbolic link) owned by <paramref name="userId"/> that nobody else can read, write or enter
+		/// and its owner can (<c>0700</c>).
 		/// </summary>
 		public static bool IsTrustedDirectory(string path, IFileOwnershipInspector inspector, uint userId)
-		{
-			if (!inspector.TryGetInfo(path, out var info))
-				return false;
+			=> inspector.TryGetInfo(path, out var info) && IsTrustedDirectory(info, userId);
 
+		/// <summary>
+		/// The check of <see cref="IsTrustedDirectory(string, IFileOwnershipInspector, uint)"/> on an entry already looked up: owned by
+		/// <paramref name="userId"/>, closed to everybody else, and readable, writable and enterable by the owner (a directory created
+		/// under an umask that drops owner bits is unusable).
+		/// </summary>
+		public static bool IsTrustedDirectory(FileEntryInfo info, uint userId)
+		{
 			const UnixFileMode Others = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
 				| UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+			const UnixFileMode Owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
-			return info.IsDirectory && !info.IsSymbolicLink && info.OwnerUserId == userId && (info.Mode & Others) == 0;
+			return info.IsDirectory && !info.IsSymbolicLink && info.OwnerUserId == userId && (info.Mode & Others) == 0 && (info.Mode & Owner) == Owner;
 		}
 
 		/// <summary>
@@ -72,8 +83,12 @@ namespace Files.Platform.Linux.Instance
 		/// users can neither replace nor rename the entries this user creates in it.
 		/// </summary>
 		public static bool IsSafeParentDirectory(string path, IFileOwnershipInspector inspector, uint userId)
+			=> inspector.TryGetInfo(path, out var info) && IsSafeParentDirectory(info, userId);
+
+		/// <summary>The check of <see cref="IsSafeParentDirectory(string, IFileOwnershipInspector, uint)"/> on an entry already looked up.</summary>
+		public static bool IsSafeParentDirectory(FileEntryInfo info, uint userId)
 		{
-			if (!inspector.TryGetInfo(path, out var info) || !info.IsDirectory || info.IsSymbolicLink)
+			if (!info.IsDirectory || info.IsSymbolicLink)
 				return false;
 
 			if (info.OwnerUserId != userId && info.OwnerUserId != 0)
@@ -113,18 +128,16 @@ namespace Files.Platform.Linux.Instance
 		private static int refusedPeerLogged;
 		private static int untrustedFallbackLogged;
 
-		// mkdir(2) errno when the entry already exists.
-		private const int EEXIST = 17;
-
 		private readonly SingleInstanceOptions options;
 		private readonly object gate = new();
 		private readonly Queue<InstanceRequest> pending = new();
 		private EventHandler<InstanceRequest>? requestReceived;
 
 		private DBusConnection? connection;
-		private FileStream? lockFile;
+		private SafeFileHandle? lockFile;
+		private SocketDirectory? socketDirectory;
 		private Socket? listener;
-		private string? socketPath;
+		private string? socketName;
 		private CancellationTokenSource? acceptCts;
 
 		/// <summary>
@@ -197,15 +210,20 @@ namespace Files.Platform.Linux.Instance
 			listener?.Dispose();
 			listener = null;
 
-			if (socketPath is not null)
+			// The socket goes while the lock is still held, so it can only be this primary's own.
+			if (socketName is not null && socketDirectory is not null)
 			{
-				try { File.Delete(socketPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-				socketPath = null;
+				try { PosixNative.UnlinkAt(socketDirectory.Handle.Descriptor, socketName, 0, socketName); }
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 			}
+
+			socketName = null;
 
 			// The lock file stays: unlinking it would let a launch that already opened it and a new one both win the lock.
 			lockFile?.Dispose();
 			lockFile = null;
+			socketDirectory?.Dispose();
+			socketDirectory = null;
 
 			connection?.Dispose();
 			connection = null;
@@ -343,9 +361,75 @@ namespace Files.Platform.Linux.Instance
 
 		// ---- Unix socket fallback ----
 
+		private const int EINTR = 4;
+		private const int EWOULDBLOCK = 11;
+		private const int EEXIST = 17;
+		private const uint PrivateDirectoryMode = 0x1C0; // 0700
+		private const uint PrivateFileMode = 0x180; // 0600
+		private const int MaxDirectoryAttempts = 3;
+
 		private IFileOwnershipInspector Inspector => options.Inspector ?? new StatxFileOwnershipInspector();
 
 		private uint UserId => options.CurrentUserId ?? ProcessIdentityNative.CurrentUserId;
+
+		/// <summary>
+		/// The verified directory holding the lock file and socket. After it is opened, everything in it is reached through its
+		/// descriptor (the socket through <c>/proc/self/fd</c>), so swapping a path component afterwards cannot redirect anything.
+		/// </summary>
+		private sealed class SocketDirectory : IDisposable
+		{
+			private readonly string name;
+			private DirectoryHandle? parent;
+
+			public SocketDirectory(DirectoryHandle handle, string path, DirectoryHandle? parent, bool created)
+			{
+				Handle = handle;
+				DirectoryPath = path;
+				name = Path.GetFileName(path);
+				this.parent = parent;
+				Created = created;
+			}
+
+			public DirectoryHandle Handle { get; }
+
+			/// <summary>Gets the path the directory was opened by, for names and messages only.</summary>
+			public string DirectoryPath { get; }
+
+			/// <summary>Gets a value indicating whether this launch created the directory and has not yet used it.</summary>
+			public bool Created { get; private set; }
+
+			public string EndpointFor(string entry)
+				=> "/proc/self/fd/" + Handle.Descriptor.ToString(CultureInfo.InvariantCulture) + "/" + entry;
+
+			/// <summary>From now on the directory is shared with other launches and is never removed.</summary>
+			public void Publish()
+			{
+				Created = false;
+				parent?.Dispose();
+				parent = null;
+			}
+
+			public void Dispose()
+			{
+				Handle.Dispose();
+				if (Created && parent is not null)
+					TryRemoveDirectory(parent.Descriptor, name, DirectoryPath);
+
+				Created = false;
+				parent?.Dispose();
+				parent = null;
+			}
+		}
+
+		/// <summary>
+		/// Removes a directory this launch created, relative to its parent's descriptor. Only an empty directory goes; a launch that
+		/// opened it meanwhile finds it gone when it creates its lock file and resolves it again.
+		/// </summary>
+		private static void TryRemoveDirectory(int parentFd, string name, string displayPath)
+		{
+			try { PosixNative.UnlinkAt(parentFd, name, PosixNative.AtRemoveDir, displayPath); }
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+		}
 
 		private static string? NormalizeRootedDirectory(string? dir)
 		{
@@ -362,55 +446,122 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
+		private static FileEntryInfo ToEntryInfo(PosixStat stat)
+			=> new(stat.IsDirectory, stat.IsSymbolicLink, stat.OwnerUserId, (UnixFileMode)(stat.Mode & 0xFFF));
+
 		/// <summary>
-		/// Returns a directory only this user controls, or null if none can be trusted (then there is no socket coordination).
-		/// <paramref name="createdDirectory"/> is true when this call created the directory; the caller removes it or hands it on.
+		/// Returns the path of <c>$XDG_RUNTIME_DIR</c> (or the configured directory), or else of the per-user fallback
+		/// <c>$TMPDIR/files-&lt;uid&gt;</c>. Nothing is opened or created here.
 		/// </summary>
-		private string? ResolveRuntimeDirectory(out bool createdDirectory)
+		private string? ResolveRuntimeDirectoryPath(out bool isFallback)
 		{
-			createdDirectory = false;
+			isFallback = false;
 			var rawDir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 			if (!string.IsNullOrEmpty(rawDir) && Path.IsPathRooted(rawDir))
-			{
-				var dir = NormalizeRootedDirectory(rawDir);
-				return dir is not null && SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId) ? dir : null;
-			}
+				return NormalizeRootedDirectory(rawDir);
 
-			return ResolveFallbackDirectory(out createdDirectory);
+			isFallback = true;
+			var parent = NormalizeRootedDirectory(Path.GetTempPath());
+			return parent is null ? null : Path.Combine(parent, "files-" + UserId.ToString(CultureInfo.InvariantCulture));
 		}
 
 		/// <summary>
-		/// Without a runtime directory, launches of the same user meet in <c>$TMPDIR/files-&lt;uid&gt;</c>. It is created with
-		/// <c>mkdir</c> mode <c>0700</c> (never through an existing entry) and used only if it is a real directory owned by this user
-		/// that nobody else can enter. Anything else, such as a symlink or a directory another user created first in a shared
-		/// <c>/tmp</c>, is left untouched and the launch runs uncoordinated.
+		/// Opens a configured runtime directory, refusing a symbolic link in any component, and accepts it only if the opened
+		/// directory itself is owned by this user and private (<c>0700</c>).
 		/// </summary>
-		private string? ResolveFallbackDirectory(out bool createdDirectory)
+		private SocketDirectory? OpenRuntimeDirectory(string dir)
 		{
-			createdDirectory = false;
-			var parent = NormalizeRootedDirectory(Path.GetTempPath());
-			if (parent is null || !SingleInstanceSecurity.IsSafeParentDirectory(parent, Inspector, UserId))
-				return RefuseFallback(parent ?? Path.GetTempPath());
-
-			var dir = Path.Combine(parent, "files-" + UserId.ToString(CultureInfo.InvariantCulture));
-			if (PosixNative.MakeDirectoryAt(PosixNative.AtFdCwd, dir, out var errno))
-				createdDirectory = true;
-			else if (errno != EEXIST)
+			if (!SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId))
 				return null;
 
-			if (SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId))
-				return dir;
-
-			if (createdDirectory)
+			DirectoryHandle? handle = null;
+			try
 			{
-				RemoveCreatedDirectory(dir);
-				createdDirectory = false;
-			}
+				handle = DirectoryHandle.OpenPath(dir);
+				if (!PosixNative.TryStat(handle.Descriptor, out var stat) || !SingleInstanceSecurity.IsTrustedDirectory(ToEntryInfo(stat), UserId))
+				{
+					handle.Dispose();
+					return null;
+				}
 
-			return RefuseFallback(dir);
+				return new SocketDirectory(handle, dir, null, false);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+			{
+				handle?.Dispose();
+				return null;
+			}
 		}
 
-		private static string? RefuseFallback(string path)
+		/// <summary>
+		/// Without a runtime directory, launches of the same user meet in <c>$TMPDIR/files-&lt;uid&gt;</c>. <c>$TMPDIR</c> is opened
+		/// without following links and must be owned by this user or root and not writable by others unless sticky (like <c>/tmp</c>).
+		/// The directory is created there with <c>mkdirat</c> mode <c>0700</c> and opened with <c>O_NOFOLLOW</c>; a newly created one
+		/// gets exactly <c>0700</c> through its descriptor, whatever the umask. Anything else, such as a symlink, a directory another
+		/// user created first or one with the wrong mode, is left untouched and the launch runs uncoordinated.
+		/// </summary>
+		private SocketDirectory? OpenFallbackDirectory(string dir)
+		{
+			var parentPath = Path.GetDirectoryName(dir);
+			if (parentPath is null || !SingleInstanceSecurity.IsSafeParentDirectory(parentPath, Inspector, UserId))
+				return RefuseFallback(parentPath ?? dir);
+
+			var name = Path.GetFileName(dir);
+			DirectoryHandle? parent = null;
+			SocketDirectory? result = null;
+			try
+			{
+				parent = DirectoryHandle.OpenPath(parentPath);
+				if (!PosixNative.TryStat(parent.Descriptor, out var parentStat) || !SingleInstanceSecurity.IsSafeParentDirectory(ToEntryInfo(parentStat), UserId))
+					return RefuseFallback(parentPath);
+
+				var created = PosixNative.MakeDirectoryAt(parent.Descriptor, name, out var errno);
+				if (!created && errno != EEXIST)
+					return null;
+
+				var handle = DirectoryHandle.TryOpen(parent.Descriptor, name, dir, noFollow: true, out _);
+				if (handle is null)
+				{
+					if (created)
+						TryRemoveDirectory(parent.Descriptor, name, dir);
+
+					return RefuseFallback(dir);
+				}
+
+				result = new SocketDirectory(handle, dir, parent, created);
+				parent = null;
+
+				if (!PosixNative.TryStat(handle.Descriptor, out var stat) || !stat.IsDirectory || stat.OwnerUserId != UserId)
+					return RefuseFallback(dir);
+
+				if (created)
+				{
+					// mkdir honours the umask, which may even drop owner bits; set the exact mode on the directory just verified as ours.
+					PosixNative.ChangeModeOfDescriptor(handle.Descriptor, false, PrivateDirectoryMode, dir);
+					if (!PosixNative.TryStat(handle.Descriptor, out stat))
+						return null;
+				}
+
+				if (!SingleInstanceSecurity.IsTrustedDirectory(ToEntryInfo(stat), UserId) || !SingleInstanceSecurity.IsTrustedDirectory(dir, Inspector, UserId))
+					return RefuseFallback(dir);
+
+				var verified = result;
+				result = null;
+				return verified;
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+			{
+				return null;
+			}
+			finally
+			{
+				// On every refusal this removes a directory created here; the parent goes with it.
+				result?.Dispose();
+				parent?.Dispose();
+			}
+		}
+
+		private static SocketDirectory? RefuseFallback(string path)
 		{
 			if (Interlocked.Exchange(ref untrustedFallbackLogged, 1) == 0)
 			{
@@ -419,12 +570,6 @@ namespace Files.Platform.Linux.Instance
 			}
 
 			return null;
-		}
-
-		private static void RemoveCreatedDirectory(string dir)
-		{
-			// Non-recursive: only an empty directory goes, so a launch that started using it meanwhile keeps its files.
-			try { Directory.Delete(dir, false); } catch (IOException) { } catch (UnauthorizedAccessException) { }
 		}
 
 		/// <summary>
@@ -447,19 +592,16 @@ namespace Files.Platform.Linux.Instance
 
 		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, CancellationToken cancellationToken)
 		{
-			var dir = ResolveRuntimeDirectory(out var createdDirectory);
+			var dir = ResolveRuntimeDirectoryPath(out var isFallback);
 			if (dir is null)
 				return true;
 
+			// The names follow from the directory path, so every launch agrees on them. A path too long for sun_path is refused
+			// before anything is opened or created, although the socket itself is reached through the directory descriptor.
 			var (lockPath, path) = ResolveSocketPaths(dir, options.BusName);
-
-			// A Unix socket path is limited to ~108 bytes (sun_path); if even the hashed name does not fit we cannot coordinate safely.
 			var pathBytes = Encoding.UTF8.GetByteCount(path);
 			if (pathBytes > MaxSocketPathBytes)
 			{
-				if (createdDirectory)
-					RemoveCreatedDirectory(dir);
-
 				if (Interlocked.Exchange(ref oversizedRuntimeLogged, 1) == 0)
 				{
 					try { Console.Error.WriteLine($"[Files] Runtime directory is too long for a Unix socket ({pathBytes} > {MaxSocketPathBytes} bytes); running uncoordinated."); }
@@ -469,76 +611,164 @@ namespace Files.Platform.Linux.Instance
 				return true;
 			}
 
-			if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
+			for (var attempt = 0; attempt < MaxDirectoryAttempts; attempt++)
 			{
-				if (createdDirectory)
-					RemoveCreatedDirectory(dir);
+				var directory = isFallback ? OpenFallbackDirectory(dir) : OpenRuntimeDirectory(dir);
+				if (directory is null)
+					return true;
 
-				return true;
-			}
-
-			// From here the directory is shared with later launches, like a runtime directory, and stays after this one exits.
-			// .NET takes an advisory flock() on the file for FileShare.None, released when the process exits (even if it crashes)
-			try
-			{
-				lockFile = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-			}
-			catch (IOException)
-			{
-				lockFile = null;
-			}
-
-			if (lockFile is not null)
-			{
-				try
+				if (!SingleInstanceSecurity.IsSafeEntry(lockPath, Inspector, UserId) || !SingleInstanceSecurity.IsSafeEntry(path, Inspector, UserId))
 				{
-					StartListening(path);
+					directory.Dispose();
 					return true;
 				}
-				catch (Exception ex) when (ex is SocketException or IOException or UnauthorizedAccessException)
-				{
-					lockFile.Dispose();
-					lockFile = null;
-					return true;
-				}
-			}
 
-			// Another process holds the lock: it is (or is about to be) listening
-			var deadline = DateTime.UtcNow + ForwardTimeout;
-			while (DateTime.UtcNow < deadline)
-			{
-				cancellationToken.ThrowIfCancellationRequested();
-				var attempt = await TrySendAsync(path, launchRequest, cancellationToken).ConfigureAwait(false);
-				if (attempt == ForwardAttemptResult.Forwarded)
-					return false;
-				if (attempt == ForwardAttemptResult.RefusedPeer)
+				var lockHandle = OpenLockFile(directory, Path.GetFileName(lockPath), out var errno);
+				if (lockHandle is null)
 				{
-					if (Interlocked.Exchange(ref refusedPeerLogged, 1) == 0)
-					{
-						try { Console.Error.WriteLine("[Files] Could not verify the Unix socket peer as the current user; running uncoordinated."); }
-						catch (IOException) { }
-					}
+					directory.Dispose();
+
+					// Another launch removed the directory it had just created: resolve it again.
+					if (PosixNative.IsNotFound(errno))
+						continue;
 
 					return true;
 				}
 
-				await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+				directory.Publish();
+				return await ElectAsync(directory, lockHandle, Path.GetFileName(path), launchRequest, cancellationToken).ConfigureAwait(false);
 			}
 
 			return true;
 		}
 
-		private void StartListening(string path)
+		/// <summary>Opens (creating if needed) the lock file without following links, and accepts only a regular file of this user.</summary>
+		private SafeFileHandle? OpenLockFile(SocketDirectory directory, string name, out int errno)
 		{
-			socketPath = path;
-			try { File.Delete(path); } catch (IOException) { }
+			const int ReadWriteCreate = 0x2 | 0x40; // O_RDWR | O_CREAT
+			var fd = PosixNative.OpenAt(directory.Handle.Descriptor, name, ReadWriteCreate | PosixNative.ONofollow | PosixNative.ReadOnlyFlags, out errno, PrivateFileMode);
+			if (fd < 0)
+				return null;
 
+			var handle = new SafeFileHandle(fd, ownsHandle: true);
+			if (PosixNative.TryStat(fd, out var stat) && stat.IsRegularFile && stat.OwnerUserId == UserId)
+				return handle;
+
+			handle.Dispose();
+			errno = 0;
+			return null;
+		}
+
+		/// <summary>
+		/// Becomes primary by taking <c>flock(LOCK_EX|LOCK_NB)</c> on the lock file, or forwards to the holder. While the holder does
+		/// not answer, the lock is tried again until <see cref="ForwardTimeout"/>, so a holder that exits before listening is replaced.
+		/// </summary>
+		private async Task<bool> ElectAsync(SocketDirectory directory, SafeFileHandle lockHandle, string socketName, InstanceRequest launchRequest, CancellationToken cancellationToken)
+		{
+			var keep = false;
+			try
+			{
+				var endpoint = directory.EndpointFor(socketName);
+				var deadline = DateTime.UtcNow + ForwardTimeout;
+				while (true)
+				{
+					cancellationToken.ThrowIfCancellationRequested();
+					if (PosixNative.TryLockExclusive((int)lockHandle.DangerousGetHandle(), out var errno))
+					{
+						try
+						{
+							StartListening(directory, socketName);
+						}
+						catch (Exception ex) when (ex is SocketException or IOException or UnauthorizedAccessException)
+						{
+							return true;
+						}
+
+						lockFile = lockHandle;
+						socketDirectory = directory;
+						keep = true;
+						return true;
+					}
+
+					if (errno == EINTR)
+						continue;
+
+					// Not contention (for example no flock support): coordination is impossible, so run on our own.
+					if (errno != EWOULDBLOCK)
+						return true;
+
+					var attempt = await TrySendAsync(endpoint, launchRequest, cancellationToken).ConfigureAwait(false);
+					if (attempt == ForwardAttemptResult.Forwarded)
+						return false;
+
+					if (attempt == ForwardAttemptResult.RefusedPeer)
+					{
+						if (Interlocked.Exchange(ref refusedPeerLogged, 1) == 0)
+						{
+							try { Console.Error.WriteLine("[Files] Could not verify the Unix socket peer as the current user; running uncoordinated."); }
+							catch (IOException) { }
+						}
+
+						return true;
+					}
+
+					if (DateTime.UtcNow >= deadline)
+						return true;
+
+					await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+				}
+			}
+			finally
+			{
+				if (!keep)
+				{
+					// Releases the lock (if taken) only after a failed listener has removed its endpoint.
+					lockHandle.Dispose();
+					directory.Dispose();
+				}
+			}
+		}
+
+		private void StartListening(SocketDirectory directory, string name)
+		{
+			var fd = directory.Handle.Descriptor;
+			var displayPath = Path.Combine(directory.DirectoryPath, name);
+
+			if (PosixNative.TryStat(fd, name, PosixNative.AtSymlinkNofollow, out var existing))
+			{
+				if (existing.IsDirectory || existing.IsSymbolicLink || existing.OwnerUserId != UserId)
+					throw new IOException($"'{displayPath}' cannot be replaced by a socket.");
+
+				// Left by a primary that crashed. We hold the lock, so nobody listens on it.
+				PosixNative.UnlinkAt(fd, name, 0, displayPath);
+			}
+
+			var endpoint = directory.EndpointFor(name);
 			var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-			socket.Bind(new UnixDomainSocketEndPoint(path));
-			File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-			socket.Listen(8);
-			listener = socket;
+			var bound = false;
+			try
+			{
+				socket.Bind(new UnixDomainSocketEndPoint(endpoint));
+				bound = true;
+				File.SetUnixFileMode(endpoint, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+				options.AfterBind?.Invoke();
+				socket.Listen(8);
+			}
+			catch
+			{
+				// Still holding the lock and the directory: remove only the endpoint this socket bound.
+				socket.Dispose();
+				if (bound)
+				{
+					try { PosixNative.UnlinkAt(fd, name, 0, displayPath); }
+					catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+				}
 
+				throw;
+			}
+
+			listener = socket;
+			socketName = name;
 			acceptCts = new CancellationTokenSource();
 			_ = Task.Run(() => AcceptLoopAsync(socket, acceptCts.Token));
 		}
