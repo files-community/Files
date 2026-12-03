@@ -116,6 +116,10 @@ namespace Files.App.UserControls.TabBar
 			if (sender is not TabViewItem { DataContext: TabBarItem { TabItemContent: { } tabContent } })
 				return;
 
+			// Dragged tabs are handled by the tab strip
+			if (e.DataView.Properties.ContainsKey(TabPathIdentifier))
+				return;
+
 			dragOverRevision++;
 			SetDropTargetTabViewItem(null);
 
@@ -127,6 +131,10 @@ namespace Files.App.UserControls.TabBar
 		private async void TabViewItem_DragEnter(object sender, DragEventArgs e)
 		{
 			if (sender is not TabViewItem { DataContext: TabBarItem { TabItemContent: { } tabContent } } tabViewItem)
+				return;
+
+			// Dragged tabs are handled by the tab strip
+			if (e.DataView.Properties.ContainsKey(TabPathIdentifier))
 				return;
 
 			var revision = ++dragOverRevision;
