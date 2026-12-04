@@ -678,6 +678,15 @@ namespace Files.App.ViewModels.UserControls
 				SavePathToHistory("Settings");
 				shellPage.NavigateToSettings();
 			}
+			else if (ShellHelpers.TryGetShellPathFromName(normalizedInput, out var shellPath))
+			{
+				if (shellPath.Equals(shellViewModel.WorkingDirectory, StringComparison.OrdinalIgnoreCase) &&
+					!shellViewModel.IsSearchResults)
+					return true;
+
+				SavePathToHistory(shellPath);
+				shellPage.NavigateToPath(shellPath);
+			}
 			else
 			{
 				normalizedInput = StorageFileExtensions.GetResolvedPath(normalizedInput, isFtp);
@@ -1145,12 +1154,17 @@ namespace Files.App.ViewModels.UserControls
 
 				// If the current input is special, populate navigation history instead.
 				if (string.IsNullOrWhiteSpace(pathText) ||
-					pathText is "Home" or "ReleaseNotes" or "Settings")
+					pathText is "Home" or "ReleaseNotes" or "Settings" ||
+					ShellHelpers.TryGetShellPathFromName(pathText, out _))
 				{
 					// Load previously entered path
 					if (UserSettingsService.GeneralSettingsService.PathHistoryList is { } pathHistoryList)
 					{
-						newSuggestions.AddRange(pathHistoryList.Select(x => new OmnibarPathModeSuggestionModel(x, x)));
+						newSuggestions.AddRange(pathHistoryList.Select(x =>
+						{
+							var name = ShellHelpers.IsSupportedShellPath(x) ? ShellHelpers.GetShellNameFromPath(x) : x;
+							return new OmnibarPathModeSuggestionModel(name, name);
+						}));
 					}
 				}
 				else if (FolderAliasHelpers.IsAliasQuery(pathText))
