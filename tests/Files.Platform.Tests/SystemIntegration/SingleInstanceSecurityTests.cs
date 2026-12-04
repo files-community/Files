@@ -93,7 +93,8 @@ namespace Files.Platform.Tests.SystemIntegration
 			var link = Path.Combine(parent, "run");
 			Directory.CreateSymbolicLink(link, real);
 			var open = Path.Combine(parent, "open");
-			Directory.CreateDirectory(open, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+			Directory.CreateDirectory(open);
+			File.SetUnixFileMode(open, Private | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
 			try
 			{
 				foreach (var dir in new[] { link, open })
