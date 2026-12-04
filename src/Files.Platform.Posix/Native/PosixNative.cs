@@ -25,6 +25,8 @@ namespace Files.Platform.Posix.Native
 
 		public bool IsRegularFile => FileType == 0x8000;
 
+		public bool IsSocket => FileType == 0xC000;
+
 		/// <summary>FIFOs, sockets, character and block devices: never opened for copying because that can block or have side effects.</summary>
 		public bool IsSpecial => FileType is 0x1000 or 0x2000 or 0x6000 or 0xC000;
 
