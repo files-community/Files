@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.IO;
+using System.Text;
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -42,8 +43,18 @@ namespace Files.App.ViewModels.Previews
 			return temp.LoadAsync();
 		}
 
-		public static Task<string> ReadFileAsTextAsync(BaseStorageFile file, int maxLength = 10 * 1024 * 1024)
-			=> file.ReadTextAsync(maxLength);
+		public static async Task<string> ReadFileAsTextAsync(BaseStorageFile file, int maxLength = 10 * 1024 * 1024)
+		{
+			try
+			{
+				return await file.ReadTextAsync(maxLength, new UTF8Encoding(false, true));
+			}
+			catch (DecoderFallbackException)
+			{
+				// Text that isn't valid UTF-8 is read with the system code page
+				return await file.ReadTextAsync(maxLength, Encoding.GetEncoding(0));
+			}
+		}
 
 		/// <summary>
 		/// Call this function when you are ready to load the preview and details.
