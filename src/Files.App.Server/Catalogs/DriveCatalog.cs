@@ -2,10 +2,14 @@
 // Licensed under the MIT License.
 
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using Files.Storage;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Portable;
 using Windows.Storage;
+using Windows.Win32;
+using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Ioctl;
 
 namespace Files.App.Server;
 
@@ -102,21 +106,22 @@ internal static class DriveCatalog
 				var info = await Task.Factory.StartNew(() =>
 				{
 					var drive = new System.IO.DriveInfo(id);
-					return (Ready: drive.IsReady || IsUnauthorizedDrive(drive), Label: DriveLabel.GetExtendedDriveLabel(drive), Type: drive.DriveType);
+					var ready = drive.IsReady || IsUnauthorizedDrive(drive);
+					var type = drive.DriveType;
+					var floppy = ready && type is System.IO.DriveType.Removable or System.IO.DriveType.Unknown && IsFloppyDrive(id);
+					return (Ready: ready, Label: DriveLabel.GetExtendedDriveLabel(drive), Type: type, Floppy: floppy);
 				}, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 				if (!info.Ready)
 					return null;
 				label = info.Label;
-				kind = info.Type switch
+				kind = info.Floppy ? DriveType.FloppyDisk : info.Type switch
 				{
 					System.IO.DriveType.Fixed => DriveType.Fixed,
+					System.IO.DriveType.Removable => DriveType.Removable,
 					System.IO.DriveType.Network => DriveType.Network,
 					System.IO.DriveType.Ram => DriveType.Ram,
 					System.IO.DriveType.CDRom => DriveType.CDRom,
 					System.IO.DriveType.NoRootDirectory => DriveType.NoRootDirectory,
-					// Windows reports floppy drives as removable, so check A: and B: before Removable
-					_ when id.TrimEnd('\\', '/') is "A:" or "a:" or "B:" or "b:" => DriveType.FloppyDisk,
-					System.IO.DriveType.Removable => DriveType.Removable,
 					_ => DriveType.Unknown,
 				};
 				root = await StorageFolder.GetFolderFromPathAsync(id);
@@ -156,6 +161,79 @@ internal static class DriveCatalog
 			return false;
 		}
 	}
+
+	private static unsafe bool IsFloppyDrive(string id)
+	{
+		const uint FileDeviceDisk = 0x00000007;
+
+		var root = id.TrimEnd('\\', '/');
+		string devicePath;
+		if (root.StartsWith(@"\\.\", StringComparison.Ordinal) || root.StartsWith(@"\\?\", StringComparison.Ordinal))
+			devicePath = root;
+		else if (root.Length == 2 && char.IsAsciiLetter(root[0]) && root[1] == ':')
+			devicePath = $@"\\.\{root}";
+		else
+			return false;
+
+		using var handle = PInvoke.CreateFile(devicePath, 0,
+			FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
+			null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, 0, null);
+		if (handle.IsInvalid)
+			return false;
+
+		Span<byte> buffer = stackalloc byte[2048];
+		if (PInvoke.DeviceIoControl(handle, PInvoke.IOCTL_STORAGE_GET_MEDIA_TYPES_EX, default, buffer, out var bytesReturned))
+			return HasFloppyMediaTypesEx(buffer[..(int)Math.Min(bytesReturned, (uint)buffer.Length)], FileDeviceDisk);
+
+		// flpydisk.sys and sfloppy.sys do not implement IOCTL_STORAGE_GET_MEDIA_TYPES_EX; fall back to disk media/geometry IOCTLs
+		if (PInvoke.DeviceIoControl(handle, PInvoke.IOCTL_DISK_GET_MEDIA_TYPES, default, buffer, out bytesReturned))
+			return HasFloppyDiskGeometries(buffer[..(int)Math.Min(bytesReturned, (uint)buffer.Length)]);
+
+		if (PInvoke.DeviceIoControl(handle, PInvoke.IOCTL_DISK_GET_DRIVE_GEOMETRY, default, buffer, out bytesReturned))
+			return HasFloppyDiskGeometries(buffer[..(int)Math.Min(bytesReturned, (uint)sizeof(DISK_GEOMETRY))]);
+
+		return false;
+	}
+
+	private static unsafe bool HasFloppyMediaTypesEx(ReadOnlySpan<byte> data, uint expectedDeviceType)
+	{
+		if (data.Length < sizeof(GET_MEDIA_TYPES))
+			return false;
+
+		ref readonly var header = ref MemoryMarshal.AsRef<GET_MEDIA_TYPES>(data);
+		if (header.DeviceType != expectedDeviceType)
+			return false;
+
+		var mediaOffset = sizeof(GET_MEDIA_TYPES) - sizeof(DEVICE_MEDIA_INFO);
+		var items = MemoryMarshal.Cast<byte, DEVICE_MEDIA_INFO>(data[mediaOffset..]);
+		var count = (int)Math.Min(header.MediaInfoCount, (uint)items.Length);
+		for (var i = 0; i < count; i++)
+		{
+			if (IsFloppyMediaType(items[i].DeviceSpecific.RemovableDiskInfo.MediaType))
+				return true;
+		}
+
+		return false;
+	}
+
+	private static bool HasFloppyDiskGeometries(ReadOnlySpan<byte> data)
+	{
+		foreach (ref readonly var geometry in MemoryMarshal.Cast<byte, DISK_GEOMETRY>(data))
+		{
+			if (IsFloppyMediaType((STORAGE_MEDIA_TYPE)geometry.MediaType))
+				return true;
+		}
+
+		return false;
+	}
+
+	private static bool IsFloppyMediaType(STORAGE_MEDIA_TYPE mediaType) => (MEDIA_TYPE)mediaType switch
+	{
+		>= MEDIA_TYPE.F5_1Pt2_512 and <= MEDIA_TYPE.F5_160_512 => true,
+		>= MEDIA_TYPE.F3_120M_512 and <= MEDIA_TYPE.F5_1Pt23_1024 => true,
+		>= MEDIA_TYPE.F8_256_128 and <= MEDIA_TYPE.F3_32M_512 => true,
+		_ => mediaType == STORAGE_MEDIA_TYPE.AVATAR_F2,
+	};
 
 	internal static Task<DrivePropertiesInfo> GetPropertiesAsync(string path, bool cloud) => properties.GetOrAdd((path, cloud),
 		key => new CachedTask<DrivePropertiesInfo>(() => LoadPropertiesAsync(key.Path, key.Cloud), TimeSpan.FromSeconds(5))).GetAsync();
