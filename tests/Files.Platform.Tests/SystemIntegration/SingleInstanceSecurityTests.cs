@@ -10,7 +10,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Files.Platform.Tests.SystemIntegration
@@ -36,6 +38,7 @@ namespace Files.Platform.Tests.SystemIntegration
 		}
 
 		private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+		private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
 		[TestMethod]
 		public void DirectoryMustBeOwnedPrivateAndNotASymlink()
@@ -372,8 +375,9 @@ namespace Files.Platform.Tests.SystemIntegration
 					Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
 					var fallback = FallbackDirectoryIn(scratch.Path);
 					Assert.AreEqual(Private, File.GetUnixFileMode(fallback));
-					var (lockPath, _) = LinuxSingleInstanceService.ResolveSocketPaths(fallback, options.BusName);
-					Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(lockPath));
+					var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(fallback, options.BusName);
+					Assert.AreEqual(PrivateFile, File.GetUnixFileMode(lockPath));
+					Assert.AreEqual(PrivateFile, File.GetUnixFileMode(socketPath));
 
 					await using var second = new LinuxSingleInstanceService(options);
 					Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
@@ -385,6 +389,183 @@ namespace Files.Platform.Tests.SystemIntegration
 					SetUmask(oldMask);
 				}
 			});
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task ContenderRepairsDirectoryWhileCreatorIsPaused()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				var oldMask = SetUmask(0x40); // 0100: mkdir creates a directory the owner cannot enter.
+				var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+				using var resume = new ManualResetEventSlim();
+				var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
+				var options = new SingleInstanceOptions { DisableDBus = true };
+				await using var creator = new LinuxSingleInstanceService(options with
+				{
+					AfterFallbackDirectoryCreated = () =>
+					{
+						created.SetResult();
+						if (!resume.Wait(TimeSpan.FromSeconds(15)))
+							throw new TimeoutException("Test did not release the directory creator.");
+					},
+				});
+				await using var contender = new LinuxSingleInstanceService(options);
+				var forwarded = new TaskCompletionSource<InstanceRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+				contender.RequestReceived += (_, r) => forwarded.TrySetResult(r);
+				var creating = Task.Run(() => creator.TryBecomePrimaryAsync(request));
+				try
+				{
+					await created.Task.WaitAsync(TimeSpan.FromSeconds(5));
+					var fallback = FallbackDirectoryIn(scratch.Path);
+					Assert.AreEqual(PrivateFile, File.GetUnixFileMode(fallback));
+
+					Assert.IsTrue(await contender.TryBecomePrimaryAsync(request));
+					Assert.AreEqual(Private, File.GetUnixFileMode(fallback));
+					resume.Set();
+					Assert.IsFalse(await creating);
+					Assert.AreEqual("/", (await forwarded.Task.WaitAsync(TimeSpan.FromSeconds(5))).WorkingDirectory);
+				}
+				finally
+				{
+					resume.Set();
+					try { await creating; }
+					finally { SetUmask(oldMask); }
+				}
+			});
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task LaunchRetriesIfFallbackDirectoryVanishesBeforeLockCreation()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				var fallback = FallbackDirectoryIn(scratch.Path);
+				var creations = 0;
+				var options = new SingleInstanceOptions { DisableDBus = true };
+				await using var primary = new LinuxSingleInstanceService(options with
+				{
+					AfterFallbackDirectoryCreated = () =>
+					{
+						if (++creations == 1)
+							Directory.Delete(fallback);
+					},
+				});
+				var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
+				Assert.IsTrue(await primary.TryBecomePrimaryAsync(request));
+				Assert.AreEqual(2, creations);
+
+				await using var second = new LinuxSingleInstanceService(options);
+				Assert.IsFalse(await second.TryBecomePrimaryAsync(request));
+			});
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		[DataRow(0x100u)] // 0400: an interrupted creation under umask 0200.
+		[DataRow(0x136u)] // 0466: an existing lock from an older version.
+		[DataRow(0u)]
+		public async Task LaunchRepairsAbandonedFallbackDirectoryAndLock(uint mode)
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				var options = new SingleInstanceOptions { DisableDBus = true };
+				var fallback = FallbackDirectoryIn(scratch.Path);
+				Directory.CreateDirectory(fallback, Private);
+				var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(fallback, options.BusName);
+				File.WriteAllText(lockPath, "");
+				File.SetUnixFileMode(lockPath, (UnixFileMode)mode);
+				File.SetUnixFileMode(fallback, 0);
+
+				var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
+				await using var primary = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await primary.TryBecomePrimaryAsync(request));
+				Assert.AreEqual(Private, File.GetUnixFileMode(fallback));
+				Assert.AreEqual(PrivateFile, File.GetUnixFileMode(lockPath));
+				Assert.AreEqual(PrivateFile, File.GetUnixFileMode(socketPath));
+
+				await using var second = new LinuxSingleInstanceService(options);
+				Assert.IsFalse(await second.TryBecomePrimaryAsync(request));
+			});
+		}
+
+		[TestMethod]
+		public async Task LockRepairLeavesUnrelatedFilesUntouched()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = scratch.Path };
+			var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(scratch.Path, options.BusName);
+			var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
+
+			File.WriteAllText(lockPath, "keep");
+			File.SetUnixFileMode(lockPath, UnixFileMode.UserRead);
+			await using (var launch = new LinuxSingleInstanceService(options))
+				Assert.IsTrue(await launch.TryBecomePrimaryAsync(request));
+			Assert.AreEqual("keep", File.ReadAllText(lockPath));
+			Assert.AreEqual(UnixFileMode.UserRead, File.GetUnixFileMode(lockPath));
+			Assert.IsFalse(File.Exists(socketPath));
+
+			File.Delete(lockPath);
+			var unrelated = Path.Combine(scratch.Path, "unrelated");
+			File.WriteAllText(unrelated, "");
+			File.SetUnixFileMode(unrelated, UnixFileMode.UserRead);
+			using (var ln = System.Diagnostics.Process.Start("ln", [unrelated, lockPath])!)
+			{
+				await ln.WaitForExitAsync();
+				Assert.AreEqual(0, ln.ExitCode);
+			}
+
+			await using (var launch = new LinuxSingleInstanceService(options))
+				Assert.IsTrue(await launch.TryBecomePrimaryAsync(request));
+			Assert.AreEqual(UnixFileMode.UserRead, File.GetUnixFileMode(unrelated));
+			Assert.IsFalse(File.Exists(socketPath));
+		}
+
+		[TestMethod]
+		public async Task RegularFileAtSocketPathIsNeverRemoved()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = scratch.Path };
+			var (_, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(scratch.Path, options.BusName);
+			File.WriteAllText(socketPath, "keep");
+
+			await using (var launch = new LinuxSingleInstanceService(options))
+				Assert.IsTrue(await launch.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+			Assert.AreEqual("keep", File.ReadAllText(socketPath));
+		}
+
+		[TestMethod]
+		public async Task LaunchReplacesStaleSocketAndRemovesItsOwnSocketOnDispose()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = scratch.Path };
+			var (lockPath, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(scratch.Path, options.BusName);
+			var originalPath = Path.Combine(scratch.Path, "original.sock");
+			using (var stale = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
+			{
+				stale.Bind(new UnixDomainSocketEndPoint(originalPath));
+				// Renaming leaves the socket entry behind when .NET removes the original bound path.
+				File.Move(originalPath, socketPath);
+			}
+			Assert.IsTrue(File.Exists(socketPath));
+
+			var request = new InstanceRequest(InstanceRequestKind.CommandLine, "/", []);
+			await using (var primary = new LinuxSingleInstanceService(options))
+			{
+				Assert.IsTrue(await primary.TryBecomePrimaryAsync(request));
+				await using var second = new LinuxSingleInstanceService(options);
+				Assert.IsFalse(await second.TryBecomePrimaryAsync(request));
+			}
+			CollectionAssert.AreEqual(new[] { lockPath }, Directory.GetFileSystemEntries(scratch.Path));
+
+			await using var successor = new LinuxSingleInstanceService(options);
+			Assert.IsTrue(await successor.TryBecomePrimaryAsync(request));
+			Assert.IsTrue(File.Exists(socketPath));
 		}
 
 		[TestMethod]
