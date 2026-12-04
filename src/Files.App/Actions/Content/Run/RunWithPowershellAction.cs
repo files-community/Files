@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using Files.Shared.Helpers;
+using Microsoft.Extensions.Logging;
 
 namespace Files.App.Actions
 {
@@ -34,14 +35,124 @@ namespace Files.App.Actions
 			context.PropertyChanged += Context_PropertyChanged;
 		}
 
-		public Task ExecuteAsync(object? parameter = null)
+		public async Task ExecuteAsync(object? parameter = null)
 		{
 			var itemPath = context.ShellPage?.SlimContentPage?.SelectedItem?.ItemPath;
-			return Win32Helper.RunPowershellCommandAsync(
+
+			if (context.PageType is ContentPageTypes.ZipFolder && ZipStorageFolder.IsZipPath(itemPath, false))
+			{
+				await RunFromArchiveAsync(itemPath);
+				return;
+			}
+
+			await Win32Helper.RunPowershellCommandAsync(
 				$"& {Win32Helper.ToPowerShellStringLiteral(itemPath)}",
 				PowerShellExecutionOptions.None,
 				context.Folder?.ItemPath
 			);
+		}
+
+		// The archive entry has no real path on disk, so extract it to a temporary folder and run the copy
+		private async Task RunFromArchiveAsync(string itemPath)
+		{
+			var started = false;
+
+			try
+			{
+				started = await TryExtractAndStartAsync(itemPath);
+			}
+			catch (OperationCanceledException)
+			{
+				// The user dismissed the password prompt, so there is nothing to report
+				return;
+			}
+			catch (Exception ex)
+			{
+				App.Logger.LogWarning(ex, "Failed to run '{ItemPath}' from the archive.", LogPathHelper.RedactPath(itemPath));
+			}
+
+			if (!started)
+			{
+				await DialogDisplayHelper.ShowDialogAsync(
+					Strings.RunScriptFromArchiveFailedTitle.GetLocalizedResource(),
+					string.Format(Strings.RunScriptFromArchiveFailedText.GetLocalizedResource(), SystemIO.Path.GetFileName(itemPath)));
+			}
+		}
+
+		// Only the selected script is extracted, not the rest of the archive, so a script that needs other files from it can't find them
+		private async Task<bool> TryExtractAndStartAsync(string itemPath)
+		{
+			// Resolving the file through the shell view model lets it inherit the password entered for the open archive
+			BaseStorageFile? file = null;
+			if (context.ShellPage?.ShellViewModel is { } shellViewModel)
+				file = (await shellViewModel.GetFileWithPathFromPathAsync(itemPath)).Result?.Item;
+
+			file ??= await ZipStorageFile.FromPathAsync(itemPath);
+
+			if (file is not ZipStorageFile archivedFile)
+				return false;
+
+			// The archive may be password protected without the password being known yet, so ask for it like when browsing the archive
+			archivedFile.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+
+			var tempFolderPath = LaunchHelper.CreateTemporaryFolder();
+			var isTempFolderInUse = false;
+
+			try
+			{
+				var tempFolder = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(tempFolderPath);
+				var scriptPath = SystemIO.Path.Combine(tempFolderPath, archivedFile.Name);
+
+				// The folder is new, so replacing is safe. It also lets the copy be retried after the password prompt if the first attempt left a partial file
+				if (await archivedFile.CopyAsync(tempFolder, archivedFile.Name, Windows.Storage.NameCollisionOption.ReplaceExisting) is null || !SystemIO.File.Exists(scriptPath))
+					return false;
+
+				// The process has no timeout: a script can run for as long as it needs, and the folder must stay until it exits
+				var process = Win32Helper.StartPowershellProcess(
+					$"& {Win32Helper.ToPowerShellStringLiteral(scriptPath)}",
+					PowerShellExecutionOptions.None,
+					tempFolderPath);
+
+				if (process is null)
+					return false;
+
+				isTempFolderInUse = true;
+				_ = DeleteTempFolderAfterExitAsync(process, tempFolderPath);
+
+				return true;
+			}
+			finally
+			{
+				// The script never started, so nothing uses the folder
+				if (!isTempFolderInUse)
+					LaunchHelper.TryDeleteTemporaryFolder(tempFolderPath);
+			}
+		}
+
+		// If this doesn't complete (e.g. Files is closed first), the folder is removed by the cleanup at the next startup
+		// ConfigureAwait(false) keeps the deletion off the UI thread
+		private static async Task DeleteTempFolderAfterExitAsync(Process process, string tempFolderPath)
+		{
+			try
+			{
+				using (process)
+					await process.WaitForExitAsync().ConfigureAwait(false);
+			}
+			catch (Exception ex)
+			{
+				// The script may still be running, so don't delete its folder
+				App.Logger.LogWarning(ex, "Failed to wait for a script extracted from an archive to exit.");
+				return;
+			}
+
+			// Something may still use the folder for a moment after the exit (e.g. an antivirus scan)
+			for (var attempt = 0; attempt < 5; attempt++)
+			{
+				if (LaunchHelper.TryDeleteTemporaryFolder(tempFolderPath))
+					return;
+
+				await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+			}
 		}
 
 		private void Context_PropertyChanged(object? sender, PropertyChangedEventArgs e)
