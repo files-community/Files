@@ -71,6 +71,7 @@ namespace Files.Platform.Posix.Native
 		private const int ELOOP = 40;
 		private const int ELOOP_MACOS = 62;
 		private const int ENOTDIR = 20;
+		private const int MaxEintrAttempts = 4;
 
 		private static readonly bool s_armLayout = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm;
 
@@ -196,13 +197,15 @@ namespace Files.Platform.Posix.Native
 		/// <summary>Opens <paramref name="name"/> relative to <paramref name="dirfd"/>; returns -1 with <paramref name="errno"/> set on failure.</summary>
 		public static int OpenAt(int dirfd, string name, int flags, out int errno, uint mode = 0)
 		{
+			var attempts = 0;
 			int fd;
 			do
 			{
 				fd = openat(dirfd, name, flags, mode);
 				errno = fd < 0 ? Marshal.GetLastPInvokeError() : 0;
+				attempts++;
 			}
-			while (errno == EINTR);
+			while (errno == EINTR && attempts < MaxEintrAttempts);
 
 			return fd;
 		}
@@ -224,13 +227,15 @@ namespace Files.Platform.Posix.Native
 		/// <summary>Creates a directory with mode 0700 relative to <paramref name="dirfd"/>; false (errno set) on failure.</summary>
 		public static bool MakeDirectoryAt(int dirfd, string name, out int errno)
 		{
+			var attempts = 0;
 			bool ok;
 			do
 			{
 				ok = mkdirat(dirfd, name, 0x1C0) == 0;
 				errno = ok ? 0 : Marshal.GetLastPInvokeError();
+				attempts++;
 			}
-			while (errno == EINTR);
+			while (errno == EINTR && attempts < MaxEintrAttempts);
 
 			return ok;
 		}

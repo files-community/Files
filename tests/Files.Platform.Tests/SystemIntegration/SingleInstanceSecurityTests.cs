@@ -763,11 +763,18 @@ namespace Files.Platform.Tests.SystemIntegration
 			using var scratch = ShortTempDirectory.Create("fs-");
 			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
 			{
-				var options = new SingleInstanceOptions { DisableDBus = true, ProcFdAvailable = false };
+				var creations = 0;
+				var options = new SingleInstanceOptions
+				{
+					DisableDBus = true,
+					ProcFdAvailable = false,
+					AfterFallbackDirectoryCreated = () => creations++,
+				};
 				await using var first = new LinuxSingleInstanceService(options);
 				Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
 				await using var second = new LinuxSingleInstanceService(options);
 				Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+				Assert.AreEqual(0, creations, "Neither launch should create the fallback directory.");
 				Assert.AreEqual(0, Directory.GetFileSystemEntries(scratch.Path).Length);
 			});
 		}
