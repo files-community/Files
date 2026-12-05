@@ -109,7 +109,7 @@
 							</Grid.ColumnDefinitions>
 							<FontIcon Glyph="&#xE73E;" Visibility="{x:Bind IsDefault, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
 							<TextBlock
-								Grid.Column="2"
+								Grid.Column="1"
 								Margin="0,0,0,2"
 								VerticalAlignment="Center"
 								Text="{x:Bind Path}"
