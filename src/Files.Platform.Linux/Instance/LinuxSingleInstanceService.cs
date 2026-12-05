@@ -53,6 +53,9 @@ namespace Files.Platform.Linux.Instance
 
 		/// <summary>Gets an action run after the socket is bound and before it listens (a test seam for a failing listener).</summary>
 		internal Action? AfterBind { get; init; }
+
+		/// <summary>Overrides the availability check for <c>/proc/self/fd</c> in tests.</summary>
+		internal bool? ProcFdAvailable { get; init; }
 	}
 
 	/// <summary>
@@ -130,12 +133,14 @@ namespace Files.Platform.Linux.Instance
 		private static readonly TimeSpan BusTimeout = TimeSpan.FromSeconds(3);
 		private static readonly TimeSpan ForwardTimeout = TimeSpan.FromSeconds(5);
 
-		// sun_path holds 108 bytes including the terminator; stay clear of it.
-		private const int MaxSocketPathBytes = 100;
-		private static int oversizedRuntimeLogged;
+		// Earlier versions chose a hashed name when the full path exceeded this threshold.
+		private const int SocketNameHashThresholdBytes = 100;
+		private const int MaxSocketPathBytes = 107; // sun_path has 108 bytes including the terminator.
+		private static int oversizedEndpointLogged;
 		private static int refusedPeerLogged;
 		private static int untrustedFallbackLogged;
 		private static int symlinkedPathLogged;
+		private static int nonDirectoryPathLogged;
 		private static int procUnavailableLogged;
 
 		private readonly SingleInstanceOptions options;
@@ -475,10 +480,12 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
-		/// <summary>Logs once that a symbolic link in <paramref name="path"/> disables coordination, when <paramref name="ex"/> says so.</summary>
-		private static void LogIfSymlinked(Exception ex, string path)
+		/// <summary>Logs directory components that the no-follow open refused.</summary>
+		private static void LogRefusedDirectoryPath(Exception ex, string path)
 		{
-			if (PosixNative.IsNotFollowedError(ex.HResult))
+			if (PosixNative.IsNotDirectory(ex.HResult))
+				LogOnce(ref nonDirectoryPathLogged, $"[Files] A component of '{path}' is not a directory or is a symbolic link; running uncoordinated.");
+			else if (PosixNative.IsNotFollowedError(ex.HResult))
 				LogOnce(ref symlinkedPathLogged, $"[Files] '{path}' contains a symbolic link (only /var/run -> /run is followed); running uncoordinated.");
 		}
 
@@ -493,7 +500,7 @@ namespace Files.Platform.Linux.Instance
 		/// <c>/var/run</c> is a root-owned symbolic link to <c>/run</c>, the usual system alias. Every other symbolic link in a runtime
 		/// directory path disables coordination, because the directory is opened without following links.
 		/// </summary>
-		internal static string MapVarRunAlias(string dir, IFileOwnershipInspector inspector, Func<string, string?> readLink)
+		private static string MapVarRunAlias(string dir, IFileOwnershipInspector inspector, Func<string, string?> readLink)
 		{
 			const string Alias = "/var/run";
 			if (dir != Alias && !dir.StartsWith(Alias + "/", StringComparison.Ordinal))
@@ -517,16 +524,17 @@ namespace Files.Platform.Linux.Instance
 		/// Returns the path of <c>$XDG_RUNTIME_DIR</c> (or the configured directory), or else of the per-user fallback
 		/// <c>$TMPDIR/files-&lt;uid&gt;</c>. Nothing is opened or created here.
 		/// </summary>
-		private string? ResolveRuntimeDirectoryPath(out bool isFallback)
+		internal string? ResolveRuntimeDirectoryPath(out bool isFallback, Func<string, string?>? readLink = null)
 		{
+			readLink ??= ReadLinkOrNull;
 			isFallback = false;
 			var rawDir = options.RuntimeDirectory ?? Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
 			if (!string.IsNullOrEmpty(rawDir) && Path.IsPathRooted(rawDir))
-				return NormalizeRootedDirectory(rawDir) is { } dir ? MapVarRunAlias(dir, Inspector, ReadLinkOrNull) : null;
+				return NormalizeRootedDirectory(rawDir) is { } dir ? MapVarRunAlias(dir, Inspector, readLink) : null;
 
 			isFallback = true;
 			var parent = NormalizeRootedDirectory(Path.GetTempPath());
-			return parent is null ? null : Path.Combine(MapVarRunAlias(parent, Inspector, ReadLinkOrNull), "files-" + UserId.ToString(CultureInfo.InvariantCulture));
+			return parent is null ? null : Path.Combine(MapVarRunAlias(parent, Inspector, readLink), "files-" + UserId.ToString(CultureInfo.InvariantCulture));
 		}
 
 		/// <summary>
@@ -552,7 +560,7 @@ namespace Files.Platform.Linux.Instance
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
 			{
-				LogIfSymlinked(ex, dir);
+				LogRefusedDirectoryPath(ex, dir);
 				handle?.Dispose();
 				return null;
 			}
@@ -631,7 +639,7 @@ namespace Files.Platform.Linux.Instance
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
 			{
-				LogIfSymlinked(ex, parentPath);
+				LogRefusedDirectoryPath(ex, parentPath);
 				return null;
 			}
 			finally
@@ -650,14 +658,14 @@ namespace Files.Platform.Linux.Instance
 
 		/// <summary>
 		/// Computes the lock and socket paths inside <paramref name="directory"/>, shortening the base name to a hash if the full name
-		/// would exceed <see cref="MaxSocketPathBytes"/>.
+		/// would exceed the original <see cref="SocketNameHashThresholdBytes"/> naming threshold.
 		/// </summary>
 		internal static (string LockPath, string SocketPath) ResolveSocketPaths(string directory, string busName)
 		{
 			var normalizedDir = NormalizeRootedDirectory(directory) ?? Path.TrimEndingDirectorySeparator(directory);
 			var lockPath = Path.Combine(normalizedDir, busName + ".lock");
 			var path = Path.Combine(normalizedDir, busName + ".sock");
-			if (Encoding.UTF8.GetByteCount(path) <= MaxSocketPathBytes)
+			if (Encoding.UTF8.GetByteCount(path) <= SocketNameHashThresholdBytes)
 				return (lockPath, path);
 
 			// Keep the endpoint inside the trusted runtime directory with a shorter deterministic name derived from the bus name.
@@ -672,23 +680,11 @@ namespace Files.Platform.Linux.Instance
 			if (dir is null)
 				return true;
 
-			// The names follow from the directory path, so every launch agrees on them. A path too long for sun_path is refused
-			// before anything is opened or created, although the socket itself is reached through the directory descriptor.
+			// Keep the names derived from the runtime directory so existing launches agree on them.
 			var (lockPath, path) = ResolveSocketPaths(dir, options.BusName);
-			var pathBytes = Encoding.UTF8.GetByteCount(path);
-			if (pathBytes > MaxSocketPathBytes)
-			{
-				if (Interlocked.Exchange(ref oversizedRuntimeLogged, 1) == 0)
-				{
-					try { Console.Error.WriteLine($"[Files] Runtime directory is too long for a Unix socket ({pathBytes} > {MaxSocketPathBytes} bytes); running uncoordinated."); }
-					catch (IOException) { }
-				}
-
-				return true;
-			}
 
 			// The socket is reached through the directory descriptor, which needs /proc.
-			if (!Directory.Exists("/proc/self/fd"))
+			if (!(options.ProcFdAvailable ?? Directory.Exists("/proc/self/fd")))
 			{
 				LogOnce(ref procUnavailableLogged, "[Files] /proc/self/fd is unavailable; running uncoordinated.");
 				return true;
@@ -706,6 +702,15 @@ namespace Files.Platform.Linux.Instance
 					if (vanished)
 						continue;
 
+					return true;
+				}
+
+				var name = Path.GetFileName(path);
+				var endpoint = directory.EndpointFor(name);
+				if (Encoding.UTF8.GetByteCount(endpoint) > MaxSocketPathBytes)
+				{
+					LogOnce(ref oversizedEndpointLogged, "[Files] The descriptor-relative Unix socket path is too long; running uncoordinated.");
+					directory.Dispose();
 					return true;
 				}
 
@@ -728,7 +733,7 @@ namespace Files.Platform.Linux.Instance
 				}
 
 				directory.Publish();
-				return await ElectAsync(directory, lockHandle, Path.GetFileName(path), clock, launchRequest, cancellationToken).ConfigureAwait(false);
+				return await ElectAsync(directory, lockHandle, name, endpoint, clock, launchRequest, cancellationToken).ConfigureAwait(false);
 			}
 
 			return true;
@@ -792,12 +797,11 @@ namespace Files.Platform.Linux.Instance
 		/// not answer, the lock is tried again, so a holder that exits before listening is replaced. The whole election, including
 		/// every forward attempt and delay, stays within one <see cref="ForwardTimeout"/>.
 		/// </summary>
-		private async Task<bool> ElectAsync(SocketDirectory directory, SafeFileHandle lockHandle, string socketName, Stopwatch clock, InstanceRequest launchRequest, CancellationToken cancellationToken)
+		private async Task<bool> ElectAsync(SocketDirectory directory, SafeFileHandle lockHandle, string socketName, string endpoint, Stopwatch clock, InstanceRequest launchRequest, CancellationToken cancellationToken)
 		{
 			var keep = false;
 			try
 			{
-				var endpoint = directory.EndpointFor(socketName);
 				TimeSpan Remaining() => ForwardTimeout - clock.Elapsed;
 				while (true)
 				{
@@ -809,7 +813,7 @@ namespace Files.Platform.Linux.Instance
 					{
 						try
 						{
-							StartListening(directory, socketName);
+							StartListening(directory, socketName, endpoint);
 						}
 						catch (Exception ex) when (ex is SocketException or IOException or UnauthorizedAccessException)
 						{
@@ -857,7 +861,7 @@ namespace Files.Platform.Linux.Instance
 			}
 		}
 
-		private void StartListening(SocketDirectory directory, string name)
+		private void StartListening(SocketDirectory directory, string name, string endpoint)
 		{
 			var fd = directory.Handle.Descriptor;
 			var displayPath = Path.Combine(directory.DirectoryPath, name);
@@ -875,7 +879,6 @@ namespace Files.Platform.Linux.Instance
 				throw PosixNative.CreateException(errno, displayPath);
 			}
 
-			var endpoint = directory.EndpointFor(name);
 			var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
 			var bound = false;
 			try

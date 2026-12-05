@@ -264,21 +264,27 @@ namespace Files.Platform.Tests.SystemIntegration
 		[TestMethod]
 		[DataRow(77)]
 		[DataRow(120)]
-		public async Task RuntimeDirectoryTooLongEvenForHashedSocketRunsUncoordinated(int targetDirBytes)
+		public async Task LongRuntimeDirectoryCoordinatesThroughTheDirectoryDescriptor(int targetDirBytes)
 		{
 			using var scratch = ShortTempDirectory.Create("fs-");
 			var padLen = targetDirBytes - Encoding.UTF8.GetByteCount(scratch.Path) - 1;
 			Assert.IsTrue(padLen > 0, "Scratch path leaves insufficient room for the test directory name.");
-			var tooLongDir = Path.Combine(scratch.Path, new string('a', padLen));
-			Directory.CreateDirectory(tooLongDir, Private);
-			Assert.IsTrue(SingleInstanceSecurity.IsTrustedDirectory(tooLongDir, new StatxFileOwnershipInspector(), ProcessIdentityNative.CurrentUserId));
-			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = tooLongDir };
+			var dir = Path.Combine(scratch.Path, new string('a', padLen));
+			Directory.CreateDirectory(dir, Private);
+			var options = new SingleInstanceOptions { DisableDBus = true, RuntimeDirectory = dir };
+			var (_, socketPath) = LinuxSingleInstanceService.ResolveSocketPaths(dir, options.BusName);
+			Assert.IsGreaterThan(100, Encoding.UTF8.GetByteCount(socketPath));
 
 			await using var first = new LinuxSingleInstanceService(options);
+			var received = new System.Collections.Concurrent.ConcurrentQueue<InstanceRequest>();
+			first.RequestReceived += (_, r) => received.Enqueue(r);
 			Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+			Assert.IsTrue(File.Exists(socketPath), "The primary bound the hashed socket in the long directory.");
+
 			await using var second = new LinuxSingleInstanceService(options);
-			Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
-			Assert.AreEqual(0, Directory.GetFileSystemEntries(tooLongDir).Length, "Nothing is created when even the hashed socket path exceeds the limit.");
+			Assert.IsFalse(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+			Assert.IsTrue(received.TryDequeue(out var request));
+			Assert.AreEqual("/w", request.WorkingDirectory);
 		}
 
 		private sealed class OverridingInspector(Func<string, FileEntryInfo?> overrideFor) : IFileOwnershipInspector
@@ -724,18 +730,53 @@ namespace Files.Platform.Tests.SystemIntegration
 			fake.Entries["/var"] = new(true, false, 0, Shared);
 			fake.Entries["/var/run"] = new(false, true, 0, Shared | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite);
 
-			Assert.AreEqual("/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "../run"));
-			Assert.AreEqual("/run", LinuxSingleInstanceService.MapVarRunAlias("/var/run", fake, _ => "/run"));
-			Assert.AreEqual("/var/runner/x", LinuxSingleInstanceService.MapVarRunAlias("/var/runner/x", fake, _ => "/run"), "Only the /var/run component.");
-			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "/tmp/run"), "Another target.");
-			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => null), "Unreadable link.");
+			string? Resolve(string dir, string? target)
+			{
+				var service = new LinuxSingleInstanceService(new SingleInstanceOptions { RuntimeDirectory = dir, Inspector = fake });
+				var resolved = service.ResolveRuntimeDirectoryPath(out var isFallback, path =>
+				{
+					Assert.AreEqual("/var/run", path);
+					return target;
+				});
+				Assert.IsFalse(isFallback);
+				return resolved;
+			}
+
+			Assert.AreEqual("/run/user/1000", Resolve("/var//run/./user/1000/", "../run"));
+			Assert.AreEqual("/run", Resolve("/var/run", "/run"));
+			Assert.AreEqual("/var/runner/x", Resolve("/var/runner/x", "/run"), "Only the /var/run component.");
+			Assert.AreEqual("/var/run/user/1000", Resolve("/var/run/user/1000", "/tmp/run"), "Another target.");
+			Assert.AreEqual("/var/run/user/1000", Resolve("/var/run/user/1000", null), "Unreadable link.");
 
 			fake.Entries["/var/run"] = new(false, true, 1000, Shared);
-			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "/run"), "Not root-owned.");
+			Assert.AreEqual("/var/run/user/1000", Resolve("/var/run/user/1000", "/run"), "Not root-owned.");
 
 			fake.Entries["/var/run"] = new(false, true, 0, Shared);
 			fake.Entries["/var"] = new(true, false, 0, Shared | UnixFileMode.OtherWrite);
-			Assert.AreEqual("/var/run/user/1000", LinuxSingleInstanceService.MapVarRunAlias("/var/run/user/1000", fake, _ => "/run"), "/var writable by others.");
+			Assert.AreEqual("/var/run/user/1000", Resolve("/var/run/user/1000", "/run"), "/var writable by others.");
+		}
+
+		[TestMethod]
+		[DoNotParallelize]
+		public async Task MissingProcFdRunsUncoordinatedWithoutCreatingTheFallbackDirectory()
+		{
+			using var scratch = ShortTempDirectory.Create("fs-");
+			await WithoutRuntimeDirectoryAsync(scratch.Path, async () =>
+			{
+				var creations = 0;
+				var options = new SingleInstanceOptions
+				{
+					DisableDBus = true,
+					ProcFdAvailable = false,
+					AfterFallbackDirectoryCreated = () => creations++,
+				};
+				await using var first = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await first.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/", [])));
+				await using var second = new LinuxSingleInstanceService(options);
+				Assert.IsTrue(await second.TryBecomePrimaryAsync(new InstanceRequest(InstanceRequestKind.CommandLine, "/w", [])));
+				Assert.AreEqual(0, creations, "Neither launch should create the fallback directory.");
+				Assert.AreEqual(0, Directory.GetFileSystemEntries(scratch.Path).Length);
+			});
 		}
 
 		[TestMethod]
