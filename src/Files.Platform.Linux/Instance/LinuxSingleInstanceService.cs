@@ -56,6 +56,12 @@ namespace Files.Platform.Linux.Instance
 
 		/// <summary>Overrides the availability check for <c>/proc/self/fd</c> in tests.</summary>
 		internal bool? ProcFdAvailable { get; init; }
+
+		/// <summary>Overrides the election budget shared by the D-Bus connect and the election (a test seam; defaults to 5 s).</summary>
+		internal TimeSpan? ElectionBudget { get; init; }
+
+		/// <summary>Replaces the D-Bus connect, which receives the time left in the election budget (a test seam).</summary>
+		internal Func<string?, TimeSpan, Task<DBusConnection?>>? BusConnector { get; init; }
 	}
 
 	/// <summary>
@@ -131,7 +137,7 @@ namespace Files.Platform.Linux.Instance
 		private const string ApplicationInterface = "org.freedesktop.Application";
 		private const string InstanceInterface = "io.github.memergamer.LinuxFiles.Instance";
 		private static readonly TimeSpan BusTimeout = TimeSpan.FromSeconds(3);
-		private static readonly TimeSpan ForwardTimeout = TimeSpan.FromSeconds(5);
+		private static readonly TimeSpan DefaultForwardTimeout = TimeSpan.FromSeconds(5);
 
 		// Earlier versions chose a hashed name when the full path exceeded this threshold.
 		private const int SocketNameHashThresholdBytes = 100;
@@ -144,6 +150,7 @@ namespace Files.Platform.Linux.Instance
 		private static int procUnavailableLogged;
 
 		private readonly SingleInstanceOptions options;
+		private TimeSpan ForwardTimeout => options.ElectionBudget ?? DefaultForwardTimeout;
 		private readonly object gate = new();
 		private readonly Queue<InstanceRequest> pending = new();
 		private EventHandler<InstanceRequest>? requestReceived;
@@ -209,14 +216,26 @@ namespace Files.Platform.Linux.Instance
 		public async Task<bool> TryBecomePrimaryAsync(InstanceRequest launchRequest, CancellationToken cancellationToken = default)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
+
+			// One clock for the D-Bus connect and the election after it (bus or socket).
+			var clock = Stopwatch.StartNew();
 			if (!options.DisableDBus)
 			{
-				var bus = await DBusSession.TryConnectAsync(options.BusAddress, BusTimeout).ConfigureAwait(false);
-				if (bus is not null)
-					return await TryBecomePrimaryOnBusAsync(bus, launchRequest, cancellationToken).ConfigureAwait(false);
+				// The connect gets at most BusTimeout and never more than what is left of the budget.
+				var connectTimeout = ForwardTimeout - clock.Elapsed;
+				if (connectTimeout > BusTimeout)
+					connectTimeout = BusTimeout;
+
+				if (connectTimeout > TimeSpan.Zero)
+				{
+					var connect = options.BusConnector ?? DBusSession.TryConnectAsync;
+					var bus = await connect(options.BusAddress, connectTimeout).ConfigureAwait(false);
+					if (bus is not null)
+						return await TryBecomePrimaryOnBusAsync(bus, launchRequest, clock, cancellationToken).ConfigureAwait(false);
+				}
 			}
 
-			return await TryBecomePrimaryOnSocketAsync(launchRequest, cancellationToken).ConfigureAwait(false);
+			return await TryBecomePrimaryOnSocketAsync(launchRequest, clock, cancellationToken).ConfigureAwait(false);
 		}
 
 		/// <inheritdoc/>
@@ -250,10 +269,10 @@ namespace Files.Platform.Linux.Instance
 
 		// ---- D-Bus ----
 
-		private async Task<bool> TryBecomePrimaryOnBusAsync(DBusConnection bus, InstanceRequest launchRequest, CancellationToken cancellationToken)
+		private async Task<bool> TryBecomePrimaryOnBusAsync(DBusConnection bus, InstanceRequest launchRequest, Stopwatch clock, CancellationToken cancellationToken)
 		{
 			using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-			deadline.CancelAfter(ForwardTimeout);
+			deadline.CancelAfter(ForwardTimeout - clock.Elapsed > TimeSpan.Zero ? ForwardTimeout - clock.Elapsed : TimeSpan.Zero);
 			try
 			{
 				deadline.Token.ThrowIfCancellationRequested();
@@ -674,7 +693,7 @@ namespace Files.Platform.Linux.Instance
 			return (Path.Combine(normalizedDir, shortBase + ".lock"), Path.Combine(normalizedDir, shortBase + ".sock"));
 		}
 
-		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, CancellationToken cancellationToken)
+		private async Task<bool> TryBecomePrimaryOnSocketAsync(InstanceRequest launchRequest, Stopwatch clock, CancellationToken cancellationToken)
 		{
 			var dir = ResolveRuntimeDirectoryPath(out var isFallback);
 			if (dir is null)
@@ -690,7 +709,6 @@ namespace Files.Platform.Linux.Instance
 				return true;
 			}
 
-			var clock = Stopwatch.StartNew();
 			for (var attempt = 0; attempt < MaxDirectoryAttempts; attempt++)
 			{
 				cancellationToken.ThrowIfCancellationRequested();
