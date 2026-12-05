@@ -407,7 +407,7 @@ namespace Files.App.Views.Shells
 						mediaPreviewContent.ViewModel.TogglePlayback();
 						args.Handled = true;
 					}
-#if DESKTOP
+#if DESKTOP && !DESKTOP_MACOS
 					else if (Ioc.Default.GetRequiredService<InfoPaneViewModel>().PreviewPaneContent is UserControls.FilePreviews.LinuxMediaPreview linuxMediaPreview)
 					{
 						linuxMediaPreview.TogglePlayback();
