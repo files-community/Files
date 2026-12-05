@@ -67,6 +67,7 @@ namespace Files.Platform.Posix.Native
 		private static int OExclusive => s_isMacOS ? 0x800 : 0x80;
 
 		private const int ENOENT = 2;
+		private const int EINTR = 4;
 		private const int ELOOP = 40;
 		private const int ELOOP_MACOS = 62;
 		private const int ENOTDIR = 20;
@@ -85,7 +86,9 @@ namespace Files.Platform.Posix.Native
 
 		public static int NonBlockingFlags => OCloexec | ONonblock;
 
-		public static bool IsNotFollowedError(int errno) => errno == (s_isMacOS ? ELOOP_MACOS : ELOOP) || errno == ENOTDIR;
+		public static bool IsNotFollowedError(int errno) => errno == (s_isMacOS ? ELOOP_MACOS : ELOOP) || IsNotDirectory(errno);
+
+		public static bool IsNotDirectory(int errno) => errno == ENOTDIR;
 
 		public static bool IsNotFound(int errno) => errno == ENOENT;
 
@@ -193,8 +196,14 @@ namespace Files.Platform.Posix.Native
 		/// <summary>Opens <paramref name="name"/> relative to <paramref name="dirfd"/>; returns -1 with <paramref name="errno"/> set on failure.</summary>
 		public static int OpenAt(int dirfd, string name, int flags, out int errno, uint mode = 0)
 		{
-			var fd = openat(dirfd, name, flags, mode);
-			errno = fd < 0 ? Marshal.GetLastPInvokeError() : 0;
+			int fd;
+			do
+			{
+				fd = openat(dirfd, name, flags, mode);
+				errno = fd < 0 ? Marshal.GetLastPInvokeError() : 0;
+			}
+			while (errno == EINTR);
+
 			return fd;
 		}
 
@@ -215,8 +224,14 @@ namespace Files.Platform.Posix.Native
 		/// <summary>Creates a directory with mode 0700 relative to <paramref name="dirfd"/>; false (errno set) on failure.</summary>
 		public static bool MakeDirectoryAt(int dirfd, string name, out int errno)
 		{
-			var ok = mkdirat(dirfd, name, 0x1C0) == 0;
-			errno = ok ? 0 : Marshal.GetLastPInvokeError();
+			bool ok;
+			do
+			{
+				ok = mkdirat(dirfd, name, 0x1C0) == 0;
+				errno = ok ? 0 : Marshal.GetLastPInvokeError();
+			}
+			while (errno == EINTR);
+
 			return ok;
 		}
 
