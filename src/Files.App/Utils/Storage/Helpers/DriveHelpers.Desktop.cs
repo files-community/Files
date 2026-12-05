@@ -586,7 +586,7 @@ namespace Files.App.Utils.Storage
 				{
 					if (found.IsSvg)
 					{
-						var png = await Task.Run(() => Files.Platform.Posix.Icons.SvgRasterizer.RenderToPng(found.Path, (int)size, LinuxIconHelper.CurrentColorScheme));
+						var png = await Task.Run(() => Files.Platform.Posix.Icons.SvgRasterizer.RenderToPng(found.Path, (int)size, DesktopPlatform.CurrentIconColorScheme));
 						if (png is not null)
 							return png;
 					}

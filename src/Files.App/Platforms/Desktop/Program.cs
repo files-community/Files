@@ -6,7 +6,7 @@ using System.Text;
 namespace Files.App
 {
 	/// <summary>
-	/// Represents the entry point of the Files app on Uno Platform (Skia desktop, Wayland/X11).
+	/// Represents the entry point of the Files app on Uno Platform (Skia desktop: Wayland/X11 on Linux, AppKit on macOS).
 	/// Replaces <c>Program.cs</c>, which is built for Windows only (WinAppSDK AppInstance redirection).
 	/// </summary>
 	internal sealed partial class Program
