@@ -32,27 +32,18 @@ namespace Files.App.ViewModels.UserControls
 		}
 
 		public bool HasAnyItemInProgress
-		{
-			get
-			{
-				if (InProgressItemCount > 0)
-					ShowProgressRing = true;
-
-				return InProgressItemCount > 0;
-			}
-		}
+			=> InProgressItemCount > 0;
 
 		public bool HasAnyItem
 			=> StatusCenterItems.Any();
 
 
-		private bool _ShowProgressRing = false;
+		/// <summary>
+		/// The ring replaces the icon while work is in progress and stays after a failure, until the list is cleared.
+		/// Computed rather than stored: a cached flag stayed true after the failed item was dismissed.
+		/// </summary>
 		public bool ShowProgressRing
-		{
-			get => _ShowProgressRing;
-			private set => SetProperty(ref _ShowProgressRing, value);
-
-		}
+			=> HasAnyItemInProgress || InfoBadgeState == 3;
 
 		public int InfoBadgeState
 		{
@@ -83,9 +74,7 @@ namespace Files.App.ViewModels.UserControls
 		}
 
 		public void OnStatusCenterFlyoutOpened()
-		{
-			ShowProgressRing = HasAnyItemInProgress || InfoBadgeState == 3;
-		}
+			=> OnPropertyChanged(nameof(ShowProgressRing));
 
 		public StatusCenterItem AddItem(
 			string headerResource,
@@ -149,6 +138,7 @@ namespace Files.App.ViewModels.UserControls
 			OnPropertyChanged(nameof(HasAnyItem));
 			OnPropertyChanged(nameof(InfoBadgeState));
 			OnPropertyChanged(nameof(InfoBadgeValue));
+			OnPropertyChanged(nameof(ShowProgressRing));
 
 			UpdateAverageProgressValue();
 			UpdateTaskbarProgress();
