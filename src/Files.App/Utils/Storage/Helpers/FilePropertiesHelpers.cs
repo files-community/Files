@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using System.Collections.Concurrent;
 using Windows.Graphics;
 using Windows.Win32;
+using WinRT;
 
 namespace Files.App.Utils.Storage
 {
@@ -161,6 +162,7 @@ namespace Files.App.Utils.Storage
 		/// <summary>
 		/// Shows the window once its content has rendered, so it doesn't appear black at first (#19248)
 		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		private static void ShowWhenContentRendered(WindowEx window, Frame frame)
 		{
 			var content = frame.Content as FrameworkElement;
