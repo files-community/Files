@@ -392,7 +392,7 @@ namespace Files.Shared.Helpers
 		/// <returns><c>true</c> if the fileExtensionToCheck can be image-previewed; otherwise, <c>false</c>.</returns>
 		public static bool IsImagePreviewFile(string? fileExtensionToCheck)
 		{
-			return HasExtension(fileExtensionToCheck, ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".ico", ".webp", ".jxr");
+			return HasExtension(fileExtensionToCheck, ".png", ".jpg", ".jpeg", ".jfif", ".bmp", ".gif", ".tiff", ".tif", ".ico", ".webp", ".jxr");
 		}
 	}
 }
