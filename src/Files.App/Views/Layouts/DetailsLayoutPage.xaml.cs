@@ -620,6 +620,11 @@ namespace Files.App.Views.Layouts
 					}
 				}
 			}
+			else if (e.Key == VirtualKey.End && !ctrlPressed && !e.KeyStatus.IsMenuKeyDown && !isHeaderFocused && !isFooterFocused)
+			{
+				// The list doesn't always scroll to the last item when it isn't loaded yet
+				ContentScroller?.ChangeView(null, ContentScroller.ScrollableHeight, null, true);
+			}
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
