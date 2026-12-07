@@ -279,7 +279,9 @@ namespace Files.App.Utils.Storage
 				{
 					var sourceItem = e.SourceItem;
 					var sourcePath = sourceItem?.GetParsingPath();
-					if (sourceItem is { IsFolder: false } && sourcePath is not null)
+
+					// The shell reports an asynchronously deleted file twice, first as pending and then with the final result
+					if (sourceItem is { IsFolder: false } && sourcePath is not null && e.Result != HRESULT.COPYENGINE_S_PENDING_DELETE)
 					{
 						if (sizeCalculator.TryGetComputedFileSize(sourcePath, out _))
 							fsProgress.AddProcessedItemsCount(1);
