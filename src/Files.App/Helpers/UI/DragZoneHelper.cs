@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 
@@ -42,13 +43,16 @@ namespace Files.App.Helpers
 			}
 		}
 
+		/// <summary>
+		/// Registers window and DPI scale listeners to keep the title-bar drag region updated.
+		/// </summary>
 		public static IDisposable RegisterTitleBarDragRegion(this Window window, SetTitleBarDragRegionDelegate setTitleBarDragRegion)
 		{
 			var appWindow = window.AppWindow;
 			var xamlRoot = (window.Content as UIElement)?.XamlRoot;
 			var lastRasterizationScale = xamlRoot?.RasterizationScale ?? 0d;
 
-			void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+			void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
 			{
 				if (args.DidSizeChange || args.DidPresenterChange || args.DidVisibilityChange)
 					window.RaiseSetTitleBarDragRegion(setTitleBarDragRegion);
