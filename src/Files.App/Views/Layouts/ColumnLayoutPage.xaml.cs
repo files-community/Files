@@ -166,12 +166,29 @@ namespace Files.App.Views.Layouts
 		private void FileList_Loaded(object sender, RoutedEventArgs e)
 		{
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
+			if (ContentScroller?.FindDescendant<FrameworkElement>() is { } scrollerRoot)
+			{
+				scrollerRoot.PointerWheelChanged -= ContentScroller_PointerWheelChanged;
+				scrollerRoot.PointerWheelChanged += ContentScroller_PointerWheelChanged;
+			}
+
 			var shellViewModel = ParentShellPageInstance.GetRequiredShellViewModel();
 			shellViewModel.ItemLoadStatusChanged += OnItemLoadStatusChanged;
 
 			// The items can finish loading before the list does
 			if (!shellViewModel.IsLoadingItems && shellViewModel.FilesAndFolders.Count > 0)
 				FitColumnWidth();
+		}
+
+		// The column would scroll vertically on a horizontal wheel, so the columns are scrolled before it gets the event
+		private void ContentScroller_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+		{
+			var properties = e.GetCurrentPoint(null).Properties;
+			if (!properties.IsHorizontalMouseWheel || this.FindAscendant<ScrollViewer>() is not { } columnsScroller)
+				return;
+
+			columnsScroller.ChangeView(columnsScroller.HorizontalOffset + properties.MouseWheelDelta, null, null, true);
+			e.Handled = true;
 		}
 
 		private void ColumnViewBase_GotFocus(object sender, RoutedEventArgs e)
