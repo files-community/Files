@@ -747,9 +747,9 @@ namespace Files.App.Views.Layouts
 				var itemType = item.PrimaryItemAttribute == StorageItemTypes.Folder ? FilesystemItemType.Directory : FilesystemItemType.File;
 				await NavigationHelpers.OpenPath(item.ItemPath!, parentShellPage, itemType);
 			}
-			else
+			else if (ParentShellPageInstance is not null)
 			{
-				await Commands.OpenItem.ExecuteAsync();
+				await NavigationHelpers.OpenSelectedItemsAsync(ParentShellPageInstance);
 			}
 		}
 

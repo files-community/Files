@@ -799,8 +799,9 @@ namespace Files.App.Views.Layouts
 			// Skip opening selected items if the double tap doesn't capture an item
 			if (item is not null &&
 				((item.PrimaryItemAttribute == StorageItemTypes.File && !UserSettingsService.FoldersSettingsService.OpenFilesWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType)) ||
-				 (item.PrimaryItemAttribute == StorageItemTypes.Folder && !UserSettingsService.FoldersSettingsService.OpenFoldersWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType))))
-				await Commands.OpenItem.ExecuteAsync();
+				 (item.PrimaryItemAttribute == StorageItemTypes.Folder && !UserSettingsService.FoldersSettingsService.OpenFoldersWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType))) &&
+				ParentShellPageInstance is not null)
+				await NavigationHelpers.OpenSelectedItemsAsync(ParentShellPageInstance);
 			else if (item is null && UserSettingsService.FoldersSettingsService.DoubleClickToGoUp)
 				ParentShellPageInstance?.Up_Click();
 
