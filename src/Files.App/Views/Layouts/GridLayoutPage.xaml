@@ -237,6 +237,7 @@
 							VerticalAlignment="Stretch"
 							Background="{ThemeResource SolidBackgroundFillColorSecondary}"
 							BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+							IsSpellCheckEnabled="False"
 							Text="{x:Bind Name, Mode=OneWay}"
 							TextAlignment="Center"
 							TextWrapping="Wrap" />
@@ -369,6 +370,7 @@
 						VerticalAlignment="Center"
 						x:Load="False"
 						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
 						TextAlignment="Left"
 						TextWrapping="Wrap"
 						Visibility="Collapsed">
@@ -549,6 +551,7 @@
 								HorizontalAlignment="Stretch"
 								BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
 								Canvas.ZIndex="1"
+								IsSpellCheckEnabled="False"
 								Text="{x:Bind Name, Mode=OneWay}"
 								TextWrapping="Wrap"
 								Visibility="Collapsed">
