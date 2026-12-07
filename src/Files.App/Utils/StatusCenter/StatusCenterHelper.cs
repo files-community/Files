@@ -608,7 +608,7 @@ namespace Files.App.Utils.StatusCenter
 				if (card.Source.First() != null)
 				{
 					sourcePath = PathNormalization.GetParentDir(card.Source.First());
-					sourceDirName = sourcePath.Split('\\').Last();
+					sourceDirName = card.SourceDirectoryName ??= GetDirectoryDisplayName(sourcePath);
 					sourceFileName = card.Source.First().Split('\\').Last();
 				}
 			}
@@ -616,7 +616,7 @@ namespace Files.App.Utils.StatusCenter
 			if (card.Destination is not null && card.Destination.Any())
 			{
 				destinationPath = PathNormalization.GetParentDir(card.Destination.First());
-				destinationDirName = destinationPath.Split('\\').Last();
+				destinationDirName = card.DestinationDirectoryName ??= GetDirectoryDisplayName(destinationPath);
 			}
 
 			// Update string resources
@@ -747,6 +747,17 @@ namespace Files.App.Utils.StatusCenter
 						break;
 					}
 			}
+		}
+
+		private static string GetDirectoryDisplayName(string path)
+		{
+			var name = path.Split('\\').Last();
+
+			// Reading desktop.ini can block for a long time on an unreachable network location
+			if (path.StartsWith(@"\\", StringComparison.Ordinal) || DriveHelpers.IsNetworkPath(path))
+				return name;
+
+			return Win32Helper.GetLocalizedName(path) ?? name;
 		}
 	}
 }
