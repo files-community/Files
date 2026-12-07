@@ -749,7 +749,7 @@ namespace Files.App.Utils.StatusCenter
 			}
 		}
 
-		private static string GetDirectoryDisplayName(string path)
+		public static string GetDirectoryDisplayName(string path)
 		{
 			var name = path.Split('\\').Last();
 
