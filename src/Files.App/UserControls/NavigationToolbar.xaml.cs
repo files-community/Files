@@ -116,7 +116,9 @@ namespace Files.App.UserControls
 				if (item.Parameter is not NavigationArguments args || args.NavPathParam is null)
 					continue;
 
-				var fileName = SystemIO.Path.GetFileName(args.NavPathParam);
+				var fileName = ShellHelpers.IsSupportedShellPath(args.NavPathParam)
+					? ShellHelpers.GetShellNameFromPath(args.NavPathParam)
+					: SystemIO.Path.GetFileName(args.NavPathParam);
 
 				// The fileName is empty if the path is (root) drive path
 				if (string.IsNullOrEmpty(fileName))
@@ -525,8 +527,11 @@ namespace Files.App.UserControls
 		private string GetDefaultPathText()
 		{
 			var workingDirectory = ContentPageContext.ShellPage?.ShellViewModel?.WorkingDirectory;
-			return string.IsNullOrEmpty(workingDirectory)
-				? Constants.UserEnvironmentPaths.HomePath
+			if (string.IsNullOrEmpty(workingDirectory))
+				return Constants.UserEnvironmentPaths.HomePath;
+
+			return ShellHelpers.IsSupportedShellPath(workingDirectory)
+				? ShellHelpers.GetShellNameFromPath(workingDirectory)
 				: workingDirectory;
 		}
 
