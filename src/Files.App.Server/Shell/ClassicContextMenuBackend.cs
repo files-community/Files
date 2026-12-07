@@ -54,6 +54,44 @@ namespace Files.App.Server
 
 		public bool HasSubmenu(List<Win32ContextMenuItem> items) => submenus.Contains(items);
 
+		internal static unsafe bool HasVerb(IShellItemArray selection, string verb, uint flags)
+		{
+			using var timeout = new ComCallTimeout(ContextMenu.ModernItemsTimeout);
+			IContextMenu contextMenu = BindContextMenu(selection, null);
+			HMENU menu = PInvoke.CreatePopupMenu();
+			try
+			{
+				contextMenu.QueryContextMenu(menu, 0, 1, 0x7FFF, flags).ThrowOnFailure();
+				uint itemCount = unchecked((uint)PInvoke.GetMenuItemCount(menu));
+				if (itemCount is unchecked((uint)-1))
+					return false;
+
+				for (uint index = 0; index < itemCount; index++)
+				{
+					MENUITEMINFOW info = default;
+					info.cbSize = (uint)sizeof(MENUITEMINFOW);
+					info.fMask = MENU_ITEM_MASK.MIIM_FTYPE | MENU_ITEM_MASK.MIIM_ID;
+					if (!PInvoke.GetMenuItemInfo(menu, index, true, &info))
+						continue;
+
+					if ((MENU_ITEM_TYPE)info.fType != MENU_ITEM_TYPE.MFT_STRING || info.wID < 1)
+						continue;
+
+					if (string.Equals(GetCommandString(contextMenu, info.wID - 1), verb, StringComparison.OrdinalIgnoreCase))
+						return true;
+				}
+
+				return false;
+			}
+			finally
+			{
+				if (!menu.IsNull)
+					PInvoke.DestroyMenu(menu);
+				if ((object)contextMenu is ComObject comObject)
+					comObject.FinalRelease();
+			}
+		}
+
 		private static IContextMenu BindContextMenu(IShellItemArray selection, ShellItem? backgroundFolder)
 		{
 			// Uniquely owned, so Dispose can release it on this STA

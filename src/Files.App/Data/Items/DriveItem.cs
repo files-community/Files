@@ -43,8 +43,9 @@ namespace Files.App.Data.Items
 
 		public Visibility ItemVisibility { get; set; } = Visibility.Visible;
 
+		private bool? canEject;
 		public bool IsRemovable
-			=> Type == DriveType.Removable || Type == DriveType.CDRom;
+			=> canEject ?? (Type == DriveType.Removable || Type == DriveType.CDRom);
 
 		public bool IsNetwork
 			=> Type == DriveType.Network;
@@ -255,13 +256,19 @@ namespace Files.App.Data.Items
 			DeviceID = item.DeviceID;
 			Path = item.Path;
 			MenuOptions = item.MenuOptions;
-			if (Type != item.Type)
+			var wasRemovable = IsRemovable;
+			canEject = item.canEject;
+			var typeChanged = Type != item.Type;
+			if (typeChanged)
 			{
 				Type = item.Type;
 				OnPropertyChanged(nameof(Type));
 				OnPropertyChanged(nameof(TypeText));
-				OnPropertyChanged(nameof(IsRemovable));
 				OnPropertyChanged(nameof(IsNetwork));
+			}
+			if (typeChanged || wasRemovable != IsRemovable)
+			{
+				OnPropertyChanged(nameof(IsRemovable));
 				OnPropertyChanged(nameof(ItemDecorator));
 			}
 			OnPropertyChanged(nameof(MenuOptions));
@@ -290,6 +297,7 @@ namespace Files.App.Data.Items
 				DeviceID = info.Id.TrimEnd('\\'),
 				Root = info.Root,
 				IconData = icon.Length == 0 ? null : icon,
+				canEject = info.CanEject,
 			};
 			item.MenuOptions = new ContextMenuOptions
 			{
