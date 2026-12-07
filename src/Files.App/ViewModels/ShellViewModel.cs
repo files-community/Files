@@ -3021,6 +3021,13 @@ namespace Files.App.ViewModels
 							if (x.Status == AsyncStatus.Canceled)
 								break;
 
+							// Nothing is returned when more changes occurred than the buffer can hold
+							if (overlapped.InternalHigh == IntPtr.Zero)
+							{
+								QueueLostChanges(path);
+								continue;
+							}
+
 							do
 							{
 								notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
@@ -3071,6 +3078,31 @@ namespace Files.App.ViewModels
 				CancelIoEx(hWatchDir, IntPtr.Zero);
 				CloseHandle(hWatchDir);
 			});
+		}
+
+		private void QueueLostChanges(string path)
+		{
+			const uint FILE_ACTION_ADDED = 0x00000001;
+			const uint FILE_ACTION_REMOVED = 0x00000002;
+
+			// A slow share shouldn't be listed again
+			if (DriveHelpers.IsNetworkPath(path))
+				return;
+
+			SafetyExtensions.IgnoreExceptions(() =>
+			{
+				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+				var currentPaths = Directory.EnumerateFileSystemEntries(path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+				foreach (var addedPath in currentPaths.Except(loadedPaths))
+					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
+
+				// Alternate streams are listed as items but aren't directory entries
+				foreach (var removedPath in loadedPaths.Except(currentPaths).Where(x => !Path.Exists(x)))
+					operationQueue.Enqueue((FILE_ACTION_REMOVED, removedPath));
+
+				operationEvent.Set();
+			}, App.Logger);
 		}
 
 		private void WatchForGitChanges()
