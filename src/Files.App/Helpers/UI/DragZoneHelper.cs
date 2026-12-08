@@ -8,7 +8,7 @@ using Windows.Graphics;
 
 namespace Files.App.Helpers
 {
-	public static class DragZoneHelper
+	public static partial class DragZoneHelper
 	{
 		public delegate int SetTitleBarDragRegionDelegate(InputNonClientPointerSource source, SizeInt32 size, double scaleFactor, Func<UIElement, RectInt32?, RectInt32> getScaledRect);
 
@@ -92,7 +92,7 @@ namespace Files.App.Helpers
 			return new DragRegionSubscription(Dispose);
 		}
 
-		private sealed class DragRegionSubscription(Action dispose) : IDisposable
+		private sealed partial class DragRegionSubscription(Action dispose) : IDisposable
 		{
 			public void Dispose() => dispose();
 		}
