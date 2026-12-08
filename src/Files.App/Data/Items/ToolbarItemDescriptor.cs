@@ -58,7 +58,7 @@ namespace Files.App.Data.Items
 					? FromGroup(group, entry.ShowIcon, entry.ShowLabel, contextId) : null;
 			if (string.IsNullOrEmpty(entry.CommandCode)) return null;
 			if (IsSeparatorCode(entry.CommandCode)) return CreateSeparator(contextId);
-			return Enum.TryParse<CommandCodes>(entry.CommandCode, out var code) && code != CommandCodes.None
+			return Enum.TryParse<CommandCodes>(entry.CommandCode, out var code) && Enum.IsDefined(code) && code != CommandCodes.None
 				? FromCommand(commands[code], entry.ShowIcon, entry.ShowLabel, contextId) : null;
 		}
 
@@ -148,7 +148,7 @@ namespace Files.App.Data.Items
 			if (commandCode.StartsWith(GroupPrefix, StringComparison.Ordinal))
 				return commands.Groups.All.FirstOrDefault(c => c.Name == commandCode[GroupPrefix.Length..]) is { } group
 					? GetToolbarSectionId(group) : OtherContextsContextId;
-			return Enum.TryParse<CommandCodes>(commandCode, out var code) && code != CommandCodes.None
+			return Enum.TryParse<CommandCodes>(commandCode, out var code) && Enum.IsDefined(code) && code != CommandCodes.None
 				? GetToolbarSectionId(commands[code]) : OtherContextsContextId;
 		}
 
