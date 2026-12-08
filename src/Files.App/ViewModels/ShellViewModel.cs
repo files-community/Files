@@ -2984,6 +2984,7 @@ namespace Files.App.ViewModels
 				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
 				overlapped.EventHandle = eventHandle.DangerousGetHandle();
 				const uint INFINITE = 0xFFFFFFFF;
+				var isFirstRead = true;
 
 				while (x.Status != AsyncStatus.Canceled)
 				{
@@ -3008,6 +3009,11 @@ namespace Files.App.ViewModels
 							{
 								break;
 							}
+
+							// Changes made while the folder was loading raised no notification
+							if (isFirstRead)
+								QueueLostChanges(path);
+							isFirstRead = false;
 
 							Debug.WriteLine("waiting: {0}", rand);
 							if (x.Status == AsyncStatus.Canceled)
