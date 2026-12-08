@@ -55,6 +55,9 @@ namespace Files.App.Services
 		public Task<DialogResult> ShowDialogAsync<TViewModel>(TViewModel viewModel)
 			where TViewModel : class, INotifyPropertyChanged
 		{
+			if (App.AppModel.IsMainWindowClosed)
+				return Task.FromResult(DialogResult.None);
+
 			try
 			{
 				return GetDialog(viewModel).TryShowAsync();
