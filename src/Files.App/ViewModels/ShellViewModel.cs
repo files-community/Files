@@ -1233,6 +1233,9 @@ namespace Files.App.ViewModels
 				folderSettings.DirectoryGroupOption == GroupOption.Property ? folderSettings.DirectoryGroupPropertyId : null,
 				folderSettings.DirectorySortOption == SortOption.Property ? folderSettings.DirectorySortPropertyId : null);
 
+			if (folderSettings.DirectorySortOption == SortOption.FileTag)
+				await LoadFileTagsAsync();
+
 			if (dispatcherQueue.HasThreadAccess)
 			{
 				await Task.Run(OrderEntries);
@@ -1240,6 +1243,21 @@ namespace Files.App.ViewModels
 			}
 
 			OrderEntries();
+		}
+
+		// Tags are otherwise only read for the rows that were shown
+		private async Task LoadFileTagsAsync()
+		{
+			var items = filesAndFolders.Where(x => x.FileTags is null).ToList();
+			if (items.Count == 0)
+				return;
+
+			var tags = await Task.Run(() => items.Select(x => FileTagsHelper.ReadFileTag(x.GetRequiredPath())).ToList());
+			await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+			{
+				for (var i = 0; i < items.Count; i++)
+					items[i].FileTags ??= tags[i];
+			});
 		}
 
 		private async Task LoadColumnValuesAsync(params string?[] columnIds)
