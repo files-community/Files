@@ -10,7 +10,7 @@ namespace Files.App.Utils.CommandLine
 	/// </summary>
 	public sealed class CommandLineParser
 	{
-		private const string PowerShellFileSystemPrefix = @"Microsoft.PowerShell.Core\FileSystem::";
+		internal const string PowerShellFileSystemPrefix = @"Microsoft.PowerShell.Core\FileSystem::";
 
 		/// <summary>
 		/// Parses raw command line string.
