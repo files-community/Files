@@ -169,7 +169,7 @@ namespace Files.App.Services.Settings
 		/// <inheritdoc/>
 		public StatusCenterVisibility StatusCenterVisibility
 		{
-			get => Get(StatusCenterVisibility.Always);
+			get => Get(StatusCenterVisibility.Always) is var value && Enum.IsDefined(value) ? value : StatusCenterVisibility.Always;
 			set => Set(value);
 		}
 
