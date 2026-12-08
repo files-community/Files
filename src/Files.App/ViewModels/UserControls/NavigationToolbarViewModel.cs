@@ -744,8 +744,7 @@ namespace Files.App.ViewModels.UserControls
 							shellPage.CurrentPageType == typeof(HomePage)
 								? Constants.UserEnvironmentPaths.HomePath
 								: shellViewModel.WorkingDirectory;
-						var pathText = PathText
-							?? throw new InvalidOperationException("The navigation path has not been initialized.");
+						var pathText = PathText ?? path;
 
 						if (await LaunchApplicationFromPath(pathText, workingDir))
 							return true;
