@@ -391,8 +391,9 @@ namespace Files.App.Services
 					if (File.GetAttributes(currentPath).HasFlag(System.IO.FileAttributes.ReparsePoint))
 						throw new InvalidDataException($"Archive entry '{entryName}' traverses a reparse point.");
 				}
-				catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+				catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException { HResult: unchecked((int)0x8007007B) })
 				{
+					// A name that isn't valid on Windows can't exist on disk either
 					break;
 				}
 			}
