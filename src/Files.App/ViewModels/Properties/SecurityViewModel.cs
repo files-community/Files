@@ -194,7 +194,13 @@ namespace Files.App.ViewModels.Properties
 				AccessControlList.AccessControlEntries.Remove(selectedEntry);
 
 				if (AccessControlList.AccessControlEntries.Count == 0)
+				{
+					// The removed entry must not stay selected
+					SetProperty(ref _SelectedAccessControlEntry, null, nameof(SelectedAccessControlEntry));
+					OnPropertyChanged(nameof(IsDeleteAccessControlEntryButtonEnabled));
+					OnPropertyChanged(nameof(SelectedItemHeaderText));
 					return;
+				}
 
 				// Re-select item
 				SelectedAccessControlEntry = AccessControlList.AccessControlEntries.First();
