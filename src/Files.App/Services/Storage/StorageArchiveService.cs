@@ -278,6 +278,8 @@ namespace Files.App.Services
 				int processedFiles = 0;
 				await Task.Run(() =>
 				{
+					var invalidNameChars = Path.GetInvalidFileNameChars();
+
 					foreach (ZipEntry zipEntry in zipFile)
 					{
 						if (statusCard.CancellationToken.IsCancellationRequested)
@@ -291,7 +293,8 @@ namespace Files.App.Services
 							continue; // Ignore directories
 						}
 
-						string entryFileName = zipEntry.Name;
+						// Replace the characters that aren't valid in Windows file names
+						string entryFileName = string.Concat(zipEntry.Name.Select(c => c is '/' or '\\' || !invalidNameChars.Contains(c) ? c : '_'));
 						string fullZipToPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, entryFileName);
 						string? directoryName = Path.GetDirectoryName(fullZipToPath);
 
