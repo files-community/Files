@@ -172,6 +172,8 @@ namespace Files.App.Views.Layouts
 			ScrollToItem(e, false);
 		}
 
+		[DynamicWindowsRuntimeCast(typeof(ItemsStackPanel))]
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		private void ScrollToItem(ListedItem item, bool focus, bool isCorrection = false)
 		{
 			var index = FileList.Items.IndexOf(item);
