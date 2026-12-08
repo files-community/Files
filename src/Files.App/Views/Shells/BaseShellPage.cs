@@ -462,8 +462,13 @@ namespace Files.App.Views.Shells
 
 			await sort(ShellViewModel);
 
-			if (selectedItems is { Count: > 0 } && contentPage == ContentPage && contentPage!.SelectedItems.Count == 0)
-				contentPage.ItemManipulationModel.AddSelectedItems(selectedItems);
+			if (selectedItems is not { Count: > 0 } || contentPage != ContentPage)
+				return;
+
+			// Items that kept their position stay selected, so only the others are added back
+			var currentItems = contentPage!.SelectedItems;
+			if (currentItems.All(selectedItems.Contains))
+				contentPage.ItemManipulationModel.AddSelectedItems(selectedItems.Except(currentItems).ToList());
 		}
 
 		protected void CoreWindow_PointerPressed(object sender, PointerRoutedEventArgs args)
