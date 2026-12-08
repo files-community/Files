@@ -169,8 +169,42 @@ namespace Files.App.Views.Layouts
 
 		protected override void ItemManipulationModel_ScrollIntoViewInvoked(object? sender, ListedItem e)
 		{
-			FileList.ScrollIntoView(e);
-			ContentScroller?.ChangeView(null, FileList.Items.IndexOf(e) * RowHeight, null, true); // Scroll to index * item height
+			ScrollToItem(e, false);
+		}
+
+		private void ScrollToItem(ListedItem item, bool focus, bool isCorrection = false)
+		{
+			var index = FileList.Items.IndexOf(item);
+			if (index < 0 || ContentScroller is null || FileList.ItemsPanelRoot is not ItemsStackPanel panel)
+				return;
+
+			for (var attempts = 0; attempts < 8; attempts++)
+			{
+				double offset;
+				if (index >= panel.FirstCacheIndex && index <= panel.LastCacheIndex && FileList.ContainerFromIndex(index) is ListViewItem container)
+				{
+					var top = container.TransformToVisual(ContentScroller).TransformPoint(default).Y;
+					offset = Math.Min(top, Math.Max(0, top + container.ActualHeight - ContentScroller.ViewportHeight));
+				}
+				else
+				{
+					// Rows that aren't realized are positioned using the panel's estimated row height
+					offset = (index - (panel.FirstVisibleIndex + panel.LastVisibleIndex) / 2) * ContentScroller.ExtentHeight / FileList.Items.Count;
+				}
+
+				if (Math.Abs(offset) < 1)
+					break;
+
+				ContentScroller.ChangeView(null, ContentScroller.VerticalOffset + offset, null, true);
+				FileList.UpdateLayout();
+			}
+
+			if (focus)
+				(FileList.ContainerFromIndex(index) as ListViewItem)?.Focus(FocusState.Keyboard);
+
+			// The panel can move the rows again once it finishes realizing them
+			if (!isCorrection)
+				DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ScrollToItem(item, false, true));
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
@@ -184,9 +218,7 @@ namespace Files.App.Views.Layouts
 		{
 			if (SelectedItems?.Any() ?? false)
 			{
-				FileList.ScrollIntoView(SelectedItems.Last());
-				ContentScroller?.ChangeView(null, FileList.Items.IndexOf(SelectedItems.Last()) * RowHeight, null, false);
-				(FileList.ContainerFromItem(SelectedItems.Last()) as ListViewItem)?.Focus(FocusState.Keyboard);
+				ScrollToItem(SelectedItems.Last(), true);
 			}
 		}
 
