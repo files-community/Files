@@ -73,6 +73,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked += ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked += ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked += ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.AddSelectedItemsCompleted += ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked += ItemManipulationModel_RemoveSelectedItemInvoked;
 			ItemManipulationModel.FocusSelectedItemsInvoked += ItemManipulationModel_FocusSelectedItemsInvoked;
 			ItemManipulationModel.StartRenameItemInvoked += ItemManipulationModel_StartRenameItemInvoked;
@@ -92,6 +93,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked -= ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked -= ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked -= ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.AddSelectedItemsCompleted -= ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked -= ItemManipulationModel_RemoveSelectedItemInvoked;
 			ItemManipulationModel.FocusSelectedItemsInvoked -= ItemManipulationModel_FocusSelectedItemsInvoked;
 			ItemManipulationModel.StartRenameItemInvoked -= ItemManipulationModel_StartRenameItemInvoked;
@@ -261,8 +263,32 @@ namespace Files.App.Views.Layouts
 			RootZoom.IsZoomedInViewActive = true;
 		}
 
+		private readonly List<SelectionChangedEventArgs> pendingSelectionChanges = [];
+
+		// Handles the items added by AddSelectedItems once instead of once per item
+		private void ItemManipulationModel_AddSelectedItemsCompleted(object? sender, EventArgs e)
+		{
+			if (pendingSelectionChanges.Count == 0)
+				return;
+
+			var changes = pendingSelectionChanges.ToList();
+			pendingSelectionChanges.Clear();
+
+			var selectedItems = ListViewBase.SelectedItems.Cast<ListedItem>().Where(x => x is not null).ToList();
+			if (!SelectedItems.SequenceEqual(selectedItems))
+				SelectedItems = selectedItems;
+
+			changes.ForEach(OnSelectionChanged);
+		}
+
 		protected virtual void FileList_SelectionChanged(object sender, SelectionChangedEventArgs? e)
 		{
+			// The first item is handled right away so the change from no selection is reported
+			if (e is not null && ItemManipulationModel.IsAddingSelectedItems && SelectedItems.Count > 0)
+			{
+				pendingSelectionChanges.Add(e);
+				return;
+			}
 
 			if (e is null && SelectedItems?.Count == 0)
 				return;

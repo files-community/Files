@@ -58,11 +58,23 @@ namespace Files.App.Data.Models
 			AddSelectedItemInvoked?.Invoke(this, item);
 		}
 
+		public bool IsAddingSelectedItems { get; private set; }
+
+		public event EventHandler? AddSelectedItemsCompleted;
+
 		public void AddSelectedItems(List<ListedItem> items)
 		{
-			foreach (ListedItem item in items)
+			IsAddingSelectedItems = true;
+
+			try
 			{
-				AddSelectedItem(item);
+				foreach (ListedItem item in items)
+					AddSelectedItem(item);
+			}
+			finally
+			{
+				IsAddingSelectedItems = false;
+				AddSelectedItemsCompleted?.Invoke(this, EventArgs.Empty);
 			}
 		}
 
