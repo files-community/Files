@@ -186,7 +186,7 @@ namespace Files.App.Views.Layouts
 				if (index >= panel.FirstCacheIndex && index <= panel.LastCacheIndex && FileList.ContainerFromIndex(index) is ListViewItem container)
 				{
 					var top = container.TransformToVisual(ContentScroller).TransformPoint(default).Y;
-					offset = Math.Min(top, Math.Max(0, top + container.ActualHeight - ContentScroller.ViewportHeight));
+					offset = Math.Min(top - HeaderGrid.ActualHeight, Math.Max(0, top + container.ActualHeight - ContentScroller.ViewportHeight));
 				}
 				else
 				{
