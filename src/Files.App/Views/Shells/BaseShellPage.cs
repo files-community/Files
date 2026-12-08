@@ -433,22 +433,37 @@ namespace Files.App.Views.Shells
 
 		protected void AppSettings_SortDirectionPreferenceUpdated(object? sender, SortDirection e)
 		{
-			ShellViewModel?.UpdateSortDirectionStatusAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortDirectionStatusAsync());
 		}
 
 		protected void AppSettings_SortOptionPreferenceUpdated(object? sender, SortOption e)
 		{
-			ShellViewModel?.UpdateSortOptionStatusAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortOptionStatusAsync());
 		}
 
 		protected void AppSettings_SortDirectoriesAlongsideFilesPreferenceUpdated(object? sender, bool e)
 		{
-			ShellViewModel?.UpdateSortDirectoriesAlongsideFilesAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortDirectoriesAlongsideFilesAsync());
 		}
 
 		protected void AppSettings_SortFilesFirstPreferenceUpdated(object? sender, bool e)
 		{
-			ShellViewModel?.UpdateSortFilesFirstAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortFilesFirstAsync());
+		}
+
+		// Reselects the selected items after sorting, since the list is rebuilt
+		private async Task SortKeepingSelectionAsync(Func<ShellViewModel, Task> sort)
+		{
+			if (ShellViewModel is null)
+				return;
+
+			var contentPage = ContentPage;
+			var selectedItems = contentPage?.SelectedItems.ToList();
+
+			await sort(ShellViewModel);
+
+			if (selectedItems is { Count: > 0 } && contentPage == ContentPage && contentPage!.SelectedItems.Count == 0)
+				contentPage.ItemManipulationModel.AddSelectedItems(selectedItems);
 		}
 
 		protected void CoreWindow_PointerPressed(object sender, PointerRoutedEventArgs args)
