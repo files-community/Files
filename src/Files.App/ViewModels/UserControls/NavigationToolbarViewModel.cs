@@ -953,6 +953,9 @@ namespace Files.App.ViewModels.UserControls
 
 		private static string NormalizePathInput(string currentInput, bool isFtp)
 		{
+			if (currentInput.StartsWith(CommandLineParser.PowerShellFileSystemPrefix, StringComparison.OrdinalIgnoreCase))
+				currentInput = currentInput[CommandLineParser.PowerShellFileSystemPrefix.Length..];
+
 			if (currentInput.Contains('/') && !isFtp)
 				currentInput = currentInput.Replace('/', '\\');
 
