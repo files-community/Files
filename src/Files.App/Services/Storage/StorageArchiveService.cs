@@ -197,8 +197,9 @@ namespace Files.App.Services
 				}
 				else
 				{
+					var checkedFolders = new HashSet<string>();
 					foreach (var archiveEntry in zipFile.ArchiveFileData)
-						_ = ValidateAndGetSafeExtractionPath(destinationFolderPath, archiveEntry.FileName, archiveEntry.IsDirectory);
+						_ = ValidateAndGetSafeExtractionPath(destinationFolderPath, archiveEntry.FileName, archiveEntry.IsDirectory, checkedFolders);
 
 					// TODO: Get this method return result
 					await zipFile.ExtractArchiveAsync(destinationFolderPath);
@@ -362,7 +363,7 @@ namespace Files.App.Services
 			return isSuccess;
 		}
 
-		private static string ValidateAndGetSafeExtractionPath(string destinationFolderPath, string entryName, bool allowDestinationRoot = false)
+		private static string ValidateAndGetSafeExtractionPath(string destinationFolderPath, string entryName, bool allowDestinationRoot = false, HashSet<string>? checkedFolders = null)
 		{
 			var destinationRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationFolderPath));
 			var destinationPrefix = Path.EndsInDirectorySeparator(destinationRoot)
@@ -388,7 +389,7 @@ namespace Files.App.Services
 				if (pathSegment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
 				{
 					// The name is replaced by a valid one on extraction, so nothing in this folder may redirect it
-					if (Directory.Exists(currentPath) && new DirectoryInfo(currentPath).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }).Any(x => x.Attributes.HasFlag(System.IO.FileAttributes.ReparsePoint)))
+					if (checkedFolders?.Add(currentPath) is not false && Directory.Exists(currentPath) && new DirectoryInfo(currentPath).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false }).Any(x => x.Attributes.HasFlag(System.IO.FileAttributes.ReparsePoint)))
 						throw new InvalidDataException($"Archive entry '{entryName}' could traverse a reparse point.");
 
 					break;
