@@ -3,6 +3,7 @@
 
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Navigation;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
@@ -61,6 +62,7 @@ namespace Files.App.Views.Properties
 		public LibraryPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 
 			AddLocationCommand = new AsyncRelayCommand(AddLocationAsync);
 			SetDefaultLocationCommand = new RelayCommand(SetDefaultLocation);

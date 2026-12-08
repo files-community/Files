@@ -5,6 +5,7 @@ using Files.App.ViewModels.Properties;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Navigation;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using Windows.Storage;
@@ -19,6 +20,7 @@ namespace Files.App.Views.Properties
 		public GeneralPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);

@@ -5,6 +5,7 @@ using Files.App.Dialogs;
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Files.App.Views.Properties
 {
@@ -15,6 +16,7 @@ namespace Files.App.Views.Properties
 		public DetailsPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);

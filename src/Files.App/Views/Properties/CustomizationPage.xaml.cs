@@ -13,6 +13,7 @@ namespace Files.App.Views.Properties
 		public CustomizationPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 		}
 
 		protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -21,7 +22,7 @@ namespace Files.App.Views.Properties
 
 			base.OnNavigatedTo(e);
 
-			CustomizationViewModel = new(
+			CustomizationViewModel ??= new(
 				AppInstance,
 				BaseProperties ?? throw new InvalidOperationException("The properties model has not been initialized."),
 				(parameter.Window ?? throw new InvalidOperationException("The properties window has not been initialized.")).AppWindow);

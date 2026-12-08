@@ -13,13 +13,14 @@ namespace Files.App.Views.Properties
 		public CompatibilityPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 		}
 
 		protected override void OnNavigatedTo(NavigationEventArgs e)
 		{
 			var np = (PropertiesPageNavigationParameter)e.Parameter;
 			if (np.Parameter is ListedItem listedItem)
-				CompatibilityViewModel = new CompatibilityViewModel(listedItem);
+				CompatibilityViewModel ??= new CompatibilityViewModel(listedItem);
 
 			base.OnNavigatedTo(e);
 		}

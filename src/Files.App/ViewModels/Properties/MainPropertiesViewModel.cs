@@ -39,6 +39,8 @@ namespace Files.App.ViewModels.Properties
 
 		private readonly PropertiesPageNavigationParameter _parameter;
 
+		private readonly HashSet<BasePropertiesPage> _visitedPages = [];
+
 		public IRelayCommand DoBackwardNavigationCommand { get; }
 		public IAsyncRelayCommand SaveChangedPropertiesCommand { get; }
 		public IRelayCommand CancelChangedPropertiesCommand { get; }
@@ -97,6 +99,9 @@ namespace Files.App.ViewModels.Properties
 			};
 
 			_mainFrame?.Navigate(page, parameter, new EntranceNavigationTransitionInfo());
+
+			if (_mainFrame?.Content is BasePropertiesPage visitedPage)
+				_visitedPages.Add(visitedPage);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Page))]
@@ -138,8 +143,9 @@ namespace Files.App.ViewModels.Properties
 
 		private async Task ApplyChangesAsync()
 		{
-			if (_mainFrame is not null && _mainFrame.Content is not null)
-				await ((BasePropertiesPage)_mainFrame.Content).SaveChangesAsync();
+			// The General page is saved last because it can rename the item
+			foreach (var page in _visitedPages.OrderBy(x => x is GeneralPage))
+				await page.SaveChangesAsync();
 		}
 	}
 
