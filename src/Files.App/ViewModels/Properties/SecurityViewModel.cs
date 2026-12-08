@@ -177,7 +177,7 @@ namespace Files.App.ViewModels.Properties
 				// Get index of the ACE
 				var index = AccessControlList.AccessControlEntries.IndexOf(selectedEntry);
 				if (index < 0)
-					throw new InvalidOperationException("The selected access control entry is not part of the access control list.");
+					return;
 
 				// Run Win32API
 				var win32Result = StorageSecurityService.DeleteAce(_path, (uint)index);
