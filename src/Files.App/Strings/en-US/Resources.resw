@@ -4960,4 +4960,10 @@
   <data name="Other" xml:space="preserve">
     <value>Other</value>
   </data>
+  <data name="RunScriptFromArchiveFailedTitle" xml:space="preserve">
+    <value>Couldn't run the script</value>
+  </data>
+  <data name="RunScriptFromArchiveFailedText" xml:space="preserve">
+    <value>Files couldn't extract "{0}" from the archive and run it with PowerShell. Make sure the archive is still available and, if it is password protected, that the password is correct.</value>
+  </data>
 </root>

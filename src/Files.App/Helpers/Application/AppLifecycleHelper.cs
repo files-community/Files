@@ -129,6 +129,9 @@ namespace Files.App.Helpers
 
 			});
 
+			// Remove folders where files were extracted to launch them, left behind by a previous session
+			_ = Task.Run(() => SafetyExtensions.IgnoreExceptions(() => LaunchHelper.CleanUpStaleTemporaryFolders(), App.Logger));
+
 			static Task OptionalTaskAsync(Task task, bool condition)
 			{
 				if (condition)
