@@ -530,7 +530,7 @@ namespace Files.App.Helpers
 		/// <param name="forceOpenInNewTab">Open folders in a new tab regardless of the "OpenFoldersInNewTab" option</param>
 		public static async Task<bool> OpenPath(string path, IShellPage associatedInstance, FilesystemItemType? itemType = null, bool openSilent = false, bool openViaApplicationPicker = false, IEnumerable<string>? selectItems = null, string? args = default, bool forceOpenInNewTab = false)
 		{
-			if (associatedInstance.ShellViewModel is null)
+			if (associatedInstance?.ShellViewModel is null)
 				return false;
 
 			if (path.StartsWith("tag:"))
