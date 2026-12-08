@@ -52,6 +52,7 @@ namespace Files.App.Services.Settings
 			get
 			{
 				var tags = Get<List<TagViewModel>>(DefaultFileTags) ?? DefaultFileTags;
+				tags.RemoveAll(tag => tag.Name is null);
 
 				foreach (var tag in tags)
 					tag.Color = ColorHelpers.FromHex(tag.Color).ToString();
