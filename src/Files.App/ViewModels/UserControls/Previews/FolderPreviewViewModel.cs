@@ -10,6 +10,7 @@ namespace Files.App.ViewModels.Previews
 	public sealed class FolderPreviewViewModel
 	{
 		private readonly InfoPaneViewModel infoPaneViewModel = Ioc.Default.GetRequiredService<InfoPaneViewModel>();
+		private readonly IContentPageContext contentPageContext = Ioc.Default.GetRequiredService<IContentPageContext>();
 		public ListedItem Item { get; }
 
 		public BitmapImage? Thumbnail { get; set; } = new();
@@ -48,13 +49,19 @@ namespace Files.App.ViewModels.Previews
 
 			var info = await folder.GetBasicPropertiesAsync();
 
+			var itemCount = Item == contentPageContext.Folder
+				? infoPaneViewModel?.DirectoryItemCount
+				: await GetItemCountAsync(itemPath);
+
 			Item.FileDetails =
 			[
-				GetFileProperty("PropertyItemCount", infoPaneViewModel?.DirectoryItemCount),
 				GetFileProperty("PropertyDateModified", info.DateModified),
 				GetFileProperty("PropertyDateCreated", info.DateCreated),
 				GetFileProperty("PropertyParsingPath", folder.Path),
 			];
+
+			if (itemCount is not null)
+				Item.FileDetails.Insert(0, GetFileProperty("PropertyItemCount", itemCount));
 
 			if (GitHelpers.IsRepositoryEx(Item.ItemPath, out var repoPath) &&
 				!string.IsNullOrEmpty(repoPath))
@@ -69,6 +76,31 @@ namespace Files.App.ViewModels.Previews
 				if (!string.IsNullOrWhiteSpace(headName))
 					Item.FileDetails.Add(GetFileProperty("GitCurrentBranch", headName));
 			}
+		}
+
+		private static Task<string?> GetItemCountAsync(string path)
+		{
+			var foldersSettings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
+			var options = new EnumerationOptions()
+			{
+				IgnoreInaccessible = false,
+				AttributesToSkip = foldersSettings.ShowHiddenItems
+					? foldersSettings.ShowProtectedSystemFiles ? FileAttributes.None : FileAttributes.System
+					: FileAttributes.Hidden,
+			};
+
+			return Task.Run(() =>
+			{
+				try
+				{
+					var count = Directory.EnumerateFileSystemEntries(path, "*", options).Count();
+					return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+				{
+					return (string?)null;
+				}
+			});
 		}
 
 		private static FileProperty GetFileProperty(string nameResource, object? value)
