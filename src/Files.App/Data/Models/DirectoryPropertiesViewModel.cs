@@ -134,10 +134,9 @@ namespace Files.App.ViewModels.UserControls
 
 		public StatusBarViewModel()
 		{
-			NewBranchCommand = new AsyncRelayCommand(()
-				=> _localBranches.Count > 0
-					? GitHelpers.CreateNewBranchAsync(_gitRepositoryPath!, _localBranches[ACTIVE_BRANCH_INDEX].Name)
-					: Task.CompletedTask);
+			NewBranchCommand = new AsyncRelayCommand(
+				() => GitHelpers.CreateNewBranchAsync(_gitRepositoryPath!, _localBranches[ACTIVE_BRANCH_INDEX].Name),
+				() => _localBranches.Count > 0);
 
 			DevToolsSettingsService.PropertyChanged += DevToolsSettingsService_PropertyChanged;
 			SubscribeToShellPage();
@@ -209,6 +208,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 
 			SelectedBranchIndex = ShowLocals ? ACTIVE_BRANCH_INDEX : -1;
+			((AsyncRelayCommand)NewBranchCommand).NotifyCanExecuteChanged();
 		}
 
 		public void Dispose()
