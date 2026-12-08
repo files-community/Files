@@ -385,15 +385,23 @@ namespace Files.App.Services
 			var relativePath = Path.GetRelativePath(destinationRoot, destinationPath);
 			foreach (var pathSegment in relativePath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
 			{
+				if (pathSegment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+				{
+					// The name is replaced by a valid one on extraction, so nothing in this folder may redirect it
+					if (Directory.Exists(currentPath) && new DirectoryInfo(currentPath).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }).Any(x => x.Attributes.HasFlag(System.IO.FileAttributes.ReparsePoint)))
+						throw new InvalidDataException($"Archive entry '{entryName}' could traverse a reparse point.");
+
+					break;
+				}
+
 				currentPath = Path.Combine(currentPath, pathSegment);
 				try
 				{
 					if (File.GetAttributes(currentPath).HasFlag(System.IO.FileAttributes.ReparsePoint))
 						throw new InvalidDataException($"Archive entry '{entryName}' traverses a reparse point.");
 				}
-				catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException { HResult: unchecked((int)0x8007007B) })
+				catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
 				{
-					// A name that isn't valid on Windows can't exist on disk either
 					break;
 				}
 			}
