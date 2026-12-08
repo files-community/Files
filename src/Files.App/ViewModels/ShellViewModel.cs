@@ -1369,6 +1369,9 @@ namespace Files.App.ViewModels
 						bulkOperationSemaphore.Release();
 				}
 			}
+			catch (OperationCanceledException)
+			{
+			}
 			catch (Exception ex)
 			{
 				App.Logger.LogWarning(ex, ex.Message);
