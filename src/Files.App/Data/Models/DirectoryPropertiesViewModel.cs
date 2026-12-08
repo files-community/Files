@@ -135,7 +135,9 @@ namespace Files.App.ViewModels.UserControls
 		public StatusBarViewModel()
 		{
 			NewBranchCommand = new AsyncRelayCommand(()
-				=> GitHelpers.CreateNewBranchAsync(_gitRepositoryPath!, _localBranches[ACTIVE_BRANCH_INDEX].Name));
+				=> _localBranches.Count > 0
+					? GitHelpers.CreateNewBranchAsync(_gitRepositoryPath!, _localBranches[ACTIVE_BRANCH_INDEX].Name)
+					: Task.CompletedTask);
 
 			DevToolsSettingsService.PropertyChanged += DevToolsSettingsService_PropertyChanged;
 			SubscribeToShellPage();
