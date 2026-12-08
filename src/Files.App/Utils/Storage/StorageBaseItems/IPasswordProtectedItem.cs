@@ -22,7 +22,10 @@ namespace Files.App.Utils.Storage
 			if (!handled || PasswordRequestedCallback is null)
 				throw exception;
 
-			Credentials = await PasswordRequestedCallback(this);
+			// The items that share the credentials get the entered password too
+			var credentials = await PasswordRequestedCallback(this);
+			Credentials ??= credentials;
+			(Credentials.UserName, Credentials.Password) = (credentials.UserName, credentials.Password);
 
 			return await func();
 		}
@@ -37,7 +40,10 @@ namespace Files.App.Utils.Storage
 			if (!handled || PasswordRequestedCallback is null)
 				throw exception;
 
-			Credentials = await PasswordRequestedCallback(this);
+			// The items that share the credentials get the entered password too
+			var credentials = await PasswordRequestedCallback(this);
+			Credentials ??= credentials;
+			(Credentials.UserName, Credentials.Password) = (credentials.UserName, credentials.Password);
 
 			await func();
 		}

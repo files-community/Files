@@ -4,7 +4,6 @@
 using Files.Shared.Helpers;
 using Microsoft.UI.Xaml.Controls;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Windows.Foundation.Metadata;
 using Windows.Storage;
@@ -19,8 +18,8 @@ namespace Files.App.Utils.Storage
 	{
 		private readonly IStorageTrashBinService StorageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
 
-		// The password entered for an archive item, reused for the other items of the same copy
-		private static readonly AsyncLocal<StrongBox<StorageCredential?>?> archiveCredentials = new();
+		// The credentials shared by the archive items of one copy, so the password is requested once
+		private static readonly AsyncLocal<StorageCredential?> archiveCredentials = new();
 
 		private IShellPage? _associatedInstance;
 		private IShellPage AssociatedInstance
@@ -194,19 +193,14 @@ namespace Files.App.Utils.Storage
 						fsDestinationFolder.Result is BaseStorageFolder destinationFolder)
 					{
 						if (sourceFolder is IPasswordProtectedItem ppis)
-						{
 							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
-							ppis.Credentials = archiveCredentials.Value?.Value ?? ppis.Credentials;
-						}
+						if (sourceFolder is ZipStorageFolder zipFolder)
+							zipFolder.Credentials = archiveCredentials.Value ?? zipFolder.Credentials;
 
 						var fsCopyResult = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
 
 						if (sourceFolder is IPasswordProtectedItem ppiu)
-						{
 							ppiu.PasswordRequestedCallback = null;
-							if (archiveCredentials.Value is { } sharedCredentials)
-								sharedCredentials.Value = ppiu.Credentials;
-						}
 
 						if (fsCopyResult == FileSystemStatusCode.AlreadyExists)
 						{
@@ -264,10 +258,9 @@ namespace Files.App.Utils.Storage
 						destinationResult.Result is { } destinationFolder)
 					{
 						if (file is IPasswordProtectedItem ppis)
-						{
 							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
-							ppis.Credentials = archiveCredentials.Value?.Value ?? ppis.Credentials;
-						}
+						if (file is ZipStorageFile zipFile)
+							zipFile.Credentials = archiveCredentials.Value ?? zipFile.Credentials;
 
 						var fsResultCopy = new FilesystemResult<BaseStorageFile>(null, FileSystemStatusCode.Generic);
 						if (string.IsNullOrEmpty(file.Path) && collision == NameCollisionOption.GenerateUniqueName)
@@ -292,11 +285,7 @@ namespace Files.App.Utils.Storage
 						}
 
 						if (file is IPasswordProtectedItem ppiu)
-						{
 							ppiu.PasswordRequestedCallback = null;
-							if (archiveCredentials.Value is { } sharedCredentials)
-								sharedCredentials.Value = ppiu.Credentials;
-						}
 
 						if (fsResultCopy == FileSystemStatusCode.AlreadyExists)
 						{
@@ -932,26 +921,15 @@ namespace Files.App.Utils.Storage
 
 			foreach (BaseStorageFile fileInSourceDir in await sourceFolder.GetFilesAsync())
 			{
-				ShareCredentials(sourceFolder, fileInSourceDir);
 				await fileInSourceDir.CopyAsync(destinationFolder, fileInSourceDir.Name, collision.ConvertBack());
-				ShareCredentials(fileInSourceDir, sourceFolder);
 			}
 
 			foreach (BaseStorageFolder folderinSourceDir in await sourceFolder.GetFoldersAsync())
 			{
-				ShareCredentials(sourceFolder, folderinSourceDir);
 				await CloneDirectoryAsync(folderinSourceDir, destinationFolder, folderinSourceDir.Name, collision);
-				ShareCredentials(folderinSourceDir, sourceFolder);
 			}
 
 			return createdRoot;
-		}
-
-		// Reuses the password entered for one item of an archive for the next items
-		private static void ShareCredentials(IStorageItem source, IStorageItem destination)
-		{
-			if (source is IPasswordProtectedItem protectedSource && destination is IPasswordProtectedItem protectedDestination)
-				protectedDestination.Credentials = protectedSource.Credentials;
 		}
 
 		public async Task<IStorageHistory?> CopyItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
@@ -965,7 +943,7 @@ namespace Files.App.Utils.Storage
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
 
-			archiveCredentials.Value = new(null);
+			archiveCredentials.Value = new();
 			var rawStorageHistory = new List<IStorageHistory?>();
 
 			for (int i = 0; i < source.Count; i++)
