@@ -883,9 +883,7 @@ namespace Files.App.ViewModels.UserControls
 					flyoutItem.Click += (sender, args) =>
 					{
 						// Navigate to the directory
-						var shellPage = ContentPageContext.ShellPage
-							?? throw new InvalidOperationException("The current shell page is not available.");
-						shellPage.NavigateToPath(childPath);
+						ContentPageContext.ShellPage?.NavigateToPath(childPath);
 					};
 				}
 
