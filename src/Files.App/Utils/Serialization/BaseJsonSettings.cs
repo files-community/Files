@@ -80,7 +80,18 @@ namespace Files.App.Utils.Serialization
 				return defaultValue;
 			}
 
-			return JsonSettingsDatabase is null ? defaultValue : JsonSettingsDatabase.GetValue(propertyName, defaultValue) ?? defaultValue;
+			var value = JsonSettingsDatabase is null ? defaultValue : JsonSettingsDatabase.GetValue(propertyName, defaultValue) ?? defaultValue;
+
+			// A saved number that isn't one of the values of the enum is replaced with the default
+			return value is Enum enumValue && !Enum.IsDefined(enumValue.GetType(), enumValue) ? defaultValue : value;
+		}
+
+		protected TEnum GetEnum<TEnum>(TEnum defaultValue, [CallerMemberName] string propertyName = "") where TEnum : struct, Enum
+		{
+			// The value is saved as a number, which can be one that isn't a value of the enum
+			var value = (TEnum)Enum.ToObject(typeof(TEnum), Get(Convert.ToInt64(defaultValue), propertyName));
+
+			return Enum.IsDefined(value) ? value : defaultValue;
 		}
 
 		protected virtual bool Set<TValue>(TValue? value, [CallerMemberName] string propertyName = "")

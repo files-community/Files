@@ -127,7 +127,7 @@ namespace Files.App.Services.Settings
 
 		public DeleteConfirmationPolicies DeleteConfirmationPolicy
 		{
-			get => (DeleteConfirmationPolicies)Get((long)DeleteConfirmationPolicies.Always);
+			get => GetEnum(DeleteConfirmationPolicies.Always);
 			set => Set((long)value);
 		}
 
