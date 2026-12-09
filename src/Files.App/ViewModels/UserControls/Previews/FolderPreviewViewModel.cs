@@ -48,13 +48,25 @@ namespace Files.App.ViewModels.Previews
 
 			var info = await folder.GetBasicPropertiesAsync();
 
+			// Counted with the rule the file list uses, locations that can't be enumerated keep the count of the current folder
+			var settings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
+			var itemCount = await Task.Run(() => SafetyExtensions.IgnoreExceptions(() =>
+			{
+				var count = new DirectoryInfo(itemPath).EnumerateFileSystemInfos("*", new EnumerationOptions() { AttributesToSkip = 0, IgnoreInaccessible = false }).Count(x =>
+					(!x.Attributes.HasFlag(FileAttributes.Hidden) || (settings.ShowHiddenItems && (!x.Attributes.HasFlag(FileAttributes.System) || settings.ShowProtectedSystemFiles))) &&
+					(!x.Name.StartsWith('.') || settings.ShowDotFiles));
+				return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
+			})) ?? (Item == Ioc.Default.GetRequiredService<IContentPageContext>().Folder ? infoPaneViewModel?.DirectoryItemCount : null);
+
 			Item.FileDetails =
 			[
-				GetFileProperty("PropertyItemCount", infoPaneViewModel?.DirectoryItemCount),
 				GetFileProperty("PropertyDateModified", info.DateModified),
 				GetFileProperty("PropertyDateCreated", info.DateCreated),
 				GetFileProperty("PropertyParsingPath", folder.Path),
 			];
+
+			if (itemCount is not null)
+				Item.FileDetails.Insert(0, GetFileProperty("PropertyItemCount", itemCount));
 
 			if (GitHelpers.IsRepositoryEx(Item.ItemPath, out var repoPath) &&
 				!string.IsNullOrEmpty(repoPath))
