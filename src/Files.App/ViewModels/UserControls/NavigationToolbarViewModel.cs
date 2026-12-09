@@ -649,6 +649,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 
 			var currentPath = PathComponents.LastOrDefault()?.Path;
+			path = FtpHelpers.ExtractCredentials(path);
 			var isFtp = FtpHelpers.IsFtpPath(path);
 			var normalizedInput = NormalizePathInput(path, isFtp);
 			if (currentPath is not null && currentPath.Equals(normalizedInput, StringComparison.OrdinalIgnoreCase) ||
