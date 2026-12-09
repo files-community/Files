@@ -10,7 +10,6 @@ namespace Files.App.ViewModels.Previews
 	public sealed class FolderPreviewViewModel
 	{
 		private readonly InfoPaneViewModel infoPaneViewModel = Ioc.Default.GetRequiredService<InfoPaneViewModel>();
-		private readonly IContentPageContext contentPageContext = Ioc.Default.GetRequiredService<IContentPageContext>();
 		public ListedItem Item { get; }
 
 		public BitmapImage? Thumbnail { get; set; } = new();
@@ -49,9 +48,15 @@ namespace Files.App.ViewModels.Previews
 
 			var info = await folder.GetBasicPropertiesAsync();
 
-			var itemCount = Item == contentPageContext.Folder
-				? infoPaneViewModel?.DirectoryItemCount
-				: await GetItemCountAsync(itemPath);
+			// Counted with the rule the file list uses, locations that can't be enumerated keep the count of the current folder
+			var settings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
+			var itemCount = await Task.Run(() => SafetyExtensions.IgnoreExceptions(() =>
+			{
+				var count = new DirectoryInfo(itemPath).EnumerateFileSystemInfos("*", new EnumerationOptions() { AttributesToSkip = 0, IgnoreInaccessible = false }).Count(x =>
+					(!x.Attributes.HasFlag(FileAttributes.Hidden) || (settings.ShowHiddenItems && (!x.Attributes.HasFlag(FileAttributes.System) || settings.ShowProtectedSystemFiles))) &&
+					(!x.Name.StartsWith('.') || settings.ShowDotFiles));
+				return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
+			})) ?? (Item == Ioc.Default.GetRequiredService<IContentPageContext>().Folder ? infoPaneViewModel?.DirectoryItemCount : null);
 
 			Item.FileDetails =
 			[
@@ -76,28 +81,6 @@ namespace Files.App.ViewModels.Previews
 				if (!string.IsNullOrWhiteSpace(headName))
 					Item.FileDetails.Add(GetFileProperty("GitCurrentBranch", headName));
 			}
-		}
-
-		// Counts the items that are listed when the folder is opened
-		private static Task<string?> GetItemCountAsync(string path)
-		{
-			var settings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
-
-			return Task.Run(() =>
-			{
-				try
-				{
-					var count = new DirectoryInfo(path)
-						.EnumerateFileSystemInfos("*", new EnumerationOptions() { AttributesToSkip = 0, IgnoreInaccessible = false })
-						.Count(x => (!x.Attributes.HasFlag(FileAttributes.Hidden) || (settings.ShowHiddenItems && (!x.Attributes.HasFlag(FileAttributes.System) || settings.ShowProtectedSystemFiles)))
-							&& (!x.Name.StartsWith('.') || settings.ShowDotFiles));
-					return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
-				}
-				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-				{
-					return (string?)null;
-				}
-			});
 		}
 
 		private static FileProperty GetFileProperty(string nameResource, object? value)
