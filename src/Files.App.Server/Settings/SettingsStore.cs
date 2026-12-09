@@ -25,6 +25,7 @@ internal sealed class SettingsStore
 	private long version;
 	private long persistedVersion;
 	private long writeFailures;
+	private string? readError;
 
 	// Null Data removes a key; a JSON null remains a stored value.
 	private readonly record struct SettingChange(long Version, JsonElement? Data, bool IfMissing = false);
@@ -69,7 +70,10 @@ internal sealed class SettingsStore
 		var file = new FileInfo(path);
 		if (!invalidated && values is not null && file.LastWriteTimeUtc == lastWrite && (file.Exists ? file.Length : 0) == length)
 			return values;
-		var result = ReadFile(values ?? []);
+		var result = ReadFile(values ?? [], out var error);
+		if (error is not null && readError is null)
+			Program.Logger.LogWarning(error, "Could not read settings.");
+		readError = error?.Message;
 		ApplyChanges(result, pendingWrites, replacementVersion.HasValue);
 		values = result;
 		invalidated = false;
@@ -78,9 +82,10 @@ internal sealed class SettingsStore
 		return result;
 	}
 
-	private Dictionary<string, JsonElement> ReadFile(Dictionary<string, JsonElement> fallback)
+	private Dictionary<string, JsonElement> ReadFile(Dictionary<string, JsonElement> fallback, out JsonException? error)
 	{
 		var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+		error = null;
 		if (!File.Exists(path))
 			return result;
 		using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -96,7 +101,7 @@ internal sealed class SettingsStore
 		}
 		catch (JsonException ex)
 		{
-			Program.Logger.LogWarning(ex, "Could not read settings.");
+			error = ex;
 			return new(fallback, StringComparer.Ordinal);
 		}
 	}
@@ -123,6 +128,15 @@ internal sealed class SettingsStore
 		var userFlushed = user.Flush();
 		var tagsFlushed = tags.Flush();
 		return userFlushed && tagsFlushed;
+	}
+
+	internal string GetReadError()
+	{
+		lock (gate)
+		{
+			Read();
+			return readError ?? string.Empty;
+		}
 	}
 
 	internal SettingsValue[] ReadValues()
@@ -174,9 +188,12 @@ internal sealed class SettingsStore
 		}
 	}
 
-	internal bool Import(SettingsValue[] properties)
+	internal bool Import(SettingsValue[] properties) => Replace(SettingsValueCodec.DecodeObject(properties));
+
+	internal bool Reset() => Replace([]);
+
+	private bool Replace(Dictionary<string, JsonElement> replacement)
 	{
-		var replacement = SettingsValueCodec.DecodeObject(properties);
 		lock (gate)
 		{
 			values = replacement;
@@ -208,7 +225,8 @@ internal sealed class SettingsStore
 
 	private void StartWriter()
 	{
-		if (writing || (pendingWrites.Count == 0 && !replacementVersion.HasValue))
+		// A file that can't be read is left as it is until the settings are replaced, so it isn't overwritten with the defaults
+		if (writing || !replacementVersion.HasValue && (pendingWrites.Count == 0 || readError is not null))
 			return;
 		writing = true;
 		_ = Task.Run(PersistPendingChanges);
@@ -240,7 +258,22 @@ internal sealed class SettingsStore
 
 				// Merge against disk under the shared lease so elevated servers cannot lose each other's writes.
 				using var lease = FileWriteLease.Acquire(path);
-				var data = ReadFile(fallback);
+				var data = ReadFile(fallback, out var error);
+				if (error is not null && !replace)
+				{
+					lock (gate)
+					{
+						readError = error.Message;
+						writing = false;
+						Monitor.PulseAll(gate);
+					}
+					return;
+				}
+
+				// What the file held is kept next to it
+				if (error is not null)
+					File.Copy(path, path + ".bak", true);
+
 				ApplyChanges(data, batch, replace);
 				WriteFile(data);
 				var file = new FileInfo(path);
@@ -258,6 +291,7 @@ internal sealed class SettingsStore
 					lastWrite = lastWriteTime;
 					length = fileLength;
 					invalidated = false;
+					readError = null;
 					Monitor.PulseAll(gate);
 				}
 			}
@@ -283,7 +317,7 @@ internal sealed class SettingsStore
 			StartWriter();
 			while (persistedVersion < requestedVersion && writeFailures == failures && writing)
 				Monitor.Wait(gate);
-			return persistedVersion >= requestedVersion;
+			return persistedVersion >= requestedVersion || readError is not null;
 		}
 	}
 

@@ -101,6 +101,58 @@ namespace Files.App.Views
 				UserSettingsService.ApplicationSettingsService.ShowRunningAsAdminPrompt = false;
 		}
 
+		// Settings that can't be loaded are not written to until the user chooses what to do
+		private async Task InvalidSettingsPromptAsync()
+		{
+			foreach (var fileName in (string[])[Constants.LocalSettings.UserSettingsFileName, Constants.LocalSettings.FileTagSettingsFileName])
+			{
+				var error = Server.SettingsService.GetSettingsReadError(fileName);
+				if (string.IsNullOrEmpty(error))
+					continue;
+
+				if (!await ShowInvalidSettingsPromptAsync(Strings.InvalidSettingsFileContent, fileName, error))
+					return;
+
+				Server.SettingsService.ResetSettings(fileName);
+			}
+
+			// Reads the settings that have a fixed set of options, so the saved values that aren't one of them are found
+			var general = UserSettingsService.GeneralSettingsService;
+			var folders = UserSettingsService.FoldersSettingsService;
+			var appearance = UserSettingsService.AppearanceSettingsService;
+			var layout = UserSettingsService.LayoutSettingsService;
+			_ = (general.DateTimeFormat, general.ConflictsResolveOption, general.ArchiveFormatsOption, general.ArchiveCompressionLevelsOption, general.ArchiveSplittingSizesOption, general.ArchiveDictionarySizesOption, general.ArchiveWordSizesOption, general.ShellPaneArrangementOption);
+			_ = (folders.OpenFilesWithSingleClick, folders.OpenFoldersWithSingleClick, folders.OpenFoldersInColumnsViewWithSingleClick, folders.DeleteConfirmationPolicy, folders.SizeUnitFormat);
+			_ = (appearance.AppThemeBackdropMaterial, appearance.AppThemeBackgroundImageFit, appearance.AppThemeBackgroundImageVerticalAlignment, appearance.AppThemeBackgroundImageHorizontalAlignment, appearance.StatusBarItemCountFormat, appearance.StatusCenterVisibility);
+			_ = (layout.DefaultLayoutMode, layout.DefaultSortOption, layout.DefaultDirectorySortDirection, layout.DefaultGroupOption, layout.DefaultDirectoryGroupDirection, layout.DefaultGroupByDateUnit, layout.DetailsViewSize, layout.ListViewSize, layout.CardsViewSize, layout.GridViewSize, layout.ColumnsViewSize);
+			_ = (UserSettingsService.InfoPaneSettingsService.SelectedTab, Ioc.Default.GetRequiredService<IDevToolsSettingsService>().OpenInIDEOption);
+
+			if (BaseJsonSettings.InvalidValues.IsEmpty)
+				return;
+
+			var values = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Select(x => $"{x.Key}: {x.Value.Value}"));
+			if (await ShowInvalidSettingsPromptAsync(Strings.InvalidSettingsValuesContent, Constants.LocalSettings.UserSettingsFileName, values))
+				BaseJsonSettings.ResetInvalidValues();
+		}
+
+
+		private async Task<bool> ShowInvalidSettingsPromptAsync(string content, string fileName, string details)
+		{
+			var invalidSettingsPrompt = new ContentDialog
+			{
+				Title = Strings.InvalidSettings.ToLocalized(),
+				Content = string.Format(content.ToLocalized(), fileName) + Environment.NewLine + Environment.NewLine + details,
+				PrimaryButtonText = Strings.RestoreDefaults.ToLocalized(),
+				CloseButtonText = Strings.Quit.ToLocalized()
+			};
+
+			if (await SetContentDialogRoot(invalidSettingsPrompt).TryShowAsync() is ContentDialogResult.Primary)
+				return true;
+
+			MainWindow.Instance.Close();
+			return false;
+		}
+
 		// WINUI3
 		private ContentDialog SetContentDialogRoot(ContentDialog contentDialog)
 		{
@@ -344,6 +396,8 @@ namespace Files.App.Views
 			MainWindow.Instance.AppWindow.Changed += (_, _) => MainWindow.Instance.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
 
 			MainWindow.Instance.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
+
+			DispatcherQueue.TryEnqueue(async () => await InvalidSettingsPromptAsync());
 
 			// Notify user that drag and drop is disabled
 			// Prompt is disabled in the dev environment to prevent issues with the automation testing 

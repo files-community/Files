@@ -4960,4 +4960,15 @@
   <data name="Other" xml:space="preserve">
     <value>Other</value>
   </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Some settings couldn't be loaded</value>
+  </data>
+  <data name="InvalidSettingsValuesContent" xml:space="preserve">
+    <value>These settings in {0} have a value that isn't one of their options, so their defaults are used. Restore the defaults, or quit and fix the file.</value>
+    <comment>{0} is the name of the settings file</comment>
+  </data>
+  <data name="InvalidSettingsFileContent" xml:space="preserve">
+    <value>Files couldn't read {0}, so its settings weren't loaded. Restore the defaults, or quit and fix the file.</value>
+    <comment>{0} is the name of the settings file</comment>
+  </data>
 </root>

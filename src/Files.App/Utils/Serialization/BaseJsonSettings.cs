@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Diagnostics.CodeAnalysis;
 
@@ -30,6 +31,19 @@ namespace Files.App.Utils.Serialization
 		}
 
 		BaseJsonSettings ISettingsSharingContext.Instance => this;
+
+		/// <summary>
+		/// Gets the saved values that aren't one of the options of their setting. The default is used for these without saving it.
+		/// </summary>
+		public static ConcurrentDictionary<string, (BaseJsonSettings Settings, long Value)> InvalidValues { get; } = [];
+
+		public static void ResetInvalidValues()
+		{
+			foreach (var (name, (settings, _)) in InvalidValues)
+				settings.JsonSettingsDatabase?.RemoveKey(name);
+
+			InvalidValues.Clear();
+		}
 
 		public event EventHandler<SettingChangedEventArgs>? OnSettingChangedEvent;
 
@@ -83,7 +97,11 @@ namespace Files.App.Utils.Serialization
 			var value = JsonSettingsDatabase is null ? defaultValue : JsonSettingsDatabase.GetValue(propertyName, defaultValue) ?? defaultValue;
 
 			// A saved number that isn't one of the values of the enum is replaced with the default
-			return value is Enum enumValue && !Enum.IsDefined(enumValue.GetType(), enumValue) ? defaultValue : value;
+			if (value is not Enum enumValue || Enum.IsDefined(enumValue.GetType(), enumValue))
+				return value;
+
+			InvalidValues.TryAdd(propertyName, (this, Convert.ToInt64(enumValue)));
+			return defaultValue;
 		}
 
 		protected TEnum GetEnum<TEnum>(TEnum defaultValue, [CallerMemberName] string propertyName = "") where TEnum : struct, Enum
@@ -91,7 +109,11 @@ namespace Files.App.Utils.Serialization
 			// The value is saved as a number, which can be one that isn't a value of the enum
 			var value = (TEnum)Enum.ToObject(typeof(TEnum), Get(Convert.ToInt64(defaultValue), propertyName));
 
-			return Enum.IsDefined(value) ? value : defaultValue;
+			if (Enum.IsDefined(value))
+				return value;
+
+			InvalidValues.TryAdd(propertyName, (this, Convert.ToInt64(value)));
+			return defaultValue;
 		}
 
 		protected virtual bool Set<TValue>(TValue? value, [CallerMemberName] string propertyName = "")
