@@ -173,6 +173,7 @@ namespace Files.App.Views.Layouts
 		}
 
 		// The row is loaded first, since the position of rows that aren't loaded is only estimated, and is then moved to the top
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		private void ScrollToTop(ListedItem item)
 		{
 			FileList.ScrollIntoView(item);
