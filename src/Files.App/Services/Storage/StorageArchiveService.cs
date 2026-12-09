@@ -279,6 +279,7 @@ namespace Files.App.Services
 				await Task.Run(() =>
 				{
 					var invalidNameChars = Path.GetInvalidFileNameChars();
+					var usedNames = zipFile.Cast<ZipEntry>().Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 					foreach (ZipEntry zipEntry in zipFile)
 					{
@@ -294,7 +295,13 @@ namespace Files.App.Services
 						}
 
 						// Replace the characters that aren't valid in Windows file names
-						string entryFileName = string.Concat(zipEntry.Name.Select(c => c is '/' or '\\' || !invalidNameChars.Contains(c) ? c : '_'));
+						string validName = string.Concat(zipEntry.Name.Select(c => c is '/' or '\\' || !invalidNameChars.Contains(c) ? c : '_'));
+						string entryFileName = validName;
+
+						// A number is added when the new name is already the name of another entry
+						for (var i = 2; entryFileName != zipEntry.Name && !usedNames.Add(entryFileName); i++)
+							entryFileName = $"{validName[..^Path.GetExtension(validName).Length]} ({i}){Path.GetExtension(validName)}";
+
 						string fullZipToPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, entryFileName);
 						string? directoryName = Path.GetDirectoryName(fullZipToPath);
 
