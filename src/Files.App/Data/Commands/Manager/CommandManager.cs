@@ -18,7 +18,7 @@ namespace Files.App.Data.Commands
 
 		private ImmutableDictionary<HotKey, IRichCommand> _allKeyBindings = new Dictionary<HotKey, IRichCommand>().ToImmutableDictionary();
 
-		public IRichCommand this[CommandCodes code] => _commands[(int)code];
+		public IRichCommand this[CommandCodes code] => (uint)code < (uint)_commands.Length ? _commands[(int)code] : None;
 		public IRichCommand this[string code] => Enum.TryParse<CommandCodes>(code, true, out var codeValue) ? this[codeValue] : None;
 		public IRichCommand this[HotKey hotKey]
 			=> _allKeyBindings.TryGetValue(hotKey with { IsVisible = true }, out var command) ? command
