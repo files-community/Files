@@ -104,13 +104,14 @@ namespace Files.App.Views
 		// Settings that can't be loaded are not written to until the user chooses what to do
 		private async Task InvalidSettingsPromptAsync()
 		{
-			foreach (var fileName in (string[])[Constants.LocalSettings.UserSettingsFileName, Constants.LocalSettings.FileTagSettingsFileName])
+			foreach (var (fileName, title, resetText, openText) in ((string, string, string, string)[])[
+				(Constants.LocalSettings.UserSettingsFileName, Strings.DamagedSettingsFile, Strings.ResetAllSettings, Strings.OpenSettingsFile),
+				(Constants.LocalSettings.FileTagSettingsFileName, Strings.DamagedTagsFile, Strings.ResetAllTags, Strings.OpenTagsFile)])
 			{
-				var error = Server.SettingsService.GetSettingsReadError(fileName);
-				if (string.IsNullOrEmpty(error))
+				if (string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName)))
 					continue;
 
-				if (!await ShowInvalidSettingsPromptAsync(Strings.InvalidSettingsFileContent, fileName, error))
+				if (!await ShowInvalidSettingsPromptAsync(title, null, resetText, openText, fileName))
 					return;
 
 				Server.SettingsService.ResetSettings(fileName);
@@ -130,24 +131,29 @@ namespace Files.App.Views
 			if (BaseJsonSettings.InvalidValues.IsEmpty)
 				return;
 
-			var values = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Select(x => $"{x.Key}: {x.Value.Value}"));
-			if (await ShowInvalidSettingsPromptAsync(Strings.InvalidSettingsValuesContent, Constants.LocalSettings.UserSettingsFileName, values))
+			var names = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
+			if (await ShowInvalidSettingsPromptAsync(Strings.InvalidSettings, names, Strings.ResetInvalidSettings, Strings.OpenSettingsFile, Constants.LocalSettings.UserSettingsFileName))
 				BaseJsonSettings.ResetInvalidValues();
 		}
 
-
-		private async Task<bool> ShowInvalidSettingsPromptAsync(string content, string fileName, string details)
+		private async Task<bool> ShowInvalidSettingsPromptAsync(string title, string? content, string resetText, string openText, string fileName)
 		{
 			var invalidSettingsPrompt = new ContentDialog
 			{
-				Title = Strings.InvalidSettings.ToLocalized(),
-				Content = string.Format(content.ToLocalized(), fileName) + Environment.NewLine + Environment.NewLine + details,
-				PrimaryButtonText = Strings.RestoreDefaults.ToLocalized(),
+				Title = title.ToLocalized(),
+				Content = content,
+				PrimaryButtonText = resetText.ToLocalized(),
+				SecondaryButtonText = openText.ToLocalized(),
 				CloseButtonText = Strings.Quit.ToLocalized()
 			};
 
-			if (await SetContentDialogRoot(invalidSettingsPrompt).TryShowAsync() is ContentDialogResult.Primary)
+			var result = await SetContentDialogRoot(invalidSettingsPrompt).TryShowAsync();
+			if (result is ContentDialogResult.Primary)
 				return true;
+
+			// The file is left as it is, so it can be fixed before the app is opened again
+			if (result is ContentDialogResult.Secondary)
+				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
 
 			MainWindow.Instance.Close();
 			return false;
