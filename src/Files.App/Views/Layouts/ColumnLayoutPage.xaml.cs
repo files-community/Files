@@ -13,6 +13,7 @@ using System.IO;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
+using Windows.Win32;
 using WinRT;
 using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 
@@ -732,7 +733,7 @@ namespace Files.App.Views.Layouts
 
 				doubleClickTimer.Stop();
 			},
-			TimeSpan.FromMilliseconds(200));
+			TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()));
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Grid))]
