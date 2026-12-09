@@ -27,10 +27,31 @@ namespace Files.App.Dialogs
 			InitializeComponent();
 		}
 
-		private void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+		private async void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
 		{
-			if (ViewModel is { IsArchiveEncrypted: true })
-				ViewModel.PrimaryButtonClickCommand.Execute(new DisposableArray(Encoding.UTF8.GetBytes(Password.Password)));
+			if (ViewModel is not { IsArchiveEncrypted: true })
+				return;
+
+			// The dialog stays open until the password opens the archive, so nothing is extracted with a wrong one
+			var password = new DisposableArray(Encoding.UTF8.GetBytes(Password.Password));
+			var deferral = args.GetDeferral();
+			try
+			{
+				if (await ViewModel.IsPasswordCorrectAsync(password))
+				{
+					ViewModel.PrimaryButtonClickCommand.Execute(password);
+				}
+				else
+				{
+					args.Cancel = true;
+					ViewModel.IsWrongPassword = true;
+					password.Dispose();
+				}
+			}
+			finally
+			{
+				deferral.Complete();
+			}
 		}
 
 		private void DestinationFolderPath_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)

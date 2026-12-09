@@ -436,6 +436,31 @@ namespace Files.App.Services
 		}
 
 		/// <inheritdoc/>
+		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password)
+		{
+			try
+			{
+				// An archive with encrypted names can't be opened with a wrong password
+				using SevenZipExtractor? zipFile = await GetSevenZipExtractorAsync(archiveFilePath, password);
+				if (zipFile is null)
+					return !File.Exists(archiveFilePath);
+
+				// Otherwise the password is only needed for the content, so one encrypted file is read (the first one, as later files of a solid archive need the ones before them)
+				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && file.Size > 0 && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES")));
+				if (!encryptedFiles.Any())
+					return true;
+
+				await zipFile.ExtractFileAsync((zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size)).Index, Stream.Null);
+				return true;
+			}
+			catch (Exception)
+			{
+				// A missing archive is left to the extraction to report
+				return !File.Exists(archiveFilePath);
+			}
+		}
+
+		/// <inheritdoc/>
 		public async Task<bool> IsEncodingUndeterminedAsync(string archiveFilePath)
 		{
 			if (archiveFilePath is null) return false;
