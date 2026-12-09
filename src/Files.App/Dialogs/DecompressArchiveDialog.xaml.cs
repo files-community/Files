@@ -35,6 +35,7 @@ namespace Files.App.Dialogs
 			// The dialog stays open until the password opens the archive, so nothing is extracted with a wrong one
 			var password = new DisposableArray(Encoding.UTF8.GetBytes(Password.Password));
 			var deferral = args.GetDeferral();
+			ViewModel.IsWrongPassword = false;
 			try
 			{
 				if (await ViewModel.IsPasswordCorrectAsync(password))
