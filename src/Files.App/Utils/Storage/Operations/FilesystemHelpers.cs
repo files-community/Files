@@ -909,6 +909,11 @@ namespace Files.App.Utils.Storage
 								}
 							}
 
+							// An item that was already read can be listed here with different casing, so each one is matched to a single path
+							var readPaths = itemsList.Select(x => x.Path).ToHashSet();
+							var otherCasing = readPaths.Except(itemPaths).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.Count(), StringComparer.OrdinalIgnoreCase);
+							itemPaths.RemoveAll(path => readPaths.Contains(path) || (otherCasing.ContainsKey(path) && otherCasing[path]-- > 0));
+
 							foreach (var path in itemPaths)
 							{
 								var isDirectory = Win32Helper.HasFileAttribute(path, FileAttributes.Directory);
@@ -924,7 +929,7 @@ namespace Files.App.Utils.Storage
 			}
 
 			// Items without a path, such as virtual files, can share a name and are kept
-			var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			var paths = new HashSet<string>();
 			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || paths.Add(x.Path)).ToList();
 			return (itemsList, isComplete && itemsList.Count > 0);
 		}
