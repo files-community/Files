@@ -78,22 +78,19 @@ namespace Files.App.ViewModels.Previews
 			}
 		}
 
+		// Counts the items that are listed when the folder is opened
 		private static Task<string?> GetItemCountAsync(string path)
 		{
-			var foldersSettings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
-			var options = new EnumerationOptions()
-			{
-				IgnoreInaccessible = false,
-				AttributesToSkip = foldersSettings.ShowHiddenItems
-					? foldersSettings.ShowProtectedSystemFiles ? FileAttributes.None : FileAttributes.System
-					: FileAttributes.Hidden,
-			};
+			var settings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
 
 			return Task.Run(() =>
 			{
 				try
 				{
-					var count = Directory.EnumerateFileSystemEntries(path, "*", options).Count();
+					var count = new DirectoryInfo(path)
+						.EnumerateFileSystemInfos("*", new EnumerationOptions() { AttributesToSkip = 0, IgnoreInaccessible = false })
+						.Count(x => (!x.Attributes.HasFlag(FileAttributes.Hidden) || (settings.ShowHiddenItems && (!x.Attributes.HasFlag(FileAttributes.System) || settings.ShowProtectedSystemFiles)))
+							&& (!x.Name.StartsWith('.') || settings.ShowDotFiles));
 					return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
 				}
 				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
