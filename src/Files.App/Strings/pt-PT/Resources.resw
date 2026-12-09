@@ -3242,6 +3242,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Clique em 'Permissões Avançadas' para continuar.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>Para editar estas entradas, tem que ser o proprietário do item ou ter autorização para alterar permissões.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Tem que possuir pemissões de leitura para ver as propriedades deste item.</value>
   </data>
@@ -3250,6 +3253,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>Não foi possível mostrar as permissões.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Não foi possível alterar o proprietário deste item.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>A alterar proprietário...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Não foi possível adicionar a entrada de permissão.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Não foi possível adicionar a entrada de permissão.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Deixar alterações em '{0}'</value>

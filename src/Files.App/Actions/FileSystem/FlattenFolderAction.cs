@@ -103,7 +103,7 @@ namespace Files.App.Actions
 						continue;
 
 					var destinationPath = Path.Combine(rootPath, folderName);
-					if (string.Equals(containedFolder, destinationPath, StringComparison.OrdinalIgnoreCase) || Directory.Exists(destinationPath))
+					if (string.Equals(containedFolder, destinationPath, StringComparison.OrdinalIgnoreCase) || Path.Exists(destinationPath))
 						continue;
 
 					Directory.Move(containedFolder, destinationPath);
@@ -123,7 +123,7 @@ namespace Files.App.Actions
 						continue;
 
 					var destinationPath = Path.Combine(rootPath, fileName);
-					if (string.Equals(containedFile, destinationPath, StringComparison.OrdinalIgnoreCase) || File.Exists(destinationPath))
+					if (string.Equals(containedFile, destinationPath, StringComparison.OrdinalIgnoreCase) || Path.Exists(destinationPath))
 						continue;
 
 					File.Move(containedFile, destinationPath);

@@ -511,7 +511,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		protected override void EndRename(TextBox textBox)
 		{
-			ListViewItem? listViewItem = FileList.ContainerFromItem(RenamingItem) as ListViewItem;
+			ListViewItem? listViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as ListViewItem;
 
 			if (textBox is null || listViewItem is null)
 			{
@@ -626,6 +626,11 @@ namespace Files.App.Views.Layouts
 						e.Handled = true;
 					}
 				}
+			}
+			else if (e.Key == VirtualKey.End && !e.KeyStatus.IsMenuKeyDown && !isHeaderFocused && !isFooterFocused)
+			{
+				// The list doesn't always scroll to the last item when it isn't loaded yet
+				ContentScroller?.ChangeView(null, ContentScroller.ScrollableHeight, null, true);
 			}
 		}
 
@@ -780,7 +785,7 @@ namespace Files.App.Views.Layouts
 			else if (item != null && item.PrimaryItemAttribute == StorageItemTypes.Folder && !UserSettingsService.FoldersSettingsService.OpenFoldersWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType))
 				await OpenItem(item);
 			else if (item == null && UserSettingsService.FoldersSettingsService.DoubleClickToGoUp)
-				await Commands.NavigateUp.ExecuteAsync();
+				ParentShellPageInstance?.Up_Click();
 
 			ResetRenameDoubleClick();
 		}

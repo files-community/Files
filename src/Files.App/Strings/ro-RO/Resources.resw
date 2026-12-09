@@ -3241,6 +3241,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Faceți clic pe „Permisiuni avansate” pentru a continua.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>Trebuie să fiți proprietarul acestui element sau să aveți permisiunea de a modifica permisiunile, pentru a edita aceste intrări.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Trebuie să aveți Permisiuni de citire pentru a vizualiza proprietățile acestui element.</value>
   </data>
@@ -3249,6 +3252,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>Nu se pot afișa permisiunile.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Imposibil de modificat proprietarul acestui element.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Se modifică proprietarul...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Imposibil de adăugat intrarea de permisiune.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Imposibil de eliminat intrarea de permisiune.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Lăsați modificările mele pe „{0}”</value>
