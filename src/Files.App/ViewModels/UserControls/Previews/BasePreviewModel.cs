@@ -51,8 +51,11 @@ namespace Files.App.ViewModels.Previews
 			}
 			catch (DecoderFallbackException)
 			{
-				// Text that isn't valid UTF-8 is read with the system code page
-				return await file.ReadTextAsync(maxLength, Encoding.GetEncoding(0));
+				// Text with more invalid bytes than valid UTF-8 characters is read with the system code page, otherwise only the invalid bytes are replaced
+				var text = await file.ReadTextAsync(maxLength);
+				return text.Count(c => c is '\uFFFD') > text.Count(c => c > 127 && c is not '\uFFFD')
+					? await file.ReadTextAsync(maxLength, Encoding.GetEncoding(0))
+					: text;
 			}
 		}
 
