@@ -167,13 +167,9 @@ namespace Files.App.Views.Layouts
 
 		// Methods
 
-		// Compact rows overlap by the negative margin of their container
-		private int RowPitch => FileList.ItemContainerStyle == CompactItemContainerStyle ? RowHeight - 4 : RowHeight;
-
 		protected override void ItemManipulationModel_ScrollIntoViewInvoked(object? sender, ListedItem e)
 		{
 			FileList.ScrollIntoView(e);
-			ContentScroller?.ChangeView(null, FileList.Items.IndexOf(e) * RowPitch, null, true); // Scroll to index * item height
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
@@ -188,7 +184,6 @@ namespace Files.App.Views.Layouts
 			if (SelectedItems?.Any() ?? false)
 			{
 				FileList.ScrollIntoView(SelectedItems.Last());
-				ContentScroller?.ChangeView(null, FileList.Items.IndexOf(SelectedItems.Last()) * RowPitch, null, false);
 				(FileList.ContainerFromItem(SelectedItems.Last()) as ListViewItem)?.Focus(FocusState.Keyboard);
 			}
 		}
@@ -1036,6 +1031,12 @@ namespace Files.App.Views.Layouts
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
 			const double OffsetCorrection = 88; // HeaderGrid (40) + ListViewHeaderItem (44 + 4 margin)
 
+			if (FileList.ItemsPanelRoot is { } itemsPanel)
+			{
+				itemsPanel.BringIntoViewRequested -= ItemsPanel_BringIntoViewRequested;
+				itemsPanel.BringIntoViewRequested += ItemsPanel_BringIntoViewRequested;
+			}
+
 			RootGridZoom.ViewChangeStarted += (_, args) =>
 			{
 				if (args.IsSourceZoomedInView || ContentScroller is not { } scroller)
@@ -1047,6 +1048,13 @@ namespace Files.App.Views.Layouts
 				}
 				scroller.ViewChanged += OnZoomScrolled;
 			};
+		}
+
+		// Keeps a row that is brought into view from ending up under the sticky header
+		private void ItemsPanel_BringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+		{
+			var headerHeight = HeaderGrid.ActualHeight;
+			args.TargetRect = new Rect(args.TargetRect.X, args.TargetRect.Y - headerHeight, args.TargetRect.Width, args.TargetRect.Height + headerHeight);
 		}
 
 		private void IconColumn_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
