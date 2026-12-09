@@ -152,6 +152,10 @@ internal static class ServerHost
 			{
 				try
 				{
+					// The tray window is the only window that is asked to close when the package is updated
+					if (settings.KeepRunning && !quitting)
+						tray ??= new SystemTrayIcon();
+
 					if (settings.ShowTrayIcon && !quitting)
 						(tray ??= new SystemTrayIcon()).Show();
 					else
