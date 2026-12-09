@@ -284,7 +284,8 @@ namespace Files.App.Helpers
 			{
 				credentialDialogViewModel.PasswordValidator = async (password) =>
 				{
-					zipFolder.Credentials = new StorageCredential(null, Encoding.UTF8.GetString(password.Bytes));
+					// The credentials can be shared with other items of the archive, so the instance is kept
+					(zipFolder.Credentials ??= new()).Password = Encoding.UTF8.GetString(password.Bytes);
 					return await Task.Run(zipFolder.ValidateCredentialsAsync);
 				};
 			}
