@@ -172,15 +172,12 @@ namespace Files.App.Utils.Storage
 				);
 		}
 
-		public Task<string> ReadTextAsync(int maxLength = -1)
-			=> ReadTextAsync(maxLength, Encoding.UTF8);
-
-		public async Task<string> ReadTextAsync(int maxLength, Encoding encoding)
+		public async Task<string> ReadTextAsync(int maxLength = -1)
 		{
 			using var inputStream = await OpenReadAsync()
 				?? throw new IOException("The file could not be opened for reading.");
 			await using var stream = inputStream.AsStreamForRead();
-			using var dataReader = new StreamReader(stream, encoding, true);
+			using var dataReader = new StreamReader(stream, true);
 			StringBuilder builder = new();
 			int charsRead, charsToRead;
 			do

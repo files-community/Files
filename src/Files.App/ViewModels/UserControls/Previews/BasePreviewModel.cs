@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Buffers;
 using System.IO;
 using System.Text;
 using Files.App.ViewModels.Properties;
@@ -43,19 +44,40 @@ namespace Files.App.ViewModels.Previews
 			return temp.LoadAsync();
 		}
 
-		public static async Task<string> ReadFileAsTextAsync(BaseStorageFile file, int maxLength = 10 * 1024 * 1024)
+		public static async Task<string> ReadFileAsTextAsync(BaseStorageFile file)
 		{
+			using var inputStream = await file.OpenReadAsync()
+				?? throw new IOException("The file could not be opened for reading.");
+			using var buffer = new MemoryStream();
+			await inputStream.AsStreamForRead().CopyToAsync(buffer);
+
 			try
 			{
-				return await file.ReadTextAsync(maxLength, new UTF8Encoding(false, true));
+				return Decode(new UTF8Encoding(false, true));
 			}
 			catch (DecoderFallbackException)
 			{
 				// Text with more invalid bytes than valid UTF-8 characters is read with the system code page, otherwise only the invalid bytes are replaced
-				var text = await file.ReadTextAsync(maxLength);
-				return text.Count(c => c is '\uFFFD') > text.Count(c => c > 127 && c is not '\uFFFD')
-					? await file.ReadTextAsync(maxLength, Encoding.GetEncoding(0))
-					: text;
+				int invalid = 0, valid = 0;
+				var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+				while (bytes.IndexOfAnyExceptInRange((byte)0, (byte)127) is >= 0 and var index)
+				{
+					if (Rune.DecodeFromUtf8(bytes[index..], out _, out var consumed) is OperationStatus.Done)
+						valid++;
+					else
+						invalid++;
+
+					bytes = bytes[(index + consumed)..];
+				}
+
+				return Decode(invalid > valid ? Encoding.GetEncoding(0) : Encoding.UTF8);
+			}
+
+			string Decode(Encoding encoding)
+			{
+				buffer.Position = 0;
+				using var reader = new StreamReader(buffer, encoding, true, leaveOpen: true);
+				return reader.ReadToEnd();
 			}
 		}
 
