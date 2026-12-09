@@ -3105,15 +3105,13 @@ namespace Files.App.ViewModels
 				CancelIoEx(hWatchDir, IntPtr.Zero);
 				CloseHandle(hWatchDir);
 			});
-
-			var cancellationToken = watcherCTS.Token;
-			_ = Task.Run(() => QueueItemsAddedWhileLoading(path, cancellationToken));
 		}
 
-		// The watcher starts after the enumeration, so items added in between raise no notification
-		private void QueueItemsAddedWhileLoading(string path, CancellationToken cancellationToken)
+		// Changes made while the folder was loading or that overflowed the watcher's buffer raise no notification
+		private void QueueLostChanges(string path)
 		{
 			const uint FILE_ACTION_ADDED = 0x00000001;
+			const uint FILE_ACTION_REMOVED = 0x00000002;
 
 			// A slow share shouldn't be listed a second time
 			if (DriveHelpers.IsNetworkPath(path))
@@ -3124,36 +3122,11 @@ namespace Files.App.ViewModels
 				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 				var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
-				var addedPaths = new DirectoryInfo(path)
+				var currentPaths = new DirectoryInfo(path)
 					.EnumerateFileSystemInfos()
 					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
 					.Select(x => Path.Combine(path, x.Name))
-					.Where(x => !loadedPaths.Contains(x))
-					.ToList();
-
-				if (addedPaths.Count == 0 || cancellationToken.IsCancellationRequested)
-					return;
-
-				foreach (var addedPath in addedPaths)
-					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
-
-				operationEvent.Set();
-			}, App.Logger);
-		}
-
-		private void QueueLostChanges(string path)
-		{
-			const uint FILE_ACTION_ADDED = 0x00000001;
-			const uint FILE_ACTION_REMOVED = 0x00000002;
-
-			// A slow share shouldn't be listed again
-			if (DriveHelpers.IsNetworkPath(path))
-				return;
-
-			SafetyExtensions.IgnoreExceptions(() =>
-			{
-				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-				var currentPaths = Directory.EnumerateFileSystemEntries(path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+					.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 				foreach (var addedPath in currentPaths.Except(loadedPaths))
 					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
