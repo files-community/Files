@@ -453,8 +453,8 @@ namespace Files.App.Services
 
 				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
 
-				// A wrong password fails at the first bytes of compressed data, so the rest isn't read. Stored data only fails its checksum at the end
-				stream = new(encryptedFile.Method.Contains("LZMA2") || encryptedFile.Method.Contains("Deflate") ? 1024 * 1024 : long.MaxValue);
+				// A wrong password fails at the first bytes of compressed data, or before them in a RAR5 archive with a password check value, so the rest isn't read. Other stored data only fails its checksum at the end
+				stream = new(encryptedFile.Method.Contains("LZMA2") || encryptedFile.Method.Contains("Deflate") || RegexHelpers.Rar5PasswordCheck().IsMatch(encryptedFile.Method) ? 1024 * 1024 : long.MaxValue);
 
 				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
 				return true;
@@ -540,8 +540,17 @@ namespace Files.App.Services
 					? new SevenZipExtractor(archive.Path)
 					: new SevenZipExtractor(archive.Path, password);
 
-				// Force to load archive (1665013614u)
-				return extractor.ArchiveFileData is null ? null : extractor;
+				try
+				{
+					// Force to load archive (1665013614u)
+					return extractor.ArchiveFileData is null ? null : extractor;
+				}
+				catch
+				{
+					// An archive that can't be opened would stay locked
+					extractor.Dispose();
+					throw;
+				}
 			});
 		}
 	}
