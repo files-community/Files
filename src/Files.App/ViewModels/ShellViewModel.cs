@@ -818,6 +818,24 @@ namespace Files.App.ViewModels
 			await ApplyFilesAndFoldersChangesAsync();
 		}
 
+		public async Task CalculateFolderSizeAsync(ListedItem item, CancellationToken cancellationToken = default)
+		{
+			item.IsCalculatingSize = true;
+			var updateTask = Task.Run(() => folderSizeProvider.UpdateAsync(item.ItemPath!, cancellationToken));
+
+			try
+			{
+				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
+					item.ShowCalculatingText = true;
+				await updateTask;
+			}
+			finally
+			{
+				item.ShowCalculatingText = false;
+				item.IsCalculatingSize = false;
+			}
+		}
+
 		private async void FolderSizeProvider_SizeChanged(object? sender, Services.SizeProvider.SizeChangedEventArgs e)
 		{
 			try

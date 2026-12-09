@@ -1,7 +1,6 @@
 ﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
-using Files.App.Services.SizeProvider;
 using Windows.Storage;
 
 namespace Files.App.Actions
@@ -10,7 +9,6 @@ namespace Files.App.Actions
 	internal sealed partial class CalculateFolderSizeAction : ObservableObject, IAction
 	{
 		private readonly IContentPageContext context = Ioc.Default.GetRequiredService<IContentPageContext>();
-		private readonly ISizeProvider sizeProvider = Ioc.Default.GetRequiredService<ISizeProvider>();
 
 		public string Label
 			=> Strings.CalculateFolderSize.GetLocalizedResource();
@@ -22,7 +20,7 @@ namespace Files.App.Actions
 			=> ActionCategory.FileSystem;
 
 		public bool IsExecutable
-			=> context.PageType is not ContentPageTypes.Home and not ContentPageTypes.None;
+			=> context.PageType is ContentPageTypes.Folder or ContentPageTypes.Library or ContentPageTypes.CloudDrive or ContentPageTypes.RecycleBin or ContentPageTypes.SearchResults;
 
 		public CalculateFolderSizeAction()
 		{
@@ -35,9 +33,8 @@ namespace Files.App.Actions
 				return;
 
 			// Every folder in the current folder, whatever is selected
-			var paths = viewModel.FilesAndFolders.ToList()
+			var folders = viewModel.FilesAndFolders.ToList()
 				.Where(x => x.PrimaryItemAttribute is StorageItemTypes.Folder && !x.IsArchive && !x.IsShortcut)
-				.Select(x => x.ItemPath)
 				.ToList();
 
 			// Leaving the location stops the calculation
@@ -47,11 +44,8 @@ namespace Files.App.Actions
 
 			try
 			{
-				await Task.Run(async () =>
-				{
-					foreach (var path in paths.TakeWhile(_ => !cts.IsCancellationRequested))
-						await sizeProvider.UpdateAsync(path!, cts.Token);
-				});
+				foreach (var folder in folders.TakeWhile(_ => !cts.IsCancellationRequested))
+					await viewModel.CalculateFolderSizeAsync(folder, cts.Token);
 			}
 			finally
 			{
