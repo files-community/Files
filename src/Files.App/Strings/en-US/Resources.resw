@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Not calculated</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calculate folder sizes</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calculate the size of the selected folders or of all folders in the current location</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>View size</value>
   </data>
