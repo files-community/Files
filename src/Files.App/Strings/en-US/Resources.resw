@@ -1215,7 +1215,7 @@
     <value>Calculate folder sizes</value>
   </data>
   <data name="CalculateFolderSizeDescription" xml:space="preserve">
-    <value>Calculate the size of the selected folders or of all folders in the current location</value>
+    <value>Calculate the size of all folders in the current folder</value>
   </data>
   <data name="ViewSize" xml:space="preserve">
     <value>View size</value>

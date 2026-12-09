@@ -34,9 +34,8 @@ namespace Files.App.Actions
 			if (context.ShellPage?.ShellViewModel is not { } viewModel)
 				return;
 
-			// The selected folders, or every folder in the location when nothing is selected
-			var items = context.HasSelection ? context.SelectedItems : viewModel.FilesAndFolders.ToList();
-			var paths = items
+			// Every folder in the current folder, whatever is selected
+			var paths = viewModel.FilesAndFolders.ToList()
 				.Where(x => x.PrimaryItemAttribute is StorageItemTypes.Folder && !x.IsArchive && !x.IsShortcut)
 				.Select(x => x.ItemPath)
 				.ToList();
