@@ -315,6 +315,13 @@ namespace Files.App.Server
 
 							break;
 						}
+					case PInvoke.WM_ENDSESSION when wParam.Value != 0 && (lParam.Value & 0x1 /*ENDSESSION_CLOSEAPP*/) != 0:
+						{
+							// The package is being updated or removed, so the server must not keep running
+							OnQuitClicked();
+
+							break;
+						}
 					case PInvoke.WM_DESTROY:
 						{
 							DeleteNotifyIcon();
