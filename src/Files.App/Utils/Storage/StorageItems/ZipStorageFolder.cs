@@ -23,6 +23,8 @@ namespace Files.App.Utils.Storage
 	{
 		private readonly string containerPath;
 		private BaseStorageFile? backingFile;
+		private IReadOnlyList<IStorageItem>? pagedItems;
+		private ArchiveFileInfo? listedEntry;
 
 		private Encoding? _currentEncoding;
 
@@ -185,6 +187,10 @@ namespace Files.App.Utils.Storage
 
 		private async Task<BaseBasicProperties> GetBasicProperties()
 		{
+			// A folder that was listed already knows its own entry, which is empty if the archive has none
+			if (listedEntry is { } ownEntry)
+				return ownEntry.FileName is null ? new BaseBasicProperties() : new ZipFolderBasicProperties(ownEntry);
+
 			using SevenZipExtractor? zipFile = await OpenZipFileAsync();
 			if (zipFile is null || zipFile.ArchiveFileData is null)
 			{
@@ -356,6 +362,7 @@ namespace Files.App.Utils.Storage
 				}
 				//zipFile.IsStreamOwner = true;
 				var items = new List<IStorageItem>();
+				var itemsByPath = new Dictionary<string, IStorageItem>();
 				foreach (var entry in zipFile.GetArchiveFileData(containerPath)) // Returns all items recursively
 				{
 					string winPath = System.IO.Path.Combine(System.IO.Path.GetFullPath(containerPath), entry.FileName);
@@ -367,18 +374,24 @@ namespace Files.App.Utils.Storage
 							if (entry.IsDirectory || split.Length > 1) // Not all folders have a ZipEntry
 							{
 								var itemPath = System.IO.Path.Combine(Path, split[0]);
-								if (!items.Any(x => x.Path == itemPath))
+								if (!itemsByPath.TryGetValue(itemPath, out var item))
 								{
-									var folder = new ZipStorageFolder(itemPath, containerPath, entry, backingFile);
+									var folder = new ZipStorageFolder(itemPath, containerPath, entry, backingFile) { listedEntry = default(ArchiveFileInfo) };
 									((IPasswordProtectedItem)folder).CopyFrom(this);
+									itemsByPath.Add(itemPath, item = folder);
 									items.Add(folder);
 								}
+
+								// Folders without an entry of their own keep the empty one
+								if (item is ZipStorageFolder { listedEntry.FileName: null } listedFolder && System.IO.Path.Combine(containerPath, entry.FileName) == itemPath)
+									listedFolder.listedEntry = entry;
 							}
 							else
 							{
 								var file = new ZipStorageFile(winPath, containerPath, entry, backingFile);
 								((IPasswordProtectedItem)file).CopyFrom(this);
 								file.CurrentEncoding = CurrentEncoding;
+								itemsByPath.TryAdd(winPath, file);
 								items.Add(file);
 							}
 						}
@@ -400,6 +413,7 @@ namespace Files.App.Utils.Storage
 					zipFile.Password = Password;
 
 				var items = new List<IStorageItem>();
+				var itemPaths = new HashSet<string>();
 				var dirPrefix = Path.WithEnding("\\");
 
 				foreach (ZipEntry entry in zipFile)
@@ -415,7 +429,7 @@ namespace Files.App.Utils.Storage
 					if (entry.IsDirectory || split.Length > 1) // Not all folders have a ZipEntry
 					{
 						var itemPath = System.IO.Path.Combine(Path, split[0]);
-						if (!items.Any(x => x.Path == itemPath))
+						if (itemPaths.Add(itemPath))
 						{
 							var folder = new ZipStorageFolder(itemPath, containerPath, backingFile);
 							((IPasswordProtectedItem)folder).CopyFrom(this);
@@ -427,6 +441,7 @@ namespace Files.App.Utils.Storage
 						var file = new ZipStorageFile(winPath, containerPath, backingFile);
 						((IPasswordProtectedItem)file).CopyFrom(this);
 						file.CurrentEncoding = CurrentEncoding;
+						itemPaths.Add(winPath);
 						items.Add(file);
 					}
 
@@ -438,9 +453,15 @@ namespace Files.App.Utils.Storage
 		public override IAsyncOperation<IReadOnlyList<IStorageItem>?> GetItemsAsync(uint startIndex, uint maxItemsToRetrieve)
 			=> AsyncInfo.Run<IReadOnlyList<IStorageItem>?>(async (cancellationToken) =>
 			{
-				var items = await GetItemsAsync()
-					?? throw new InvalidDataException($"The archive '{containerPath}' could not be read.");
-				return items.Skip((int)startIndex).Take((int)maxItemsToRetrieve).ToList();
+				// Later pages are taken from the list that was read for the first page
+				if (startIndex == 0 || pagedItems is null)
+					pagedItems = await GetItemsAsync()
+						?? throw new InvalidDataException($"The archive '{containerPath}' could not be read.");
+				var page = pagedItems.Skip((int)startIndex).Take((int)maxItemsToRetrieve).ToList();
+				if (page.Count == 0)
+					pagedItems = null;
+
+				return page;
 			});
 
 		public override IAsyncOperation<BaseStorageFile?> GetFileAsync(string name)

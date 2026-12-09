@@ -20,6 +20,7 @@ namespace Files.App.Utils.Storage
 	{
 		private readonly string containerPath;
 		private readonly BaseStorageFile? backingFile;
+		private readonly ArchiveFileInfo? entry;
 
 		public override string Path { get; }
 		public override string Name { get; }
@@ -64,7 +65,10 @@ namespace Files.App.Utils.Storage
 		public ZipStorageFile(string path, string containerPath, BaseStorageFile? backingFile) : this(path, containerPath)
 			=> this.backingFile = backingFile;
 		public ZipStorageFile(string path, string containerPath, ArchiveFileInfo entry) : this(path, containerPath)
-			=> DateCreated = entry.CreationTime == DateTime.MinValue ? DateTimeOffset.MinValue : entry.CreationTime;
+		{
+			this.entry = entry;
+			DateCreated = entry.CreationTime == DateTime.MinValue ? DateTimeOffset.MinValue : entry.CreationTime;
+		}
 		public ZipStorageFile(string path, string containerPath, ArchiveFileInfo entry, BaseStorageFile? backingFile) : this(path, containerPath, entry)
 			=> this.backingFile = backingFile;
 
@@ -674,6 +678,10 @@ namespace Files.App.Utils.Storage
 
 		private async Task<BaseBasicProperties> GetBasicProperties()
 		{
+			// The entry the file was listed from already has its properties
+			if (this.entry is { } listedEntry)
+				return new ZipFileBasicProperties(listedEntry);
+
 			using SevenZipExtractor? zipFile = await OpenZipFileAsync();
 			if (zipFile is null || zipFile.ArchiveFileData is null)
 			{
