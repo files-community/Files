@@ -147,7 +147,8 @@ namespace Files.App.Views
 				Content = content,
 				PrimaryButtonText = resetText.ToLocalized(),
 				SecondaryButtonText = openText.ToLocalized(),
-				CloseButtonText = Strings.Quit.ToLocalized()
+				CloseButtonText = Strings.CloseApp.ToLocalized(),
+				DefaultButton = ContentDialogButton.Secondary
 			};
 
 			var result = await SetContentDialogRoot(invalidSettingsPrompt).TryShowAsync();
