@@ -438,6 +438,7 @@ namespace Files.App.Services
 		/// <inheritdoc/>
 		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password)
 		{
+			PasswordCheckStream? stream = null;
 			try
 			{
 				// An archive with encrypted names can't be opened with a wrong password
@@ -450,7 +451,16 @@ namespace Files.App.Services
 				if (!encryptedFiles.Any())
 					return true;
 
-				await zipFile.ExtractFileAsync((zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size)).Index, Stream.Null);
+				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
+
+				// A wrong password fails at the first bytes of compressed data, so the rest isn't read. Stored data only fails its checksum at the end
+				stream = new(encryptedFile.Method.Contains("LZMA2") || encryptedFile.Method.Contains("Deflate") ? 1024 * 1024 : long.MaxValue);
+
+				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
+				return true;
+			}
+			catch (Exception) when (stream is { IsLimitReached: true })
+			{
 				return true;
 			}
 			catch (Exception)
@@ -533,6 +543,23 @@ namespace Files.App.Services
 				// Force to load archive (1665013614u)
 				return extractor.ArchiveFileData is null ? null : extractor;
 			});
+		}
+	}
+
+	// Discards what is written and stops the extraction at the limit
+	internal sealed partial class PasswordCheckStream(long limit) : MemoryStream
+	{
+		private long length;
+
+		public bool IsLimitReached { get; private set; }
+
+		public override void Write(byte[] buffer, int offset, int count)
+		{
+			if ((length += count) >= limit)
+			{
+				IsLimitReached = true;
+				throw new OperationCanceledException();
+			}
 		}
 	}
 }
