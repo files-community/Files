@@ -393,6 +393,13 @@ namespace Files.App.Helpers
 			return windowsList;
 		}
 
+		private static unsafe bool IsCurrentProcessWindow(HWND hWnd)
+		{
+			uint processId = 0;
+			PInvoke.GetWindowThreadProcessId(hWnd, &processId);
+			return processId == Environment.ProcessId;
+		}
+
 		public static void BringToForeground(IEnumerable<HWND> currentWindows)
 		{
 			CancellationTokenSource cts = new CancellationTokenSource();
@@ -404,7 +411,7 @@ namespace Files.App.Helpers
 				{
 					await Task.Delay(500);
 
-					var newWindows = GetDesktopWindows().Except(currentWindows).Where(x => PInvoke.IsWindowVisible(x) && !PInvoke.IsIconic(x));
+					var newWindows = GetDesktopWindows().Except(currentWindows).Where(x => PInvoke.IsWindowVisible(x) && !PInvoke.IsIconic(x) && !IsCurrentProcessWindow(x));
 					if (newWindows.Any())
 					{
 						foreach (var newWindow in newWindows)
