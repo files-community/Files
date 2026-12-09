@@ -169,7 +169,15 @@ namespace Files.App.Views.Layouts
 
 		protected override void ItemManipulationModel_ScrollIntoViewInvoked(object? sender, ListedItem e)
 		{
-			FileList.ScrollIntoView(e);
+			ScrollToTop(e);
+		}
+
+		// The row is loaded first, since the position of rows that aren't loaded is only estimated, and is then moved to the top
+		private void ScrollToTop(ListedItem item)
+		{
+			FileList.ScrollIntoView(item);
+			FileList.UpdateLayout();
+			(FileList.ContainerFromItem(item) as ListViewItem)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0, AnimationDesired = false });
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
@@ -183,7 +191,7 @@ namespace Files.App.Views.Layouts
 		{
 			if (SelectedItems?.Any() ?? false)
 			{
-				FileList.ScrollIntoView(SelectedItems.Last());
+				ScrollToTop(SelectedItems.Last());
 				(FileList.ContainerFromItem(SelectedItems.Last()) as ListViewItem)?.Focus(FocusState.Keyboard);
 			}
 		}
