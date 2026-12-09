@@ -13,7 +13,6 @@ using System.IO;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
-using Windows.Win32;
 using WinRT;
 using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 
@@ -404,18 +403,9 @@ namespace Files.App.Views.Layouts
 			if (e.AddedItems.Count > 0)
 				columnsOwner?.HandleSelectionChange(this);
 
-			doubleClickTimer.Stop();
-
 			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
 			{
 				TryOpenSelectedFolder();
-			}
-			else if (SelectedItems?.Count == 1
-				&& SelectedItem?.PrimaryItemAttribute is StorageItemTypes.File
-				&& !isDraggingSelectionRectangle)
-			{
-				// A double click may follow, so the other columns are closed after the debounce
-				CheckDoubleClick(SelectedItem);
 			}
 			else if (SelectedItems?.Count > 1
 				|| SelectedItem?.PrimaryItemAttribute is StorageItemTypes.File
@@ -488,7 +478,7 @@ namespace Files.App.Views.Layouts
 			var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage)
 				? associatedColumnShellPage.ColumnParams!.Column
 				: 0;
-			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBlades(currentBladeIndex);
+			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBladesInPlace(currentBladeIndex);
 			ClearOpenedFolderSelectionIndicator();
 		}
 
@@ -733,7 +723,7 @@ namespace Files.App.Views.Layouts
 
 				doubleClickTimer.Stop();
 			},
-			TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()));
+			TimeSpan.FromMilliseconds(200));
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Grid))]
