@@ -22,9 +22,21 @@ namespace Files.App.Dialogs
 			set => DataContext = value;
 		}
 
+		private CancellationTokenSource? passwordCheckCancellation;
+
 		public DecompressArchiveDialog()
 		{
 			InitializeComponent();
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(Button))]
+		protected override void OnApplyTemplate()
+		{
+			base.OnApplyTemplate();
+
+			// The dialog doesn't respond to its buttons while the password is checked
+			if (GetTemplateChild("SecondaryButton") is Button cancelButton)
+				cancelButton.Click += (_, _) => passwordCheckCancellation?.Cancel();
 		}
 
 		private async void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -35,24 +47,29 @@ namespace Files.App.Dialogs
 			// The dialog stays open until the password opens the archive, so nothing is extracted with a wrong one
 			var password = new DisposableArray(Encoding.UTF8.GetBytes(Password.Password));
 			var deferral = args.GetDeferral();
+			using var cancellation = passwordCheckCancellation = new CancellationTokenSource();
 			ViewModel.IsWrongPassword = false;
 			try
 			{
-				if (await ViewModel.IsPasswordCorrectAsync(password))
+				if (await ViewModel.IsPasswordCorrectAsync(password, cancellation.Token) && !cancellation.IsCancellationRequested)
 				{
 					ViewModel.PrimaryButtonClickCommand.Execute(password);
 				}
 				else
 				{
 					args.Cancel = true;
-					ViewModel.IsWrongPassword = true;
+					ViewModel.IsWrongPassword = !cancellation.IsCancellationRequested;
 					password.Dispose();
 				}
 			}
 			finally
 			{
+				passwordCheckCancellation = null;
 				deferral.Complete();
 			}
+
+			if (cancellation.IsCancellationRequested)
+				Hide();
 		}
 
 		private void DestinationFolderPath_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
