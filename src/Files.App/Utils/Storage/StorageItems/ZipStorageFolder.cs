@@ -95,32 +95,20 @@ namespace Files.App.Utils.Storage
 
 		public static string? GetContainerPath(string path)
 		{
-			if (!FileExtensionHelpers.IsBrowsableZipFile(path, out var ext))
-				return null;
+			// The archive is the first part of the path that has an archive extension and isn't a folder
+			for (var end = path.IndexOf('\\'); ; end = path.IndexOf('\\', end + 1))
+			{
+				var part = end is -1 ? path : path[..end];
+				if (FileExtensionHelpers.IsBrowsableZipFile(part, out _) && !IO.Directory.Exists(part))
+					return part;
 
-			var marker = path.IndexOf(ext, StringComparison.OrdinalIgnoreCase);
-			if (marker is -1)
-				return null;
-
-			return path.Substring(0, marker + ext.Length);
+				if (end is -1)
+					return null;
+			}
 		}
 
 		public static bool IsZipPath([NotNullWhen(true)] string? path, bool includeRoot = true)
-		{
-			if (path is null || !FileExtensionHelpers.IsBrowsableZipFile(path, out var ext))
-			{
-				return false;
-			}
-			var marker = path.IndexOf(ext, StringComparison.OrdinalIgnoreCase);
-			if (marker is -1)
-			{
-				return false;
-			}
-			marker += ext.Length;
-			// If IO.Path.Exists returns true, it is not a zip path but a normal directory path that contains ".zip".
-			return (marker == path.Length && includeRoot && !IO.Path.Exists(path + "\\"))
-				|| (marker < path.Length && path[marker] is '\\' && !IO.Path.Exists(path));
-		}
+			=> path is not null && GetContainerPath(path) is { } containerPath && (includeRoot || containerPath.Length < path.Length);
 
 		public async Task<long> GetUncompressedSize()
 		{
