@@ -132,8 +132,11 @@ namespace Files.App.Views
 				return;
 
 			var names = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
-			if (await ShowInvalidSettingsPromptAsync(Strings.InvalidSettings, names, Strings.ResetInvalidSettings, Strings.OpenSettingsFile, Constants.LocalSettings.UserSettingsFileName))
-				BaseJsonSettings.ResetInvalidValues();
+			if (await ShowInvalidSettingsPromptAsync(Strings.InvalidSettings, names, Strings.ResetAllSettings, Strings.OpenSettingsFile, Constants.LocalSettings.UserSettingsFileName))
+			{
+				Server.SettingsService.ResetSettings(Constants.LocalSettings.UserSettingsFileName);
+				BaseJsonSettings.InvalidValues.Clear();
+			}
 		}
 
 		private async Task<bool> ShowInvalidSettingsPromptAsync(string title, string? content, string resetText, string openText, string fileName)

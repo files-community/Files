@@ -190,7 +190,14 @@ internal sealed class SettingsStore
 
 	internal bool Import(SettingsValue[] properties) => Replace(SettingsValueCodec.DecodeObject(properties));
 
-	internal bool Reset() => Replace([]);
+	// What the file held is kept next to it
+	internal bool Reset()
+	{
+		if (File.Exists(path))
+			File.Copy(path, path + ".bak", true);
+
+		return Replace([]);
+	}
 
 	private bool Replace(Dictionary<string, JsonElement> replacement)
 	{
@@ -269,10 +276,6 @@ internal sealed class SettingsStore
 					}
 					return;
 				}
-
-				// What the file held is kept next to it
-				if (error is not null)
-					File.Copy(path, path + ".bak", true);
 
 				ApplyChanges(data, batch, replace);
 				WriteFile(data);

@@ -37,14 +37,6 @@ namespace Files.App.Utils.Serialization
 		/// </summary>
 		public static ConcurrentDictionary<string, (BaseJsonSettings Settings, long Value)> InvalidValues { get; } = [];
 
-		public static void ResetInvalidValues()
-		{
-			foreach (var (name, (settings, _)) in InvalidValues)
-				settings.JsonSettingsDatabase?.RemoveKey(name);
-
-			InvalidValues.Clear();
-		}
-
 		public event EventHandler<SettingChangedEventArgs>? OnSettingChangedEvent;
 
 		public virtual bool FlushSettings()
