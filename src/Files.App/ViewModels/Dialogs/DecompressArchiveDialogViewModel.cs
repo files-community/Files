@@ -111,8 +111,8 @@ namespace Files.App.ViewModels.Dialogs
 			set => SetProperty(ref isWrongPassword, value);
 		}
 
-		public Task<bool> IsPasswordCorrectAsync(DisposableArray password)
-			=> Ioc.Default.GetRequiredService<IStorageArchiveService>().IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password));
+		public Task<bool> IsPasswordCorrectAsync(DisposableArray password, CancellationToken cancellationToken)
+			=> Ioc.Default.GetRequiredService<IStorageArchiveService>().IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password), cancellationToken);
 
 		public EncodingItem[] EncodingOptions { get; set; } = EncodingItem.Defaults;
 

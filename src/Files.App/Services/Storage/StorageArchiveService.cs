@@ -436,7 +436,7 @@ namespace Files.App.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password)
+		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, CancellationToken cancellationToken = default)
 		{
 			PasswordCheckStream? stream = null;
 			try
@@ -454,7 +454,7 @@ namespace Files.App.Services
 				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
 
 				// A wrong password fails at the first bytes of compressed data, or before them in a RAR5 archive with a password check value, so the rest isn't read. Other stored data only fails its checksum at the end
-				stream = new(encryptedFile.Method.Contains("LZMA2") || encryptedFile.Method.Contains("Deflate") || RegexHelpers.Rar5PasswordCheck().IsMatch(encryptedFile.Method) ? 1024 * 1024 : long.MaxValue);
+				stream = new(encryptedFile.Method.Contains("LZMA2") || encryptedFile.Method.Contains("Deflate") || RegexHelpers.Rar5PasswordCheck().IsMatch(encryptedFile.Method) ? 1024 * 1024 : long.MaxValue, cancellationToken);
 
 				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
 				return true;
@@ -555,8 +555,8 @@ namespace Files.App.Services
 		}
 	}
 
-	// Discards what is written and stops the extraction at the limit
-	internal sealed partial class PasswordCheckStream(long limit) : MemoryStream
+	// Discards what is written and stops the extraction at the limit or when it is canceled
+	internal sealed partial class PasswordCheckStream(long limit, CancellationToken cancellationToken) : MemoryStream
 	{
 		private long length;
 
@@ -564,6 +564,8 @@ namespace Files.App.Services
 
 		public override void Write(byte[] buffer, int offset, int count)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
+
 			if ((length += count) >= limit)
 			{
 				IsLimitReached = true;
