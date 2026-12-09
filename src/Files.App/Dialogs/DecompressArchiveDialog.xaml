@@ -82,6 +82,13 @@
 					VerticalAlignment="Stretch"
 					PlaceholderText="{helpers:ResourceString Name=Password}" />
 
+				<TextBlock
+					x:Name="WrongPasswordMessage"
+					Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+					Text="{helpers:ResourceString Name=CredentialDialogIncorrectPassword}"
+					TextWrapping="Wrap"
+					Visibility="{x:Bind ViewModel.IsWrongPassword, Mode=OneWay}" />
+
 			</StackPanel>
 
 			<!--  Encoding  -->
