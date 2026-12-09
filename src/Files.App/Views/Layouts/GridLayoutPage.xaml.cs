@@ -197,6 +197,8 @@ namespace Files.App.Views.Layouts
 				ContentScroller?.ChangeView(0, null, null, true);
 			else
 				ContentScroller?.ChangeView(null, 0, null, true);
+
+			ResetKeyboardFocusPosition();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
@@ -515,6 +517,7 @@ namespace Files.App.Views.Layouts
 			IsRenamingItem = true;
 
 			renameTextBox = activeTextBox;
+			WatchRenameContainer();
 			if (guardRenameFromDoubleClick)
 				DeferRenameTextBoxHitTesting(activeTextBox);
 		}
@@ -536,7 +539,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		protected override void EndRename(TextBox textBox)
 		{
-			GridViewItem? gridViewItem = FileList.ContainerFromItem(RenamingItem) as GridViewItem;
+			GridViewItem? gridViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as GridViewItem;
 
 			if (textBox is null || gridViewItem is null)
 			{
@@ -555,12 +558,8 @@ namespace Files.App.Views.Layouts
 					if (popup is not null)
 						popup.IsOpen = false;
 
-					if (textBlock is not null)
-					{
-						var item = textBlock.DataContext as ListedItem
-							?? throw new InvalidOperationException("The renamed item is not available.");
+					if (textBlock?.DataContext is ListedItem item)
 						textBlock.Opacity = item.Opacity;
-					}
 				}
 				else if (layoutMode is FolderLayoutModes.CardsView or FolderLayoutModes.ListView)
 				{
@@ -650,9 +649,9 @@ namespace Files.App.Views.Layouts
 				// Unfocus the ListView so keyboard shortcut can be handled (alt + shift + "+")
 				Focus(FocusState.Pointer);
 			}
-			else if (e.Key == VirtualKey.Up || e.Key == VirtualKey.Down)
+			else if (e.Key == VirtualKey.Up || e.Key == VirtualKey.Down || FileList.Items.Count == 1 && (e.Key == VirtualKey.Left || e.Key == VirtualKey.Right))
 			{
-				// If list has only one item, select it on arrow down/up (#5681)
+				// If list has only one item, select it on any arrow key (#5681)
 				if (IsItemSelected)
 					return;
 
@@ -800,7 +799,7 @@ namespace Files.App.Views.Layouts
 				 (item.PrimaryItemAttribute == StorageItemTypes.Folder && !UserSettingsService.FoldersSettingsService.OpenFoldersWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType))))
 				await Commands.OpenItem.ExecuteAsync();
 			else if (item is null && UserSettingsService.FoldersSettingsService.DoubleClickToGoUp)
-				await Commands.NavigateUp.ExecuteAsync();
+				ParentShellPageInstance?.Up_Click();
 
 			ResetRenameDoubleClick();
 		}

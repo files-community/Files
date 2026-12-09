@@ -706,6 +706,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 
 			var currentPath = PathComponents.LastOrDefault()?.Path;
+			path = FtpHelpers.ExtractCredentials(path);
 			var isFtp = FtpHelpers.IsFtpPath(path);
 			var normalizedInput = NormalizePathInput(path, isFtp);
 			if (currentPath is not null && currentPath.Equals(normalizedInput, StringComparison.OrdinalIgnoreCase) ||
@@ -734,6 +735,15 @@ namespace Files.App.ViewModels.UserControls
 			{
 				SavePathToHistory("Settings");
 				shellPage.NavigateToSettings();
+			}
+			else if (ShellHelpers.TryGetShellPathFromName(normalizedInput, out var shellPath))
+			{
+				if (shellPath.Equals(shellViewModel.WorkingDirectory, StringComparison.OrdinalIgnoreCase) &&
+					!shellViewModel.IsSearchResults)
+					return true;
+
+				SavePathToHistory(shellPath);
+				shellPage.NavigateToPath(shellPath);
 			}
 			else
 			{
@@ -792,8 +802,7 @@ namespace Files.App.ViewModels.UserControls
 							shellPage.CurrentPageType == typeof(HomePage)
 								? Constants.UserEnvironmentPaths.HomePath
 								: shellViewModel.WorkingDirectory;
-						var pathText = PathText
-							?? throw new InvalidOperationException("The navigation path has not been initialized.");
+						var pathText = PathText ?? path;
 
 						if (await LaunchApplicationFromPath(pathText, workingDir))
 							return true;
@@ -931,9 +940,7 @@ namespace Files.App.ViewModels.UserControls
 					flyoutItem.Click += (sender, args) =>
 					{
 						// Navigate to the directory
-						var shellPage = ContentPageContext.ShellPage
-							?? throw new InvalidOperationException("The current shell page is not available.");
-						shellPage.NavigateToPath(childPath);
+						ContentPageContext.ShellPage?.NavigateToPath(childPath);
 					};
 				}
 
@@ -1004,6 +1011,9 @@ namespace Files.App.ViewModels.UserControls
 
 		private static string NormalizePathInput(string currentInput, bool isFtp)
 		{
+			if (currentInput.StartsWith(CommandLineParser.PowerShellFileSystemPrefix, StringComparison.OrdinalIgnoreCase))
+				currentInput = currentInput[CommandLineParser.PowerShellFileSystemPrefix.Length..];
+
 			if (currentInput.Contains('/') && !isFtp)
 				currentInput = currentInput.Replace('/', '\\');
 
@@ -1202,12 +1212,17 @@ namespace Files.App.ViewModels.UserControls
 
 				// If the current input is special, populate navigation history instead.
 				if (string.IsNullOrWhiteSpace(pathText) ||
-					pathText is "Home" or "ReleaseNotes" or "Settings")
+					pathText is "Home" or "ReleaseNotes" or "Settings" ||
+					ShellHelpers.TryGetShellPathFromName(pathText, out _))
 				{
 					// Load previously entered path
 					if (UserSettingsService.GeneralSettingsService.PathHistoryList is { } pathHistoryList)
 					{
-						newSuggestions.AddRange(pathHistoryList.Select(x => new OmnibarPathModeSuggestionModel(x, x)));
+						newSuggestions.AddRange(pathHistoryList.Select(x =>
+						{
+							var name = ShellHelpers.IsSupportedShellPath(x) ? ShellHelpers.GetShellNameFromPath(x) : x;
+							return new OmnibarPathModeSuggestionModel(name, name);
+						}));
 					}
 				}
 				else if (FolderAliasHelpers.IsAliasQuery(pathText))

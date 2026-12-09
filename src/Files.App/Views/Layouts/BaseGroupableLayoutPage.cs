@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System.Runtime.InteropServices;
 using Windows.System;
 using Windows.UI.Core;
@@ -184,6 +185,25 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		// Makes the arrow keys start from the first item instead of the position focused in the previous folder
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		protected void ResetKeyboardFocusPosition()
+		{
+			if (XamlRoot is null)
+				return;
+
+			var focusedElement = FocusManager.GetFocusedElement(XamlRoot);
+			var isFileListFocused = ReferenceEquals(focusedElement, ListViewBase) || focusedElement is SelectorItem focusedItem && ListViewBase.IndexFromContainer(focusedItem) >= 0;
+			if (!isFileListFocused || ListViewBase.SelectedItems.Count > 0 || ListViewBase.ContainerFromIndex(0) is not SelectorItem firstItem)
+				return;
+
+			// The list only updates its position when the focus actually moves
+			if (ReferenceEquals(focusedElement, firstItem))
+				(ListViewBase.ContainerFromIndex(1) as SelectorItem)?.Focus(FocusState.Programmatic);
+
+			firstItem.Focus(FocusState.Programmatic);
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		protected virtual void ItemManipulationModel_FocusFileListInvoked(object? sender, EventArgs e)
 		{
@@ -330,6 +350,7 @@ namespace Files.App.Views.Layouts
 			IsRenamingItem = true;
 
 			renameTextBox = textBox;
+			WatchRenameContainer();
 			if (guardRenameFromDoubleClick)
 				DeferRenameTextBoxHitTesting(textBox);
 		}
@@ -345,6 +366,38 @@ namespace Files.App.Views.Layouts
 		protected void CancelRenameOnDoubleClick(ListedItem? item)
 		{
 			if (item is null || item != RenamingItem || renameTextBox is null || !IsRenameDoubleClickGuardActive)
+				return;
+
+			renameTextBox.LostFocus -= RenameTextBox_LostFocus;
+			renameTextBox.Text = OldItemName;
+			EndRename(renameTextBox);
+		}
+
+		// Finds the row hosting the rename text box when the renamed item no longer has one
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		protected static SelectorItem? FindRenameContainer(TextBox? textBox)
+		{
+			DependencyObject? element = textBox;
+			while (element is not null and not SelectorItem)
+				element = (element as FrameworkElement)?.Parent ?? VisualTreeHelper.GetParent(element);
+
+			return element as SelectorItem;
+		}
+
+		protected void WatchRenameContainer()
+		{
+			ListViewBase.ContainerContentChanging -= ListViewBase_RenameContainerContentChanging;
+			ListViewBase.ContainerContentChanging += ListViewBase_RenameContainerContentChanging;
+		}
+
+		// Cancels the rename when its row is recycled or reused for another item, e.g. after the renamed item is deleted
+		private void ListViewBase_RenameContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+		{
+			if (!IsRenamingItem ||
+				renameTextBox is null ||
+				(!args.InRecycleQueue && args.Item == RenamingItem) ||
+				FindRenameContainer(renameTextBox) != args.ItemContainer)
 				return;
 
 			renameTextBox.LostFocus -= RenameTextBox_LostFocus;
@@ -386,6 +439,12 @@ namespace Files.App.Views.Layouts
 		}
 
 		// Methods
+
+		// Ctrl+Tab would insert a tab character, which a name can't contain
+		protected void RenameTextBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+		{
+			e.Handled = e.Key is VirtualKey.Tab && (PInvoke.GetKeyState((int)VirtualKey.Control) & KEY_DOWN_MASK) != 0;
+		}
 
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
 		protected async void RenameTextBox_KeyDown(object sender, KeyRoutedEventArgs e)

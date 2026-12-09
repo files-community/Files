@@ -124,7 +124,7 @@
     <value>Kopijuoti kelio adresÄ…</value>
   </data>
   <data name="CopyItemPath" xml:space="preserve">
-    <value>Kopijuoti daikto kelio adresÄ…</value>
+    <value>Kopijuoti elemento kelią</value>
   </data>
   <data name="CopyPathWithQuotes" xml:space="preserve">
     <value>Kopijuoti kelio adresÄ… su kabutÄ—mis</value>
@@ -181,25 +181,25 @@
     <value>Atidaryta:</value>
   </data>
   <data name="RecentItemClearAllText" xml:space="preserve">
-    <value>Clear all items</value>
+    <value>Išvalyti visus elementus</value>
   </data>
   <data name="NavigationToolbarVisiblePathPlaceholderText" xml:space="preserve">
-    <value>Enter a path to navigate to or type "&gt;" to open the command palette</value>
+    <value>Įveskite kelią kuriuo norite pereiti arba rašykite "&gt;", kad atvertumėte komandų sąrašą</value>
   </data>
   <data name="Search" xml:space="preserve">
     <value>IeÅ¡koti</value>
   </data>
   <data name="SearchSettings" xml:space="preserve">
-    <value>Search settings...</value>
+    <value>Ieškoti nustatymuose...</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
-    <value>No settings match your search.</value>
+    <value>Tavo paieška nerado tokių nustatymų.</value>
   </data>
   <data name="RecentItemDescription.Text" xml:space="preserve">
     <value>ÄŒia bus rodomi failai, kuriuos anksÄiau atidarÄ—te</value>
   </data>
   <data name="RecentItemRemoveText" xml:space="preserve">
-    <value>Remove this item</value>
+    <value>Pašalinti elementą</value>
   </data>
   <data name="OpenGitHubRepo" xml:space="preserve">
     <value>â€žGitHubâ€œ saugykla</value>
@@ -238,19 +238,19 @@
     <value>IÅ¡plÄ—stinÄ—</value>
   </data>
   <data name="CacheThumbnails" xml:space="preserve">
-    <value>Cache thumbnails</value>
+    <value>Saugoti miniatiūras talpykloje</value>
   </data>
   <data name="CacheSizeLimitDescription" xml:space="preserve">
-    <value>Maximum disk space to use for thumbnail cache (100-5000 MiB).</value>
+    <value>Maksmimali dsko talpa miniatiūroms talpykloje (100-5000 MiB).</value>
   </data>
   <data name="CacheSizeLimit" xml:space="preserve">
-    <value>Cache size limit</value>
+    <value>Talpyklos dydžio limitas</value>
   </data>
   <data name="ClearCachedThumbnails" xml:space="preserve">
-    <value>Clear cached thumbnails to free up space</value>
+    <value>Išvalyti miniatiūras talpykloje, kad atlaisvinti vietos</value>
   </data>
   <data name="CurrentCacheSize" xml:space="preserve">
-    <value>Current cache size: </value>
+    <value>Esamos talpyklos dydis: </value>
   </data>
   <data name="ClearCache" xml:space="preserve">
     <value>Išvalyti talpyklą</value>
@@ -313,13 +313,13 @@
     <value>Prisegti prie Å¡oninÄ—s juostos</value>
   </data>
   <data name="WelcomeDialogTitle" xml:space="preserve">
-    <value>Welcome to Files!</value>
+    <value>Sveiki atvykę į Files!</value>
   </data>
   <data name="WelcomeDialog.PrimaryButtonText" xml:space="preserve">
     <value>Suteikti leidimÄ…</value>
   </data>
   <data name="WelcomeDialogTextBlockText" xml:space="preserve">
-    <value>To get started, you'll need to grant us permission to display your files. This will open a Settings page where you can grant us this permission. You'll need to reopen the app once you've completed this step. </value>
+    <value>Norėdami pradėti turėsite suteikti mums leidimą rodyti jūsų failus. Bus atidarytas nustatymų puslapis, kuriame galėsite suteikti leidimą. Atlikus šį veiksmą turėsite iš naujo atidaryti programą. </value>
   </data>
   <data name="Display" xml:space="preserve">
     <value>Ekranas</value>
@@ -337,13 +337,13 @@
     <value>Tamsus</value>
   </data>
   <data name="DefaultTheme" xml:space="preserve">
-    <value>System Theme</value>
+    <value>Sistemos tema</value>
   </data>
   <data name="LightThemeLabel" xml:space="preserve">
-    <value>Light Theme</value>
+    <value>Šviesi tema</value>
   </data>
   <data name="DarkThemeLabel" xml:space="preserve">
-    <value>Dark Theme</value>
+    <value>Tamsi tema</value>
   </data>
   <data name="UseSystemSetting" xml:space="preserve">
     <value>Naudoti sistemos nustatymÄ…</value>
@@ -391,16 +391,16 @@
     <value>Nustatyti kaip programos fonÄ…</value>
   </data>
   <data name="AccessDeniedDeleteDialogText" xml:space="preserve">
-    <value>We weren't able to delete this item</value>
+    <value>Mes negalėjome ištrinti šio elemento</value>
   </data>
   <data name="DriveUnpluggedDialogText" xml:space="preserve">
-    <value>Please insert the necessary drive to access this item.</value>
+    <value>Įdėkite reikiamą diską, kad pasiektumėte šį elementą.</value>
   </data>
   <data name="DriveUnpluggedDialogTitle" xml:space="preserve">
-    <value>Drive unplugged</value>
+    <value>Diskas atjungtas</value>
   </data>
   <data name="FileNotFoundDialogText" xml:space="preserve">
-    <value>The file you are attempting to access may have been moved or deleted.</value>
+    <value>Failas, kurį bandote pasiekti, gali būti perkeltas arba ištrintas.</value>
   </data>
   <data name="CannotAccessPropertiesTitle" xml:space="preserve">
     <value>Negalima atidaryti šio failo ypatybių</value>
@@ -409,25 +409,25 @@
     <value>Failas, kurį bandote pasiekti, gali būti perkeltas arba ištrintas.</value>
   </data>
   <data name="FileNotFoundDialogTitle" xml:space="preserve">
-    <value>File Not Found</value>
+    <value>Failas nerastas</value>
   </data>
   <data name="FolderNotFoundDialogText" xml:space="preserve">
-    <value>The folder you are attempting to access may have been moved or deleted.</value>
+    <value>Aplankas, kurį bandote pasiekti, gali būti perkeltas arba ištrintas.</value>
   </data>
   <data name="FolderNotFoundDialogTitle" xml:space="preserve">
-    <value>Did you delete this folder?</value>
+    <value>Ar ištrynei šį aplanką?</value>
   </data>
   <data name="FileInUseByDialogText" xml:space="preserve">
-    <value>The file you are attempting to access is currently being used by {0}</value>
+    <value>Failas, kurį bandote pasiekti, šiuo metu naudojamas {0}</value>
   </data>
   <data name="FileInUseDialogText" xml:space="preserve">
-    <value>The file you are attempting to access is currently being used by another application</value>
+    <value>Failą, kurį bandote pasiekti, šiuo metu naudoja kita programa</value>
   </data>
   <data name="FileInUseDialogTitle" xml:space="preserve">
-    <value>File is in use</value>
+    <value>Failas šiuo metu naudojamas</value>
   </data>
   <data name="CannotRunFileDialogTitle" xml:space="preserve">
-    <value>This app can't run on your PC</value>
+    <value>Ši programa neveikia jūsų kompiuteryje</value>
   </data>
   <data name="CannotRunFileDialogText" xml:space="preserve">
     <value>To find a version for your PC, check with the software publisher.</value>
@@ -537,7 +537,7 @@
     <value>{0, number} {0, plural, one {file} other {files}}, {1, number} {1, plural, one {folder} other {folders}} from {2, number} {2, plural, one {location} other {locations}}</value>
   </data>
   <data name="BaseLayoutContextFlyoutRunAsAnotherUserText" xml:space="preserve">
-    <value>Run as another user</value>
+    <value>Vykdykite kaip kitas vartotojas</value>
   </data>
   <data name="PropertiesDriveItemTypesEquals" xml:space="preserve">
     <value>Visų tipų {0}</value>
@@ -651,19 +651,19 @@
     <value>The item you're attempting to rename no longer exists. Please verify the correct location of the item you need to rename.</value>
   </data>
   <data name="RenameErrorItemDeletedTitle" xml:space="preserve">
-    <value>Item no longer exists</value>
+    <value>Tokio elemento nebėra</value>
   </data>
   <data name="RenameErrorNameInvalidText" xml:space="preserve">
-    <value>The name specified was invalid. Please check the desired item name and try again.</value>
+    <value>Nurodytas pavadinimas neteisingas. Patikrinkite norimo elemento pavadinimą ir bandykite dar kartą.</value>
   </data>
   <data name="RenameErrorNameInvalidTitle" xml:space="preserve">
-    <value>Invalid item name</value>
+    <value>Neteisingas pavadinimas</value>
   </data>
   <data name="RenameErrorTooLongText" xml:space="preserve">
-    <value>The length of the item name specified exceeds the maximum limit. Please check the desired name and try again.</value>
+    <value>Elemento pavadinima viršija didžiausią nustatyta ribą. Patikrinkite pavadinimą ir bandykite dar kartą.</value>
   </data>
   <data name="RenameErrorTooLongTitle" xml:space="preserve">
-    <value>Item name was too long</value>
+    <value>Elemento pavadinimas buvo per ilgas</value>
   </data>
   <data name="ShowMoreOptions" xml:space="preserve">
     <value>Rodyti daugiau parinkÄiÅ³</value>
@@ -675,7 +675,7 @@
     <value>Paremkite mus „GitHub“ platformoje</value>
   </data>
   <data name="AccessDeniedCreateDialogText" xml:space="preserve">
-    <value>We weren't able to create this item</value>
+    <value>Nepavyko sukurti šio elemento</value>
   </data>
   <data name="AccessDenied" xml:space="preserve">
     <value>Prieiga uždrausta</value>
@@ -696,7 +696,7 @@
     <value>Failas</value>
   </data>
   <data name="Files" xml:space="preserve">
-    <value>Files</value>
+    <value>Failai</value>
   </data>
   <data name="AddDialogListFileSubHeader" xml:space="preserve">
     <value>Sukuria tuÅ¡ÄiÄ… failÄ…</value>
@@ -705,7 +705,7 @@
     <value>Aplankas</value>
   </data>
   <data name="Folders" xml:space="preserve">
-    <value>Folders</value>
+    <value>Aplankai</value>
   </data>
   <data name="AddDialogListFolderSubHeader" xml:space="preserve">
     <value>Sukuria tuščią aplanką</value>
@@ -720,7 +720,7 @@
     <value>Rodyti patvirtinimo dialogo langą ištrinant elementus</value>
   </data>
   <data name="PropertySaveErrorMessageText" xml:space="preserve">
-    <value>There was an issue saving some properties.</value>
+    <value>Iškilo problema bandant išsaugoti kai kurias savybes.</value>
   </data>
   <data name="PropertySaveErrorDialogTitle" xml:space="preserve">
     <value>Klaida</value>
@@ -1107,10 +1107,10 @@
     <value>Atidaryti naujoje srityje</value>
   </data>
   <data name="OpenInOtherPane" xml:space="preserve">
-    <value>Open in other pane</value>
+    <value>Atidaryti kitame lange</value>
   </data>
   <data name="OpenCurrentFolderInOtherPane" xml:space="preserve">
-    <value>Open current folder in other pane</value>
+    <value>Dabartini aplanką atidaryti naujame lange</value>
   </data>
   <data name="FilesAndFolders" xml:space="preserve">
     <value>Failai ir aplankai</value>
@@ -1170,7 +1170,7 @@
     <value>Prekės pavadinimas</value>
   </data>
   <data name="Unpin" xml:space="preserve">
-    <value>Unpin</value>
+    <value>Atžymėti</value>
   </data>
   <data name="UnpinFolderFromSidebar" xml:space="preserve">
     <value>Atsegti nuo šoninės juostos</value>
@@ -1212,13 +1212,13 @@
     <value>NeapskaiÄiuota/-s</value>
   </data>
   <data name="ViewSize" xml:space="preserve">
-    <value>View size</value>
+    <value>Rodyti dydį</value>
   </data>
   <data name="CloudDriveSyncStatus_Unknown" xml:space="preserve">
     <value>Nežinoma</value>
   </data>
   <data name="RenameFileDialogText" xml:space="preserve">
-    <value>If you change a file extension, the file might become unusable. Are you sure you want to change it?</value>
+    <value>Jei pakeisite failo plėtinį, failas gali tapti netinkamas naudoti. Ar tikrai norite jį pakeisti?</value>
   </data>
   <data name="DriveTypeCDRom" xml:space="preserve">
     <value>CD ROM įrenginys</value>
@@ -1257,7 +1257,7 @@
     <value>Daugiau parinkÄiÅ³...</value>
   </data>
   <data name="DrivesWidgetOptionsFlyoutMapNetDriveMenuItemText" xml:space="preserve">
-    <value>Map network drive</value>
+    <value>Prijungti tinklo diską</value>
   </data>
   <data name="Pinned" xml:space="preserve">
     <value>Prisegta</value>
@@ -3241,6 +3241,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Norėdami tęsti, spustelėkite „Išplėstiniai leidimai“.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>You must be the owner of this item, or have permission to change permissions, to edit these entries.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Norėdami peržiūrėti šio elemento ypatybes, turite turėti skaitymo teises.</value>
   </data>
@@ -3249,6 +3252,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>Neįmanoma parodyti leidimų.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Unable to change the owner of this item.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Changing owner...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Unable to add the permission entry.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Unable to remove the permission entry.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Palikite mano pakeitimus '{0}'</value>

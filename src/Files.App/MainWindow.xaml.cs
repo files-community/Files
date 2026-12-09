@@ -274,12 +274,7 @@ namespace Files.App
 		private async Task EnsureContentHasKeyboardFocusAsync()
 		{
 			await Task.Delay(100);
-			var shellPage = Ioc.Default.GetService<IContentPageContext>()?.ShellPage;
-			if (shellPage is not null)
-			{
-				var paneHolder = shellPage.GetRequiredPaneHolder();
-				paneHolder.FocusActivePane();
-			}
+			Ioc.Default.GetService<IContentPageContext>()?.ShellPage?.PaneHolder?.FocusActivePane();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Frame))]

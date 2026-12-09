@@ -25,20 +25,18 @@ namespace Files.App.Actions
 			base.IsExecutable &&
 			ContentPageContext.SelectedItem is not null;
 
-		public override Task ExecuteAsync(object? parameter = null)
+		public override async Task ExecuteAsync(object? parameter = null)
 		{
 			if (!IsExecutable || ContentPageContext.SelectedItem is not ListedItem selectedItem)
-				return Task.CompletedTask;
+				return;
 
 			try
 			{
-				return WindowsWallpaperService.SetLockScreenWallpaper(selectedItem.ItemPath!);
+				await WindowsWallpaperService.SetLockScreenWallpaper(selectedItem.ItemPath!);
 			}
 			catch (Exception ex)
 			{
 				ShowErrorDialog(ex.Message);
-
-				return Task.CompletedTask;
 			}
 		}
 	}

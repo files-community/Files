@@ -180,6 +180,10 @@ namespace Files.App.Helpers
 		/// </summary>
 		public static void ConfigureSentry()
 		{
+			// Skip repackaged builds
+			if (Package.Current.Id.PublisherId is not ("1y0xx7n9077q4" or "et10x9a9vyk8t"))
+				return;
+
 			SentrySdk.Init(options =>
 			{
 				options.Dsn = Constants.AutomatedWorkflowInjectionKeys.SentrySecret;

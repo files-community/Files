@@ -2111,7 +2111,7 @@
     <value>Ctrl+Shift+7</value>
   </data>
   <data name="ShowAlternateStreams" xml:space="preserve">
-    <value>Ipakita ang ibang data streams</value>
+    <value>Ipakita ang ibang napalitang data streams</value>
   </data>
   <data name="Behaviors" xml:space="preserve">
     <value>Mga behavior</value>
@@ -3243,6 +3243,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Pinduton ang 'Mataas na pahintulot' para magpatuloy.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>You must be the owner of this item, or have permission to change permissions, to edit these entries.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Dapat ikaw ay may Pahintulot na pagbasa para masilip ang mga katangian ng item na ito.</value>
   </data>
@@ -3251,6 +3254,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>Hindi maipakita ang mga pahintulot.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Unable to change the owner of this item.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Changing owner...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Unable to add the permission entry.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Unable to remove the permission entry.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Iwanan ang aking mga binago sa '{0}'</value>
@@ -4378,7 +4393,7 @@
     <value>I-compress mga content</value>
   </data>
   <data name="ShowCreateAlternateDataStream" xml:space="preserve">
-    <value>Ipakita ang option na gumawa ng alternate data stream</value>
+    <value>Ipakita ang option na magpalit ng data stream</value>
   </data>
   <data name="CreateAlternateDataStream" xml:space="preserve">
     <value>Mag-create ng alternate data stream</value>
@@ -4687,7 +4702,7 @@
     <value>Archive</value>
   </data>
   <data name="Run" xml:space="preserve">
-    <value>Run</value>
+    <value>I-run</value>
   </data>
   <data name="Start" xml:space="preserve">
     <value>I-start</value>
@@ -4747,64 +4762,64 @@
     <value>I-add o i-remove mga file tag</value>
   </data>
   <data name="RemoveTags" xml:space="preserve">
-    <value>Remove tags</value>
+    <value>I-remove mga tag</value>
   </data>
   <data name="RemoveTagsDescription" xml:space="preserve">
-    <value>Remove tags from the selected items</value>
+    <value>I-remove mga tag galing sa mga napiling item</value>
   </data>
   <data name="ConfirmRemoveTagsDialogContent" xml:space="preserve">
-    <value>Are you sure you want to remove tags from the selected items?</value>
+    <value>Sure ka bang gusto mong i-remove mga tag galing sa mga napiling item?</value>
   </data>
   <data name="SearchForQuery" xml:space="preserve">
-    <value>Search for `{0}`</value>
+    <value>Sino-search para sa `{0}`</value>
   </data>
   <data name="FolderAliases" xml:space="preserve">
-    <value>Folder aliases</value>
+    <value>Mga alyas sa folder</value>
   </data>
   <data name="AddAlias" xml:space="preserve">
-    <value>Add alias</value>
+    <value>Mag-add ng alyas</value>
   </data>
   <data name="FolderAliasNameInvalid" xml:space="preserve">
-    <value>Name can't contain \ or /.</value>
+    <value>'Di pwedeng mag-name ng may \ o /.</value>
   </data>
   <data name="FolderAliasesEmptyState" xml:space="preserve">
-    <value>There are no folder aliases. Add one, then type @ followed by its name in the Omnibar to go to the folder.</value>
+    <value>Walang mga alyas sa folder. Mag-add ng isa, then i-type ang @ pagkatapon ng pangalan nito sa Omnibar para makapunta sa folder.</value>
   </data>
   <data name="NoFolderAliasesDialogContent" xml:space="preserve">
-    <value>There are no folder aliases. Do you want to open Settings to add one?</value>
+    <value>Walang mga alyas sa folder. Gusto mo bang i-open ang Settings para mag-add ng isa?</value>
   </data>
   <data name="FolderAliasPathNotFound" xml:space="preserve">
-    <value>This folder doesn't exist.</value>
+    <value>Walang folder na nag-e-exist dito.</value>
   </data>
   <data name="NoFolderAliasesSuggestion" xml:space="preserve">
-    <value>There are no folder aliases. Open Settings to add one.</value>
+    <value>Walang mga alyas sa folder. I-open ang Settings para mag-add ng isa.</value>
   </data>
   <data name="NoMatchingFolderAliasesSuggestion" xml:space="preserve">
-    <value>No matching folder aliases</value>
+    <value>Walang nagma-match na alyas sa folder</value>
   </data>
   <data name="FolderAliasNotFoundDialogTitle" xml:space="preserve">
-    <value>Folder alias not found</value>
+    <value>'Di mahanap ang alyas sa folder</value>
   </data>
   <data name="FolderAliasNotFoundDialogContent" xml:space="preserve">
-    <value>There's no folder alias named "{0}".</value>
+    <value>Walang alyas sa folder na may pangalang "{0}".</value>
   </data>
   <data name="FolderAliasNameRequiredDialogContent" xml:space="preserve">
-    <value>Type a folder alias name after @.</value>
+    <value>I-type ang alyas na pangalan sa folder after ng @.</value>
   </data>
   <data name="RestoreDefaultFolderAliasesConfirmation" xml:space="preserve">
-    <value>Are you sure you want to restore the default aliases? This action cannot be undone.</value>
+    <value>Sure ka bang gusto mong i-restore ang mga default na alyas? Hindi 'to mababalik sa dati 'pag nangyari ito.</value>
   </data>
   <data name="DeleteFolderAliasConfirmation" xml:space="preserve">
-    <value>Are you sure you want to delete this alias?</value>
+    <value>Sure ka bang gusto mong i-delete itong alyas?</value>
   </data>
   <data name="FolderAliasNameInUse" xml:space="preserve">
-    <value>An alias with this name already exists.</value>
+    <value>Nag-e-exist na 'tong pangalan na may alyas.</value>
   </data>
   <data name="EnterFolderPath" xml:space="preserve">
-    <value>Enter a folder path</value>
+    <value>Mag-enter ng folder path</value>
   </data>
   <data name="GoToFolderAlias" xml:space="preserve">
-    <value>Go to folder alias</value>
+    <value>Pumunta sa alyas ng folder</value>
   </data>
   <data name="GoToFolderAliasDescription" xml:space="preserve">
     <value>Pumunta sa folder alias sa may Omnibar</value>
@@ -4818,7 +4833,7 @@
     <comment>Name of a group of columns in the window for choosing Details layout columns, such as title, rating and comments.</comment>
   </data>
   <data name="Unrated" xml:space="preserve">
-    <value>Unrated</value>
+    <value>'Di pa na-rate</value>
     <comment>Name of the group for items without a rating when grouping by rating.</comment>
   </data>
   <data name="OrderGroupsAscending" xml:space="preserve">

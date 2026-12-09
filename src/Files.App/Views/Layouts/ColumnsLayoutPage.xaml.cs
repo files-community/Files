@@ -44,6 +44,12 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		public bool HasSelectionInOtherColumn(ColumnLayoutPage column)
+		{
+			return ColumnHost.ActiveBlades.ToList().Any(blade =>
+				blade.FindDescendant<ColumnLayoutPage>() is { } columnView && columnView != column && columnView.SelectedItems.Count > 0);
+		}
+
 		protected override void HookEvents()
 		{
 		}
@@ -526,7 +532,7 @@ namespace Files.App.Views.Layouts
 				{
 					var shellPages = ColumnHost.ActiveBlades.ToList()
 						.Select(x => (x.Content as Frame)!.Content as IShellPage);
-					var activeInstance = shellPages.SingleOrDefault(x => x!.IsCurrentInstance);
+					var activeInstance = shellPages.SingleOrDefault(x => x?.IsCurrentInstance is true);
 					return activeInstance ?? shellPages.Last();
 				}
 

@@ -3241,6 +3241,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>계속하려면 '고급 권한 설정' 버튼을 클릭하세요.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>You must be the owner of this item, or have permission to change permissions, to edit these entries.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>이 항목의 속성을 보려면 읽기 권한이 필요합니다.</value>
   </data>
@@ -3249,6 +3252,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>권한을 표시할 수 없음</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Unable to change the owner of this item.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Changing owner...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Unable to add the permission entry.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Unable to remove the permission entry.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>변경 사항을 {0} 에 저장</value>

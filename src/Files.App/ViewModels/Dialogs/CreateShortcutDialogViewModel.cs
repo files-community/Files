@@ -267,7 +267,7 @@ namespace Files.App.ViewModels.Dialogs
 		{
 			var extension = DestinationPathExists ? ".lnk" : ".url";
 
-			var shortcutName = FilesystemHelpers.GetShortcutNamingPreference(_shortcutName);
+			var shortcutName = _shortcutName;
 			ShortcutCompleteName = shortcutName + extension;
 			var filePath = Path.Combine(WorkingDirectory, ShortcutCompleteName);
 
