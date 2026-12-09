@@ -133,6 +133,14 @@ namespace Files.App.Data.Contexts
 					OnPropertyChanged(nameof(IsMultiPaneAvailable));
 					OnPropertyChanged(nameof(IsMultiPaneActive));
 					break;
+				case nameof(ShellPage.ShellViewModel):
+					if (filesystemViewModel is not null)
+						filesystemViewModel.PropertyChanged -= FilesystemViewModel_PropertyChanged;
+					filesystemViewModel = ShellPage?.ShellViewModel;
+					if (filesystemViewModel is not null)
+						filesystemViewModel.PropertyChanged += FilesystemViewModel_PropertyChanged;
+					OnPropertyChanged(nameof(Folder));
+					break;
 			}
 		}
 
