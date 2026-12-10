@@ -258,6 +258,8 @@ namespace Files.App
 			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().InProgressItemCount > 0 && !await DynamicDialogFactory.ShowFor_FileOperationsStillRunning())
 			{
 				_isWindowClosing = false;
+				PInvoke.ShutdownBlockReasonDestroy(new(MainWindow.Instance.WindowHandle));
+				CancelServerQuit();
 				return;
 			}
 
