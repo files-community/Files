@@ -416,7 +416,8 @@ namespace Files.App.Views
 		/// <inheritdoc/>
 		public void FocusActivePane()
 		{
-			var activePane = ActivePane == (IShellPage)GetPane(0)! ? GetPane(0) : GetPane(1);
+			// In Columns layout, focusing the pane would move the focus to the first column
+			var activePane = ActivePaneOrColumn as BaseShellPage;
 
 			// Skip when the file list is empty and no text input currently has focus:
 			// focusing the pane in that state lands XAML focus on the outer ListView
@@ -428,10 +429,8 @@ namespace Files.App.Views
 				!UIHelpers.IsTextInputFocused(activePane.XamlRoot))
 				return;
 
-			// In Columns layout, focusing the pane would move the focus to the first column
-			var activePaneOrColumn = ActivePaneOrColumn as BaseShellPage;
-			activePaneOrColumn?.Focus(FocusState.Programmatic);
-			activePaneOrColumn?.ContentPage?.ItemManipulationModel.FocusFileList();
+			activePane?.Focus(FocusState.Programmatic);
+			activePane?.ContentPage?.ItemManipulationModel.FocusFileList();
 		}
 
 		/// <inheritdoc/>
