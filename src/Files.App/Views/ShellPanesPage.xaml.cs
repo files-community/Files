@@ -428,8 +428,10 @@ namespace Files.App.Views
 				!UIHelpers.IsTextInputFocused(activePane.XamlRoot))
 				return;
 
-			activePane?.Focus(FocusState.Programmatic);
-			activePane?.ContentPage?.ItemManipulationModel.FocusFileList();
+			// In Columns layout, focusing the pane would move the focus to the first column
+			var activePaneOrColumn = ActivePaneOrColumn as BaseShellPage;
+			activePaneOrColumn?.Focus(FocusState.Programmatic);
+			activePaneOrColumn?.ContentPage?.ItemManipulationModel.FocusFileList();
 		}
 
 		/// <inheritdoc/>
