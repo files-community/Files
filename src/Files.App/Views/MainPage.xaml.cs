@@ -72,6 +72,7 @@ namespace Files.App.Views
 			ContentPageContext.PropertyChanged += ContentPageContext_PropertyChanged;
 			ServerSettingsDatabase.Reloaded += ServerSettingsDatabase_Reloaded;
 			UIHelpers.PropertyChanged += UIHelpers_PropertyChanged;
+			BaseJsonSettings.InvalidValueFound += QueueInvalidSettingsPrompt;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
@@ -114,14 +115,23 @@ namespace Files.App.Views
 		{
 			var reload = ++settingsReloads;
 			await Task.Delay(500);
-			if (reload == settingsReloads)
-				await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
+			if (reload != settingsReloads)
+				return;
+
+			SafetyExtensions.IgnoreExceptions(BaseJsonSettings.UpdateInvalidValues, App.Logger);
+			await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
+		}
+
+		// Invalid values are found on the thread that reads the setting, which can be before the window is loaded
+		private void QueueInvalidSettingsPrompt()
+		{
+			MainWindow.Instance.DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
 		}
 
 		private void UIHelpers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
 			if (isInvalidSettingsPromptPending && UIHelpers.CanShowDialog)
-				DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
+				QueueInvalidSettingsPrompt();
 		}
 
 		// Settings that can't be loaded are not written to until the user chooses what to do
@@ -216,18 +226,6 @@ namespace Files.App.Views
 
 				if (!isDamaged)
 				{
-					// Reads the settings that have a fixed set of options, so the saved values that aren't one of them are found
-					BaseJsonSettings.InvalidValues.Clear();
-					var general = UserSettingsService.GeneralSettingsService;
-					var folders = UserSettingsService.FoldersSettingsService;
-					var appearance = UserSettingsService.AppearanceSettingsService;
-					var layout = UserSettingsService.LayoutSettingsService;
-					_ = (general.DateTimeFormat, general.ConflictsResolveOption, general.ArchiveFormatsOption, general.ArchiveCompressionLevelsOption, general.ArchiveSplittingSizesOption, general.ArchiveDictionarySizesOption, general.ArchiveWordSizesOption, general.ShellPaneArrangementOption);
-					_ = (folders.OpenFilesWithSingleClick, folders.OpenFoldersWithSingleClick, folders.OpenFoldersInColumnsViewWithSingleClick, folders.DeleteConfirmationPolicy, folders.SizeUnitFormat);
-					_ = (appearance.AppThemeBackdropMaterial, appearance.AppThemeBackgroundImageFit, appearance.AppThemeBackgroundImageVerticalAlignment, appearance.AppThemeBackgroundImageHorizontalAlignment, appearance.StatusBarItemCountFormat, appearance.StatusCenterVisibility);
-					_ = (layout.DefaultLayoutMode, layout.DefaultSortOption, layout.DefaultDirectorySortDirection, layout.DefaultGroupOption, layout.DefaultDirectoryGroupDirection, layout.DefaultGroupByDateUnit, layout.DetailsViewSize, layout.ListViewSize, layout.CardsViewSize, layout.GridViewSize, layout.ColumnsViewSize);
-					_ = (UserSettingsService.InfoPaneSettingsService.SelectedTab, Ioc.Default.GetRequiredService<IDevToolsSettingsService>().OpenInIDEOption);
-
 					if (BaseJsonSettings.InvalidValues.IsEmpty)
 						return false;
 
@@ -240,7 +238,6 @@ namespace Files.App.Views
 				prompt.SecondaryButtonText = openText.ToLocalized();
 				return true;
 			}
-
 		}
 
 		// WINUI3
@@ -487,7 +484,7 @@ namespace Files.App.Views
 
 			MainWindow.Instance.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
 
-			DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
+			QueueInvalidSettingsPrompt();
 
 			// Notify user that drag and drop is disabled
 			// Prompt is disabled in the dev environment to prevent issues with the automation testing 
