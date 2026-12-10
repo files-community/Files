@@ -45,6 +45,11 @@ namespace Files.App.Views
 		private readonly Dictionary<TabBarItem, double> _sidebarScrollByTab = new();
 		private TabBarItem? _previousSidebarTab;
 
+		// Updates the settings dialog while it is open
+		private static Action? updateInvalidSettingsPrompt;
+		private bool isInvalidSettingsPromptPending;
+		private int settingsReloads;
+
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
 		public MainPage()
 		{
@@ -65,6 +70,8 @@ namespace Files.App.Views
 			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 			UserSettingsService.OnSettingChangedEvent += UserSettingsService_OnSettingChangedEvent;
 			ContentPageContext.PropertyChanged += ContentPageContext_PropertyChanged;
+			ServerSettingsDatabase.Reloaded += ServerSettingsDatabase_Reloaded;
+			UIHelpers.PropertyChanged += UIHelpers_PropertyChanged;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
@@ -102,11 +109,35 @@ namespace Files.App.Views
 				UserSettingsService.ApplicationSettingsService.ShowRunningAsAdminPrompt = false;
 		}
 
+		// The settings are checked again once the file has stopped changing and the app has loaded it
+		private async void ServerSettingsDatabase_Reloaded()
+		{
+			var reload = ++settingsReloads;
+			await Task.Delay(500);
+			if (reload == settingsReloads)
+				await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
+		}
+
+		private void UIHelpers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (isInvalidSettingsPromptPending && UIHelpers.CanShowDialog)
+				DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
+		}
+
 		// Settings that can't be loaded are not written to until the user chooses what to do
 		private async Task InvalidSettingsPromptAsync()
 		{
+			// One dialog is shown at a time, and the one that is open is updated
+			if (updateInvalidSettingsPrompt is not null)
+			{
+				updateInvalidSettingsPrompt();
+				return;
+			}
+
+			if (!IsLoaded)
+				return;
+
 			var fileName = Constants.LocalSettings.UserSettingsFileName;
-			var changes = 0;
 			var isOpened = false;
 			var isClosedByUser = true;
 			var prompt = new ContentDialog
@@ -115,7 +146,10 @@ namespace Files.App.Views
 				DefaultButton = ContentDialogButton.Secondary
 			};
 
-			if (!UpdatePrompt())
+			// The dialog is shown after the one that is open is closed
+			var isInvalid = UpdatePrompt();
+			isInvalidSettingsPromptPending = isInvalid && !UIHelpers.CanShowDialog;
+			if (!isInvalid || isInvalidSettingsPromptPending)
 				return;
 
 			// The dialog stays open until the settings can be loaded, whether they are reset or fixed in the file
@@ -143,14 +177,22 @@ namespace Files.App.Views
 				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
 			};
 
-			ServerSettingsDatabase.Reloaded += OnSettingsReloaded;
+			updateInvalidSettingsPrompt = () =>
+			{
+				if (UpdatePrompt())
+					return;
+
+				isClosedByUser = false;
+				prompt.Hide();
+			};
+
 			try
 			{
 				await SetContentDialogRoot(prompt).TryShowAsync();
 			}
 			finally
 			{
-				ServerSettingsDatabase.Reloaded -= OnSettingsReloaded;
+				updateInvalidSettingsPrompt = null;
 			}
 
 			// The dialog isn't opened when another one is open
@@ -199,24 +241,6 @@ namespace Files.App.Views
 				return true;
 			}
 
-			// The settings are checked again once the file has stopped changing and the app has loaded it
-			async void OnSettingsReloaded()
-			{
-				try
-				{
-					var change = ++changes;
-					await Task.Delay(500);
-					if (change != changes || UpdatePrompt())
-						return;
-
-					isClosedByUser = false;
-					prompt.Hide();
-				}
-				catch (Exception ex)
-				{
-					App.Logger.LogWarning(ex, "Could not check the settings again.");
-				}
-			}
 		}
 
 		// WINUI3
@@ -463,7 +487,7 @@ namespace Files.App.Views
 
 			MainWindow.Instance.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
 
-			DispatcherQueue.TryEnqueue(async () => await InvalidSettingsPromptAsync());
+			DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
 
 			// Notify user that drag and drop is disabled
 			// Prompt is disabled in the dev environment to prevent issues with the automation testing 
