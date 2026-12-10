@@ -3023,6 +3023,7 @@ namespace Files.App.ViewModels
 				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
 				overlapped.EventHandle = eventHandle.DangerousGetHandle();
 				const uint INFINITE = 0xFFFFFFFF;
+				var isFirstRead = true;
 
 				while (x.Status != AsyncStatus.Canceled)
 				{
@@ -3048,6 +3049,11 @@ namespace Files.App.ViewModels
 								break;
 							}
 
+							// Changes made while the folder was loading raised no notification
+							if (isFirstRead)
+								QueueLostChanges(path);
+							isFirstRead = false;
+
 							Debug.WriteLine("waiting: {0}", rand);
 							if (x.Status == AsyncStatus.Canceled)
 								break;
@@ -3059,6 +3065,13 @@ namespace Files.App.ViewModels
 							ref var notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
 							if (x.Status == AsyncStatus.Canceled)
 								break;
+
+							// Nothing is returned when more changes occurred than the buffer can hold
+							if (overlapped.InternalHigh == IntPtr.Zero)
+							{
+								QueueLostChanges(path);
+								continue;
+							}
 
 							do
 							{
@@ -3110,15 +3123,13 @@ namespace Files.App.ViewModels
 				CancelIoEx(hWatchDir, IntPtr.Zero);
 				CloseHandle(hWatchDir);
 			});
-
-			var cancellationToken = watcherCTS.Token;
-			_ = Task.Run(() => QueueItemsAddedWhileLoading(path, cancellationToken));
 		}
 
-		// The watcher starts after the enumeration, so items added in between raise no notification
-		private void QueueItemsAddedWhileLoading(string path, CancellationToken cancellationToken)
+		// Changes made while the folder was loading or that overflowed the watcher's buffer raise no notification
+		private void QueueLostChanges(string path)
 		{
 			const uint FILE_ACTION_ADDED = 0x00000001;
+			const uint FILE_ACTION_REMOVED = 0x00000002;
 
 			// A slow share shouldn't be listed a second time
 			if (DriveHelpers.IsNetworkPath(path))
@@ -3129,18 +3140,18 @@ namespace Files.App.ViewModels
 				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 				var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
-				var addedPaths = new DirectoryInfo(path)
+				var currentPaths = new DirectoryInfo(path)
 					.EnumerateFileSystemInfos()
 					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
 					.Select(x => Path.Combine(path, x.Name))
-					.Where(x => !loadedPaths.Contains(x))
-					.ToList();
+					.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-				if (addedPaths.Count == 0 || cancellationToken.IsCancellationRequested)
-					return;
-
-				foreach (var addedPath in addedPaths)
+				foreach (var addedPath in currentPaths.Except(loadedPaths))
 					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
+
+				// Alternate streams are listed as items but aren't directory entries
+				foreach (var removedPath in loadedPaths.Except(currentPaths).Where(x => !Path.Exists(x)))
+					operationQueue.Enqueue((FILE_ACTION_REMOVED, removedPath));
 
 				operationEvent.Set();
 			}, App.Logger);
