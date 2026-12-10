@@ -7,12 +7,16 @@
 	<ResourceDictionary.ThemeDictionaries>
 		<ResourceDictionary x:Key="Light">
 			<StaticResource x:Key="OutlinedStyleBackgroundBrush" ResourceKey="ControlFillColorTransparentBrush" />
+			<StaticResource x:Key="KeyboardShortcutBackgroundBrush" ResourceKey="ControlFillColorTransparentBrush" />
 		</ResourceDictionary>
 		<ResourceDictionary x:Key="Dark">
 			<StaticResource x:Key="OutlinedStyleBackgroundBrush" ResourceKey="ControlFillColorSecondaryBrush" />
+			<StaticResource x:Key="KeyboardShortcutBackgroundBrush" ResourceKey="ControlFillColorTransparentBrush" />
 		</ResourceDictionary>
 		<ResourceDictionary x:Key="HighContrast">
 			<StaticResource x:Key="OutlinedStyleBackgroundBrush" ResourceKey="ControlFillColorTransparentBrush" />
+			<!--  Keeps the keys readable on a highlighted row  -->
+			<StaticResource x:Key="KeyboardShortcutBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
 		</ResourceDictionary>
 	</ResourceDictionary.ThemeDictionaries>
 
@@ -20,7 +24,7 @@
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="local:KeyboardShortcut">
-					<Grid x:Name="PART_ContentRoot">
+					<Grid x:Name="PART_ContentRoot" Background="{ThemeResource KeyboardShortcutBackgroundBrush}">
 						<ItemsControl x:Name="PART_KeyboardShortcutItemsControl" ItemContainerStyleSelector="{StaticResource KeyboardShortcutItemStyleSelector}">
 							<ItemsControl.ItemsPanel>
 								<ItemsPanelTemplate>
