@@ -366,7 +366,8 @@ namespace Files.App.Views.Layouts
 				height = Math.Max(height, child.DesiredSize.Height);
 			}
 
-			return new(width, height);
+			// A cell can ask for more than the row height, which would move the content of the row down
+			return new(width, Math.Min(height, availableSize.Height));
 		}
 
 		protected override Size ArrangeOverride(Size finalSize)

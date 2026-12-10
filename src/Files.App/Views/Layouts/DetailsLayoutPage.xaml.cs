@@ -169,8 +169,21 @@ namespace Files.App.Views.Layouts
 
 		protected override void ItemManipulationModel_ScrollIntoViewInvoked(object? sender, ListedItem e)
 		{
-			FileList.ScrollIntoView(e);
-			ContentScroller?.ChangeView(null, FileList.Items.IndexOf(e) * RowHeight, null, true); // Scroll to index * item height
+			ScrollToTop(e);
+		}
+
+		// The row is loaded first, since the position of rows that aren't loaded is only estimated, and is then moved to the top
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
+		private void ScrollToTop(ListedItem item)
+		{
+			FileList.ScrollIntoView(item);
+			FileList.UpdateLayout();
+			if (FileList.ContainerFromItem(item) is not ListViewItem container)
+				return;
+
+			// The target starts at the horizontal offset, so that the list isn't scrolled sideways
+			var targetRect = new Rect(ContentScroller?.HorizontalOffset ?? 0, 0, 0, container.ActualHeight);
+			container.StartBringIntoView(new() { TargetRect = targetRect, VerticalAlignmentRatio = 0, AnimationDesired = false });
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
@@ -184,8 +197,7 @@ namespace Files.App.Views.Layouts
 		{
 			if (SelectedItems?.Any() ?? false)
 			{
-				FileList.ScrollIntoView(SelectedItems.Last());
-				ContentScroller?.ChangeView(null, FileList.Items.IndexOf(SelectedItems.Last()) * RowHeight, null, false);
+				ScrollToTop(SelectedItems.Last());
 				(FileList.ContainerFromItem(SelectedItems.Last()) as ListViewItem)?.Focus(FocusState.Keyboard);
 			}
 		}
@@ -1038,6 +1050,12 @@ namespace Files.App.Views.Layouts
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
 			const double OffsetCorrection = 88; // HeaderGrid (40) + ListViewHeaderItem (44 + 4 margin)
 
+			if (FileList.ItemsPanelRoot is { } itemsPanel)
+			{
+				itemsPanel.BringIntoViewRequested -= ItemsPanel_BringIntoViewRequested;
+				itemsPanel.BringIntoViewRequested += ItemsPanel_BringIntoViewRequested;
+			}
+
 			RootGridZoom.ViewChangeStarted += (_, args) =>
 			{
 				if (args.IsSourceZoomedInView || ContentScroller is not { } scroller)
@@ -1049,6 +1067,13 @@ namespace Files.App.Views.Layouts
 				}
 				scroller.ViewChanged += OnZoomScrolled;
 			};
+		}
+
+		// Keeps a row that is brought into view from ending up under the sticky header
+		private void ItemsPanel_BringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+		{
+			var headerHeight = HeaderGrid.ActualHeight;
+			args.TargetRect = new Rect(args.TargetRect.X, args.TargetRect.Y - headerHeight, args.TargetRect.Width, args.TargetRect.Height + headerHeight);
 		}
 
 		private void IconColumn_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
