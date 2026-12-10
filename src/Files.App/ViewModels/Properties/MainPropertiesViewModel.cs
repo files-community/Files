@@ -39,6 +39,8 @@ namespace Files.App.ViewModels.Properties
 
 		private readonly PropertiesPageNavigationParameter _parameter;
 
+		private readonly HashSet<BasePropertiesPage> _visitedPages = [];
+
 		public IRelayCommand DoBackwardNavigationCommand { get; }
 		public IAsyncRelayCommand SaveChangedPropertiesCommand { get; }
 		public IRelayCommand CancelChangedPropertiesCommand { get; }
@@ -97,6 +99,9 @@ namespace Files.App.ViewModels.Properties
 			};
 
 			_mainFrame?.Navigate(page, parameter, new EntranceNavigationTransitionInfo());
+
+			if (_mainFrame?.Content is BasePropertiesPage visitedPage)
+				_visitedPages.Add(visitedPage);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Page))]
@@ -127,8 +132,8 @@ namespace Files.App.ViewModels.Properties
 
 		private async Task ExecuteSaveChangedPropertiesCommandAsync()
 		{
-			await ApplyChangesAsync();
-			Window.Close();
+			if (await ApplyChangesAsync())
+				Window.Close();
 		}
 
 		private void ExecuteCancelChangedPropertiesCommand()
@@ -136,10 +141,21 @@ namespace Files.App.ViewModels.Properties
 			Window.Close();
 		}
 
-		private async Task ApplyChangesAsync()
+		private async Task<bool> ApplyChangesAsync()
 		{
-			if (_mainFrame is not null && _mainFrame.Content is not null)
-				await ((BasePropertiesPage)_mainFrame.Content).SaveChangesAsync();
+			// Read-only is cleared first, so the pages that are saved before the General page can write to the item
+			if (_visitedPages.OfType<GeneralPage>().FirstOrDefault() is { } generalPage && generalPage.ViewModel.IsReadOnlyEditedValue is false)
+				generalPage.ViewModel.IsReadOnly = false;
+
+			// The General page is saved last because it can rename the item, and the icon after the shortcut that is written again without it
+			foreach (var page in _visitedPages.OrderBy(x => x is GeneralPage ? 2 : x is CustomizationPage ? 1 : 0))
+			{
+				await page.SaveChangesAsync();
+				if (page.IsSaveCanceled)
+					return false;
+			}
+
+			return true;
 		}
 	}
 

@@ -3,6 +3,7 @@
 
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Navigation;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
@@ -61,6 +62,7 @@ namespace Files.App.Views.Properties
 		public LibraryPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 
 			AddLocationCommand = new AsyncRelayCommand(AddLocationAsync);
 			SetDefaultLocationCommand = new RelayCommand(SetDefaultLocation);
@@ -71,6 +73,7 @@ namespace Files.App.Views.Properties
 		{
 			if (BaseProperties is LibraryProperties props)
 			{
+				IsPinned = props.Library.IsPinned;
 				Folders.Clear();
 				if (!props.Library.IsEmpty)
 				{
@@ -169,6 +172,8 @@ namespace Files.App.Views.Properties
 
 		public override async Task<bool> SaveChangesAsync()
 		{
+			IsSaveCanceled = false;
+
 			if (BaseProperties is LibraryProperties props)
 			{
 				// Skip checks / updates and close dialog when the library is empty
@@ -203,6 +208,7 @@ namespace Files.App.Views.Properties
 							case DynamicDialogResult.Secondary:
 								return true;
 							case DynamicDialogResult.Cancel:
+								IsSaveCanceled = true;
 								return false;
 						}
 					}

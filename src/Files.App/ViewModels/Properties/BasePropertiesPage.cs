@@ -22,13 +22,18 @@ namespace Files.App.ViewModels.Properties
 
 		public SelectedItemsPropertiesViewModel ViewModel { get; set; } = new();
 
+		private bool _isPropertiesLoadStarted;
+
 		protected void Properties_Loaded(object sender, RoutedEventArgs e)
 		{
 			var properties = BaseProperties;
 			DispatcherQueue.TryEnqueue(() =>
 			{
-				if (IsLoaded && ReferenceEquals(BaseProperties, properties))
+				if (IsLoaded && !_isPropertiesLoadStarted && ReferenceEquals(BaseProperties, properties))
+				{
+					_isPropertiesLoadStarted = true;
 					_ = SafetyExtensions.IgnoreExceptions(LoadPropertiesAsync, App.Logger);
+				}
 			});
 		}
 
@@ -36,6 +41,10 @@ namespace Files.App.ViewModels.Properties
 
 		protected override void OnNavigatedTo(NavigationEventArgs e)
 		{
+			// Cached pages keep their unsaved changes
+			if (appInstance is not null)
+				return;
+
 			var np = (PropertiesPageNavigationParameter)e.Parameter;
 			var tokenSource = np.CancellationTokenSource
 				?? throw new InvalidOperationException("The properties page does not have a cancellation token source.");
@@ -169,6 +178,11 @@ namespace Files.App.ViewModels.Properties
 		/// </summary>
 		/// <returns>Returns true if properties have been saved successfully</returns>
 		public abstract Task<bool> SaveChangesAsync();
+
+		/// <summary>
+		/// Gets whether the user canceled the last save, so the window stays open with the changes that weren't saved.
+		/// </summary>
+		public bool IsSaveCanceled { get; protected set; }
 
 		/// <summary>
 		/// Dispose unmanaged resources.

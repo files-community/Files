@@ -5,6 +5,7 @@ using Files.App.Dialogs;
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Files.App.Views.Properties
 {
@@ -15,6 +16,7 @@ namespace Files.App.Views.Properties
 		public DetailsPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
@@ -45,6 +47,8 @@ namespace Files.App.Views.Properties
 
 		public override async Task<bool> SaveChangesAsync()
 		{
+			IsSaveCanceled = false;
+
 			while (true)
 			{
 				using DynamicDialog dialog = DynamicDialogFactory.GetFor_PropertySaveErrorDialog();
@@ -68,6 +72,7 @@ namespace Files.App.Views.Properties
 							return true;
 
 						case DynamicDialogResult.Cancel:
+							IsSaveCanceled = true;
 							return false;
 					}
 				}

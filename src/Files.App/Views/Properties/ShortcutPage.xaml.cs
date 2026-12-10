@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using Files.App.ViewModels.Properties;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Files.App.Views.Properties
 {
@@ -10,6 +11,7 @@ namespace Files.App.Views.Properties
 		public ShortcutPage()
 		{
 			InitializeComponent();
+			NavigationCacheMode = NavigationCacheMode.Required;
 		}
 
 		public override async Task<bool> SaveChangesAsync()
