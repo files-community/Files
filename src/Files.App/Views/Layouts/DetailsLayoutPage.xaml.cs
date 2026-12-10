@@ -1802,21 +1802,8 @@ namespace Files.App.Views.Layouts
 			if (sender is not FrameworkElement { DataContext: ListedItem item })
 				return;
 
-			item.IsCalculatingSize = true;
-			var sizeProvider = Ioc.Default.GetRequiredService<Services.SizeProvider.ISizeProvider>();
-			var updateTask = Task.Run(() => sizeProvider.UpdateAsync(item.ItemPath!, default));
-
-			try
-			{
-				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
-					item.ShowCalculatingText = true;
-				await updateTask;
-			}
-			finally
-			{
-				item.ShowCalculatingText = false;
-				item.IsCalculatingSize = false;
-			}
+			if (ParentShellPageInstance?.ShellViewModel is { } viewModel)
+				await viewModel.CalculateFolderSizeAsync(item);
 		}
 
 		private void FileList_LosingFocus(UIElement sender, LosingFocusEventArgs args)
