@@ -116,6 +116,10 @@ namespace Files.App.UserControls.TabBar
 			if (sender is not TabViewItem { DataContext: TabBarItem { TabItemContent: { } tabContent } })
 				return;
 
+			// Dragged tabs are handled by the tab strip
+			if (e.DataView.Properties.ContainsKey(TabPathIdentifier))
+				return;
+
 			dragOverRevision++;
 			SetDropTargetTabViewItem(null);
 
@@ -127,6 +131,10 @@ namespace Files.App.UserControls.TabBar
 		private async void TabViewItem_DragEnter(object sender, DragEventArgs e)
 		{
 			if (sender is not TabViewItem { DataContext: TabBarItem { TabItemContent: { } tabContent } } tabViewItem)
+				return;
+
+			// Dragged tabs are handled by the tab strip
+			if (e.DataView.Properties.ContainsKey(TabPathIdentifier))
 				return;
 
 			var revision = ++dragOverRevision;
@@ -284,6 +292,13 @@ namespace Files.App.UserControls.TabBar
 				HorizontalTabView.SelectedItem = args.Tab;
 
 			ApplicationData.Current.LocalSettings.Values.Remove(TabDropHandledIdentifier);
+
+			// The tab under the drop gets no pointer exited event, so it would keep its hover highlight
+			for (int i = 0; i < sender.TabItems.Count; i++)
+			{
+				if (sender.ContainerFromIndex(i) is TabViewItem { IsSelected: false } tabViewItem)
+					VisualStateManager.GoToState(tabViewItem, "Normal", false);
+			}
 		}
 
 		private async void TabView_TabDroppedOutside(TabView sender, TabViewTabDroppedOutsideEventArgs args)
