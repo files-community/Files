@@ -592,7 +592,13 @@ namespace Files.App.Helpers
 			}
 			finally
 			{
-				Environment.Exit(ex?.HResult ?? 1);
+				var exitCode = ex?.HResult ?? 1;
+
+				// Exiting on another thread closes the XAML input objects there, which fails fast with RPC_E_WRONG_THREAD
+				if (App.UiDispatcher is { HasThreadAccess: false } dispatcher && dispatcher.TryEnqueue(() => Environment.Exit(exitCode)))
+					Thread.Sleep(2000);
+
+				Environment.Exit(exitCode);
 			}
 		}
 
