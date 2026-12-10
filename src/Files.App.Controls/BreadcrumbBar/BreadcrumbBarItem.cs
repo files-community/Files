@@ -3,6 +3,7 @@
 
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using WinRT;
 
 namespace Files.App.Controls
@@ -36,6 +37,7 @@ namespace Files.App.Controls
 
 		[DynamicWindowsRuntimeCast(typeof(Button))]
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
+		[DynamicWindowsRuntimeCast(typeof(ScaleTransform))]
 		protected override void OnApplyTemplate()
 		{
 			base.OnApplyTemplate();
@@ -51,6 +53,10 @@ namespace Files.App.Controls
 
 			if (IsEllipsis || !IsChevronVisible)
 				VisualStateManager.GoToState(this, "ChevronCollapsed", true);
+
+			// The chevron points to the left in right to left layouts
+			if (FlowDirection is FlowDirection.RightToLeft && GetTemplateChild("ChevronScaleTransform") is ScaleTransform chevronScaleTransform)
+				chevronScaleTransform.ScaleX = -1;
 
 			// Handle click event with PointerReleasedEvent to get PointerPoint
 			_itemContentButton.AddHandler( // Bypass "IsHandled = true" done in the base class
