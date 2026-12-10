@@ -4984,4 +4984,7 @@
   <data name="OpenTagsFile" xml:space="preserve">
     <value>Open tags file</value>
   </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (line {1})</value>
+  </data>
 </root>

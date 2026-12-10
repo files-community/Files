@@ -13,9 +13,12 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using Windows.Foundation.Metadata;
 using Windows.Graphics;
+using Windows.Storage;
 using Windows.UI.Input;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -49,6 +52,7 @@ namespace Files.App.Views
 		private static Action? updateInvalidSettingsPrompt;
 		private int settingsReloads;
 		private bool isInvalidSettingsPromptPending;
+		private Dictionary<string, long> invalidSettingLines = [];
 
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
 		public MainPage()
@@ -138,6 +142,8 @@ namespace Files.App.Views
 		// Settings that can't be loaded are not written to until the user chooses what to do
 		private async Task InvalidSettingsPromptAsync()
 		{
+			invalidSettingLines = await Task.Run(GetInvalidSettingLines);
+
 			// One dialog is shown at a time, and the one that is open is updated
 			if (updateInvalidSettingsPrompt is not null)
 			{
@@ -208,8 +214,11 @@ namespace Files.App.Views
 					else if (BaseJsonSettings.InvalidValues.IsEmpty)
 						return false;
 					else
-						description += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
+						description += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys.OrderBy(x => invalidSettingLines.GetValueOrDefault(x)).Select(WithLine));
 				}
+
+				if (invalidSettingLines.ContainsKey(fileName))
+					description += Environment.NewLine + Environment.NewLine + WithLine(fileName);
 
 				prompt.Title = Strings.InvalidSettings.ToLocalized();
 				prompt.Content = description;
@@ -218,6 +227,42 @@ namespace Files.App.Views
 				prompt.IsSecondaryButtonEnabled = true;
 				return true;
 			}
+
+			string WithLine(string name)
+				=> invalidSettingLines.TryGetValue(name, out var line) ? string.Format(Strings.InvalidSettingLine.ToLocalized(), name, line) : name;
+		}
+
+		// Gets the line of each invalid setting, and the line of the error for a file that can't be read
+		private static Dictionary<string, long> GetInvalidSettingLines()
+		{
+			var lines = new Dictionary<string, long>();
+			var folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, Constants.LocalSettings.SettingsFolderName);
+
+			foreach (var fileName in (string[])[Constants.LocalSettings.UserSettingsFileName, Constants.LocalSettings.FileTagSettingsFileName])
+			{
+				try
+				{
+					ReadOnlySpan<byte> json = File.ReadAllBytes(Path.Combine(folder, fileName));
+					if (json.StartsWith(Encoding.UTF8.Preamble))
+						json = json[Encoding.UTF8.Preamble.Length..];
+
+					var reader = new Utf8JsonReader(json);
+					while (reader.Read())
+					{
+						if (reader.TokenType is JsonTokenType.PropertyName && reader.CurrentDepth is 1 && fileName == Constants.LocalSettings.UserSettingsFileName && reader.GetString() is { } name && BaseJsonSettings.InvalidValues.ContainsKey(name))
+							lines[name] = json[..(int)reader.TokenStartIndex].Count((byte)'\n') + 1;
+					}
+				}
+				catch (JsonException ex)
+				{
+					lines[fileName] = (ex.LineNumber ?? 0) + 1;
+				}
+				catch (IOException)
+				{
+				}
+			}
+
+			return lines;
 		}
 
 		// WINUI3
