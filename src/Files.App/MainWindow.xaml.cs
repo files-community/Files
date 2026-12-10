@@ -460,6 +460,20 @@ namespace Files.App
 				result = new(Win32PInvoke.MNC_CLOSE << 16);
 				return true;
 			}
+			else if (message == Windows.Win32.PInvoke.WM_QUERYENDSESSION)
+			{
+				if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().InProgressItemCount == 0)
+				{
+					Windows.Win32.PInvoke.ShutdownBlockReasonDestroy(new(WindowHandle));
+					return false;
+				}
+
+				// Windows is asked to wait while file operations run, and the user is asked what to do
+				Windows.Win32.PInvoke.ShutdownBlockReasonCreate(new(WindowHandle), Strings.FileOperationsStillRunning.GetLocalizedResource());
+				DispatcherQueue.TryEnqueue(Close);
+				result = default;
+				return true;
+			}
 			else if (message == Windows.Win32.PInvoke.WM_ENDSESSION && wParam.Value != 0 && (lParam.Value & 0x1 /*ENDSESSION_CLOSEAPP*/) != 0)
 			{
 				// The package is being updated, so close now instead of waiting to be terminated

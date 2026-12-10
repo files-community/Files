@@ -512,6 +512,22 @@ namespace Files.App.Helpers
 				);
 		}
 
+		public static async Task<bool> ShowFor_FileOperationsStillRunning()
+		{
+			var dialog = new DynamicDialog(new DynamicDialogViewModel()
+			{
+				TitleText = Strings.FileOperationsStillRunning.GetLocalizedResource(),
+				SubtitleText = Strings.FileOperationsStillRunningDescription.GetLocalizedResource(),
+				PrimaryButtonText = Strings.CloseWhenFinished.GetLocalizedResource(),
+				SecondaryButtonText = Strings.KeepOpen.GetLocalizedResource(),
+				DynamicButtons = DynamicDialogButtons.Primary | DynamicDialogButtons.Secondary,
+			});
+
+			await dialog.TryShowAsync();
+
+			return dialog.DynamicResult is DynamicDialogResult.Primary;
+		}
+
 		public static async Task ShowFor_CannotCloneRepo(string exception)
 		{
 			var dialog = new DynamicDialog(new DynamicDialogViewModel()

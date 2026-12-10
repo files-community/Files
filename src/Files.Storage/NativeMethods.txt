@@ -453,3 +453,5 @@ PSGetNameFromPropertyKey
 SHCOLSTATE
 SHELLDETAILS
 StrRetToBuf
+ShutdownBlockReasonCreate
+ShutdownBlockReasonDestroy
