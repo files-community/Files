@@ -1,7 +1,9 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Buffers;
 using System.IO;
+using System.Text;
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -42,8 +44,42 @@ namespace Files.App.ViewModels.Previews
 			return temp.LoadAsync();
 		}
 
-		public static Task<string> ReadFileAsTextAsync(BaseStorageFile file, int maxLength = 10 * 1024 * 1024)
-			=> file.ReadTextAsync(maxLength);
+		public static async Task<string> ReadFileAsTextAsync(BaseStorageFile file)
+		{
+			using var inputStream = await file.OpenReadAsync()
+				?? throw new IOException("The file could not be opened for reading.");
+			using var buffer = new MemoryStream();
+			await inputStream.AsStreamForRead().CopyToAsync(buffer);
+
+			try
+			{
+				return Decode(new UTF8Encoding(false, true));
+			}
+			catch (DecoderFallbackException)
+			{
+				// Text with more invalid bytes than valid UTF-8 characters is read with the system code page, otherwise only the invalid bytes are replaced
+				int invalid = 0, valid = 0;
+				var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+				while (bytes.IndexOfAnyExceptInRange((byte)0, (byte)127) is >= 0 and var index)
+				{
+					if (Rune.DecodeFromUtf8(bytes[index..], out _, out var consumed) is OperationStatus.Done)
+						valid++;
+					else
+						invalid++;
+
+					bytes = bytes[(index + consumed)..];
+				}
+
+				return Decode(invalid > valid ? Encoding.GetEncoding(0) : Encoding.UTF8);
+			}
+
+			string Decode(Encoding encoding)
+			{
+				buffer.Position = 0;
+				using var reader = new StreamReader(buffer, encoding, true, leaveOpen: true);
+				return reader.ReadToEnd();
+			}
+		}
 
 		/// <summary>
 		/// Call this function when you are ready to load the preview and details.
