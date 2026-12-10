@@ -681,12 +681,12 @@ namespace Files.App.Helpers
 				if (associatedInstance.ShellViewModel is not null)
 				{
 					opened = await associatedInstance.ShellViewModel.GetFolderWithPathFromPathAsync(path)
-						.OnSuccess(async (childFolder) =>
+						.OnSuccess((childFolder) =>
 						{
 							var folder = childFolder!;
-							// Add location to Recent Items List.
+							// Add location to Recent Items List in the background.
 							// File.Exists distinguishes an archive root (real file on disk) from an inner path like "archive.zip\sub".
-							await STATask.RunPooled(() =>
+							_ = STATask.RunPooled(() =>
 							{
 								if (folder.Item is SystemStorageFolder ||
 									(folder.Item is ZipStorageFolder && File.Exists(folder.Path)))
