@@ -519,7 +519,7 @@ namespace Files.App.Views.Layouts
 			var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage)
 				? associatedColumnShellPage.ColumnParams!.Column
 				: 0;
-			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBlades(currentBladeIndex);
+			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBladesInPlace(currentBladeIndex);
 			ClearOpenedFolderSelectionIndicator();
 		}
 
