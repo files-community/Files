@@ -27,6 +27,9 @@ namespace Files.App.Dialogs
 		public DecompressArchiveDialog()
 		{
 			InitializeComponent();
+
+			// Escape closes the dialog while the password is checked
+			Closing += (_, _) => passwordCheckCancellation?.Cancel();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Button))]
