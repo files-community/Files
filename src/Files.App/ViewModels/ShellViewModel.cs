@@ -3605,7 +3605,7 @@ namespace Files.App.ViewModels
 			try
 			{
 				var matchingItems = filesAndFolders.ToList().Where(x => paths.Any(p => p.Equals(x.ItemPath, StringComparison.OrdinalIgnoreCase))).ToList();
-				var results = await Task.WhenAll(matchingItems.Select(x => GetFileOrFolderUpdateInfoAsync(x, hasSyncStatus)));
+				var results = await Task.WhenAll(matchingItems.Select(x => SafetyExtensions.IgnoreExceptions(() => GetFileOrFolderUpdateInfoAsync(x, hasSyncStatus), App.Logger)));
 				await Task.WhenAll(matchingItems.Select(ShellPropertyValueLoader.ReloadAsync));
 
 				await dispatcherQueue.EnqueueOrInvokeAsync(() =>
