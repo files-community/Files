@@ -452,7 +452,7 @@ namespace Files.App.Services
 			catch (Exception ex)
 			{
 				App.Logger.Log(ex is IOException or ZipException ? LogLevel.Information : LogLevel.Error, ex, "SharpZipLib error.");
-				return true;
+				return false;
 			}
 		}
 
