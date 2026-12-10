@@ -460,6 +460,16 @@ namespace Files.App
 				result = new(Win32PInvoke.MNC_CLOSE << 16);
 				return true;
 			}
+			else if (message == Windows.Win32.PInvoke.WM_ENDSESSION && wParam.Value != 0 && (lParam.Value & 0x1 /*ENDSESSION_CLOSEAPP*/) != 0)
+			{
+				// The package is being updated, so close now instead of waiting to be terminated
+				DispatcherQueue.TryEnqueue(() =>
+				{
+					// A dialog can't be answered anymore, so it doesn't hold the update
+					UIHelpers.CloseAllDialogs();
+					Close();
+				});
+			}
 
 			return false;
 		}
