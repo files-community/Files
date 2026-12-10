@@ -173,9 +173,7 @@ namespace Files.App.Views
 			prompt.SecondaryButtonClick += (_, args) =>
 			{
 				args.Cancel = true;
-
-				// A second reset would replace the backup of the file with the settings that were just reset
-				prompt.IsSecondaryButtonEnabled = !SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
+				SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
 			};
 
 			updateInvalidSettingsPrompt = () =>
@@ -224,7 +222,6 @@ namespace Files.App.Views
 				prompt.Content = description;
 				prompt.PrimaryButtonText = openText.ToLocalized();
 				prompt.SecondaryButtonText = resetText.ToLocalized();
-				prompt.IsSecondaryButtonEnabled = true;
 				return true;
 			}
 
@@ -257,8 +254,9 @@ namespace Files.App.Views
 				{
 					lines[fileName] = (ex.LineNumber ?? 0) + 1;
 				}
-				catch (IOException)
+				catch (Exception ex)
 				{
+					App.Logger.LogWarning(ex, "Could not find the lines of the invalid settings.");
 				}
 			}
 
