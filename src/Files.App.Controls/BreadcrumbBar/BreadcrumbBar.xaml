@@ -116,6 +116,21 @@
 						x:Name="PART_LayoutRoot"
 						TabFocusNavigation="Once"
 						XYFocusKeyboardNavigation="Enabled">
+						<Grid.Resources>
+							<ResourceDictionary>
+								<ResourceDictionary.ThemeDictionaries>
+									<ResourceDictionary x:Key="Default">
+										<SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
+										<SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SubtleFillColorTertiary}" />
+										<StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="BreadcrumbBarForegroundBrush" />
+										<StaticResource x:Key="ButtonForegroundPressed" ResourceKey="BreadcrumbBarForegroundBrush" />
+									</ResourceDictionary>
+									<!--  The contrast themes use the colors of the default button  -->
+									<ResourceDictionary x:Key="HighContrast" />
+								</ResourceDictionary.ThemeDictionaries>
+							</ResourceDictionary>
+						</Grid.Resources>
+
 						<StackPanel AutomationProperties.Name="{TemplateBinding ItemToolTip}" Orientation="Horizontal">
 							<!--  Clickable Area  -->
 							<Button
@@ -129,13 +144,9 @@
 								BorderThickness="{TemplateBinding BorderThickness}"
 								Control.IsTemplateFocusTarget="True"
 								CornerRadius="{TemplateBinding CornerRadius}"
+								Foreground="{TemplateBinding Foreground}"
 								ToolTipService.ToolTip="{TemplateBinding ItemToolTip}"
 								UseSystemFocusVisuals="True">
-								<Button.Resources>
-									<SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
-									<SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SubtleFillColorTertiary}" />
-								</Button.Resources>
-
 								<FlyoutBase.AttachedFlyout>
 									<MenuFlyout
 										x:Name="PART_ItemEllipsisDropDownMenuFlyout"
@@ -163,7 +174,6 @@
 									FontFamily="{TemplateBinding FontFamily}"
 									FontSize="{TemplateBinding FontSize}"
 									FontWeight="{TemplateBinding FontWeight}"
-									Foreground="{ThemeResource BreadcrumbBarForegroundBrush}"
 									TextLineBounds="Tight" />
 
 							</Button>
@@ -180,14 +190,10 @@
 								BorderBrush="{TemplateBinding BorderBrush}"
 								BorderThickness="{TemplateBinding BorderThickness}"
 								CornerRadius="{StaticResource BreadcrumbBarChevronCornerRaduis}"
+								Foreground="{TemplateBinding Foreground}"
 								Style="{StaticResource BreadcrumbBarItemChevronButtonStyle}"
 								ToolTipService.ToolTip="{TemplateBinding ChevronToolTip}"
 								UseSystemFocusVisuals="True">
-								<Button.Resources>
-									<SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SubtleFillColorSecondary}" />
-									<SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SubtleFillColorTertiary}" />
-								</Button.Resources>
-
 								<FlyoutBase.AttachedFlyout>
 									<MenuFlyout
 										x:Name="PART_ItemChevronDropDownMenuFlyout"
@@ -211,7 +217,6 @@
 									HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
 									VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
 									FontSize="{StaticResource BreadcrumbBarChevronFontSize}"
-									Foreground="{ThemeResource BreadcrumbBarForegroundBrush}"
 									Glyph="&#xE76C;"
 									IsTextScaleFactorEnabled="False"
 									RenderTransformOrigin="0.5,0.5">
