@@ -32,6 +32,15 @@ namespace Files.App.Utils.Storage
 			bool sortDirectoriesAlongsideFiles, bool sortFilesFirst, string? sortPropertyId = null)
 		{
 			var orderFunc = GetSortFunc(directorySortOption);
+			if (directorySortOption == SortOption.FileTag)
+			{
+				// Order by the position of the first tag in the user's tag list
+				var tagOrder = new Dictionary<string, int>();
+				foreach (var tag in Ioc.Default.GetRequiredService<IFileTagsSettingsService>().FileTagList)
+					tagOrder.TryAdd(tag.Uid ?? string.Empty, tagOrder.Count);
+
+				orderFunc = item => item.FileTags?.FirstOrDefault() is { Length: > 0 } uid ? tagOrder.GetValueOrDefault(uid, int.MaxValue) : null;
+			}
 			var naturalStringComparer = NaturalStringComparer.GetForProcessor();
 
 			// Function to prioritize folders (if sortFilesFirst is false) or files (if sortFilesFirst is true)
@@ -63,9 +72,9 @@ namespace Files.App.Utils.Storage
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders).ThenBy(orderFunc, naturalStringComparer),
 
 					SortOption.FileTag => sortDirectoriesAlongsideFiles
-						? filesAndFolders.OrderBy(x => string.IsNullOrEmpty(orderFunc(x) as string)).ThenBy(orderFunc)
+						? filesAndFolders.OrderBy(x => orderFunc(x) is null).ThenBy(orderFunc)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
-							.ThenBy(x => string.IsNullOrEmpty(orderFunc(x) as string))
+							.ThenBy(x => orderFunc(x) is null)
 							.ThenBy(orderFunc),
 
 					_ => sortDirectoriesAlongsideFiles
@@ -83,10 +92,10 @@ namespace Files.App.Utils.Storage
 							.ThenByDescending(orderFunc, naturalStringComparer),
 
 					SortOption.FileTag => sortDirectoriesAlongsideFiles
-						? filesAndFolders.OrderBy(x => string.IsNullOrEmpty(orderFunc(x) as string))
+						? filesAndFolders.OrderBy(x => orderFunc(x) is null)
 							.ThenByDescending(orderFunc)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
-							.ThenBy(x => string.IsNullOrEmpty(orderFunc(x) as string))
+							.ThenBy(x => orderFunc(x) is null)
 							.ThenByDescending(orderFunc),
 
 					_ => sortDirectoriesAlongsideFiles

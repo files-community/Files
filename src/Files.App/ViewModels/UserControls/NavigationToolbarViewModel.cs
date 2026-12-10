@@ -649,6 +649,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 
 			var currentPath = PathComponents.LastOrDefault()?.Path;
+			path = FtpHelpers.ExtractCredentials(path);
 			var isFtp = FtpHelpers.IsFtpPath(path);
 			var normalizedInput = NormalizePathInput(path, isFtp);
 			if (currentPath is not null && currentPath.Equals(normalizedInput, StringComparison.OrdinalIgnoreCase) ||
@@ -953,6 +954,9 @@ namespace Files.App.ViewModels.UserControls
 
 		private static string NormalizePathInput(string currentInput, bool isFtp)
 		{
+			if (currentInput.StartsWith(CommandLineParser.PowerShellFileSystemPrefix, StringComparison.OrdinalIgnoreCase))
+				currentInput = currentInput[CommandLineParser.PowerShellFileSystemPrefix.Length..];
+
 			if (currentInput.Contains('/') && !isFtp)
 				currentInput = currentInput.Replace('/', '\\');
 

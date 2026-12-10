@@ -451,8 +451,8 @@ namespace Files.App.Services
 			}
 			catch (Exception ex)
 			{
-				App.Logger.LogError(ex, "SharpZipLib error.");
-				return true;
+				App.Logger.Log(ex is IOException or ZipException ? LogLevel.Information : LogLevel.Error, ex, "SharpZipLib error.");
+				return false;
 			}
 		}
 
@@ -487,7 +487,7 @@ namespace Files.App.Services
 			}
 			catch (Exception ex)
 			{
-				App.Logger.LogError(ex, "SharpZipLib error detecting encoding.");
+				App.Logger.Log(ex is IOException or ZipException ? LogLevel.Information : LogLevel.Error, ex, "SharpZipLib error detecting encoding.");
 				return null;
 			}
 		}
