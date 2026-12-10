@@ -69,6 +69,15 @@ namespace Files.App.Data.Contracts
 		Task<bool> IsEncryptedAsync(string archiveFilePath);
 
 		/// <summary>
+		/// Gets the value that indicates whether the password opens the encrypted archive file.
+		/// </summary>
+		/// <param name="archiveFilePath">The archive file path to check the password for.</param>
+		/// <param name="password">The password to check.</param>
+		/// <param name="cancellationToken">The token that stops the check.</param>
+		/// <returns>True if the password is correct; otherwise, false.</returns>
+		Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, CancellationToken cancellationToken = default);
+
+		/// <summary>
 		/// Gets the value that indicates whether the archive file's encoding is undetermined.
 		/// </summary>
 		/// <param name="archiveFilePath">The archive file path to check if the encoding is undetermined.</param>

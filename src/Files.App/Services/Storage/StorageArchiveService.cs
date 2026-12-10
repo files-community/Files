@@ -436,6 +436,41 @@ namespace Files.App.Services
 		}
 
 		/// <inheritdoc/>
+		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, CancellationToken cancellationToken = default)
+		{
+			PasswordCheckStream? stream = null;
+			try
+			{
+				// An archive with encrypted names can't be opened with a wrong password
+				using SevenZipExtractor? zipFile = await GetSevenZipExtractorAsync(archiveFilePath, password);
+				if (zipFile is null)
+					return !File.Exists(archiveFilePath);
+
+				// Otherwise the password is only needed for the content, so one encrypted file is read (the first one, as later files of a solid archive need the ones before them)
+				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && file.Size > 0 && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES")));
+				if (!encryptedFiles.Any())
+					return true;
+
+				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
+
+				// A wrong password usually fails at the first bytes, and one that doesn't fails when the archive is extracted
+				stream = new(cancellationToken);
+
+				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
+				return true;
+			}
+			catch (Exception) when (stream is { IsLimitReached: true })
+			{
+				return true;
+			}
+			catch (Exception)
+			{
+				// A missing archive is left to the extraction to report
+				return !File.Exists(archiveFilePath);
+			}
+		}
+
+		/// <inheritdoc/>
 		public async Task<bool> IsEncodingUndeterminedAsync(string archiveFilePath)
 		{
 			if (archiveFilePath is null) return false;
@@ -505,9 +540,37 @@ namespace Files.App.Services
 					? new SevenZipExtractor(archive.Path)
 					: new SevenZipExtractor(archive.Path, password);
 
-				// Force to load archive (1665013614u)
-				return extractor.ArchiveFileData is null ? null : extractor;
+				try
+				{
+					// Force to load archive (1665013614u)
+					return extractor.ArchiveFileData is null ? null : extractor;
+				}
+				catch
+				{
+					// An archive that can't be opened would stay locked
+					extractor.Dispose();
+					throw;
+				}
 			});
+		}
+	}
+
+	// Discards what is written and stops the extraction after 1 MB or when it is canceled
+	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken) : MemoryStream
+	{
+		private long length;
+
+		public bool IsLimitReached { get; private set; }
+
+		public override void Write(byte[] buffer, int offset, int count)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			if ((length += count) >= 1024 * 1024)
+			{
+				IsLimitReached = true;
+				throw new OperationCanceledException();
+			}
 		}
 	}
 }
