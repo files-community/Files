@@ -283,7 +283,9 @@ namespace Files.App
 					}
 				}
 
-				MainWindow.Instance.AppWindow.Hide();
+				// The window stays visible while a dialog of a running operation is waiting for an answer
+				if (UIHelpers.CanShowDialog)
+					MainWindow.Instance.AppWindow.Hide();
 				SafetyExtensions.IgnoreExceptions(() => Ioc.Default.GetRequiredService<InfoPaneViewModel>().UnloadPreview());
 
 				if (settings.GeneralSettingsService.CloseToBackground && settings.AppSettingsService.ShowBackgroundRunningNotification)
