@@ -284,7 +284,7 @@ namespace Files.App.Views.Layouts
 		protected virtual void FileList_SelectionChanged(object sender, SelectionChangedEventArgs? e)
 		{
 			// The first item is handled right away so the change from no selection is reported
-			if (e is not null && ItemManipulationModel.IsAddingSelectedItems && SelectedItems.Count > 0)
+			if (e is not null && ItemManipulationModel.IsAddingSelectedItems && IsItemSelected)
 			{
 				pendingSelectionChanges.Add(e);
 				return;
