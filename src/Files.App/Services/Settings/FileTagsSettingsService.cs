@@ -106,9 +106,12 @@ namespace Files.App.Services.Settings
 
 		public IList<TagViewModel>? GetTagsByIds(string[]? uids)
 		{
-			return uids is null || uids.Length == 0
-				? null
-				: uids.Select(GetTagById).WhereNotNull().ToList();
+			if (uids is null || uids.Length == 0)
+				return null;
+
+			// Tags are returned in the order of the tag list instead of the order they were assigned in, unknown tags come last
+			var order = FileTagList.Select(x => x.Uid).ToList();
+			return uids.Select(GetTagById).WhereNotNull().OrderBy(x => (uint)order.IndexOf(x.Uid)).ToList();
 		}
 
 		public IEnumerable<TagViewModel> GetTagsByName(string tagName)

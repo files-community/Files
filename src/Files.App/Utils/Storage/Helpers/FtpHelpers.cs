@@ -29,6 +29,26 @@ namespace Files.App.Utils.Storage
 			return false;
 		}
 
+		// Uses the user name and password of an address for its host and returns the address without them
+		public static string ExtractCredentials(string path)
+		{
+			if (!IsFtpPath(path))
+				return path;
+
+			var start = path.IndexOf("://", StringComparison.Ordinal) + 3;
+			var end = path.IndexOfAny(['/', '\\'], start);
+			var separator = path.LastIndexOf('@', (end == -1 ? path.Length : end) - 1);
+			if (separator < start)
+				return path;
+
+			var userInfo = path[start..separator].Split(':', 2);
+			path = path.Remove(start, separator + 1 - start);
+			if (userInfo[0].Length > 0 && GetFtpHost(path) is { Length: > 0 } host)
+				FtpManager.Credentials[host] = new(Uri.UnescapeDataString(userInfo[0]), Uri.UnescapeDataString(userInfo.ElementAtOrDefault(1) ?? string.Empty));
+
+			return path;
+		}
+
 		public static bool VerifyFtpPath(string path)
 		{
 			var authority = GetFtpAuthority(path);
