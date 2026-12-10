@@ -1,10 +1,12 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using CommunityToolkit.WinUI;
 using Files.App.UserControls.FilePreviews;
 using Files.App.ViewModels.Previews;
 using Files.Shared.Helpers;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.Specialized;
@@ -19,8 +21,10 @@ namespace Files.App.ViewModels.UserControls
 		private IInfoPaneSettingsService infoPaneSettingsService { get; } = Ioc.Default.GetRequiredService<IInfoPaneSettingsService>();
 		private IContentPageContext contentPageContext { get; } = Ioc.Default.GetRequiredService<IContentPageContext>();
 		private DrivesViewModel drivesViewModel { get; } = Ioc.Default.GetRequiredService<DrivesViewModel>();
+		private IStorageTrashBinService storageTrashBinService { get; } = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
 
 		private CancellationTokenSource? loadCancellationTokenSource;
+		private DispatcherQueueTimer? recycleBinRefreshTimer;
 		private Files.App.UserControls.Menus.FileTagsContextMenu? cachedTagsContextMenu;
 
 		/// <summary>
@@ -147,8 +151,27 @@ namespace Files.App.ViewModels.UserControls
 			infoPaneSettingsService.PropertyChanged += PreviewSettingsService_OnPropertyChangedEvent;
 			contentPageContext.PropertyChanged += ContentPageContext_PropertyChanged;
 			CloudDrivesManager.DataChanged += CloudDrivesManager_DataChanged;
+			storageTrashBinService.StateChanged += StorageTrashBinService_StateChanged;
 
 			IsEnabled = infoPaneSettingsService.IsInfoPaneEnabled;
+		}
+
+		private bool IsShowingRecycleBin
+			=> IsEnabled && string.Equals(SelectedItem?.ItemPath, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase);
+
+		private void StorageTrashBinService_StateChanged(object? sender, EventArgs e)
+		{
+			// The Recycle Bin icon and item count change when items are added or removed
+			if (!IsShowingRecycleBin)
+				return;
+
+			// Changes are reported per item, so reload once they settle
+			recycleBinRefreshTimer ??= MainWindow.Instance.DispatcherQueue.CreateTimer();
+			recycleBinRefreshTimer.Debounce(() =>
+			{
+				if (IsShowingRecycleBin)
+					_ = UpdateSelectedItemPreviewAsync();
+			}, TimeSpan.FromMilliseconds(300));
 		}
 
 		private void CloudDrivesManager_DataChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -660,6 +683,8 @@ namespace Files.App.ViewModels.UserControls
 			infoPaneSettingsService.PropertyChanged -= PreviewSettingsService_OnPropertyChangedEvent;
 			contentPageContext.PropertyChanged -= ContentPageContext_PropertyChanged;
 			CloudDrivesManager.DataChanged -= CloudDrivesManager_DataChanged;
+			storageTrashBinService.StateChanged -= StorageTrashBinService_StateChanged;
+			recycleBinRefreshTimer?.Stop();
 			cachedTagsContextMenu = null;
 		}
 	}
