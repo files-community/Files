@@ -533,6 +533,9 @@ void OpenInFolder::RevokeShellWindow()
 		if (m_pendingCookie != m_shellWindowCookie)
 			m_shellWindows->Revoke(m_pendingCookie);
 	}
+
+	// Release the proxies other processes still hold so their calls fail instead of waiting
+	CoDisconnectObject(static_cast<IWebBrowserApp*>(this), 0);
 }
 
 OpenInFolder::~OpenInFolder()
