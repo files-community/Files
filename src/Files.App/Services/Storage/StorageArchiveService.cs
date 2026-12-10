@@ -444,12 +444,16 @@ namespace Files.App.Services
 				// An archive with encrypted names can't be opened with a wrong password
 				using SevenZipExtractor? zipFile = await GetSevenZipExtractorAsync(archiveFilePath, password);
 				if (zipFile is null)
-					return !File.Exists(archiveFilePath);
+					return !CanReadArchive(archiveFilePath);
 
 				// Otherwise the password is only needed for the content, so one encrypted file is read (the first one, as later files of a solid archive need the ones before them)
-				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && file.Size > 0 && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES")));
-				if (!encryptedFiles.Any())
+				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"))).ToList();
+				if (encryptedFiles.Count == 0)
 					return true;
+
+				// An empty file is only read when all the encrypted files are empty
+				if (encryptedFiles.Any(file => file.Size > 0))
+					encryptedFiles.RemoveAll(file => file.Size == 0);
 
 				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
 
@@ -465,8 +469,21 @@ namespace Files.App.Services
 			}
 			catch (Exception)
 			{
-				// A missing archive is left to the extraction to report
-				return !File.Exists(archiveFilePath);
+				return !CanReadArchive(archiveFilePath);
+			}
+		}
+
+		// An archive that is missing or can't be read is left to the extraction to report
+		private static bool CanReadArchive(string archiveFilePath)
+		{
+			try
+			{
+				using var stream = File.OpenRead(archiveFilePath);
+				return true;
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				return false;
 			}
 		}
 
