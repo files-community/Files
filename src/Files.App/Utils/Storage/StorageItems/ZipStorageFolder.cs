@@ -405,7 +405,7 @@ namespace Files.App.Utils.Storage
 				foreach (ZipEntry entry in zipFile)
 				{
 					string winPath = System.IO.Path.Combine(System.IO.Path.GetFullPath(containerPath), entry.Name.Replace("/", "\\"));
-					if (!winPath.StartsWith(dirPrefix, StringComparison.Ordinal))
+					if (!winPath.StartsWith(dirPrefix, StringComparison.Ordinal) || ArchiveEntryHelpers.HasParentSegment(entry.Name))
 						continue;
 
 					var split = winPath.Substring(Path.Length).Split('\\', StringSplitOptions.RemoveEmptyEntries);

@@ -192,7 +192,7 @@ namespace Files.App.ViewModels
 		{
 			await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
 			{
-				await Task.WhenAll(WidgetItems.Select(x => x.WidgetItemModel.RefreshWidgetAsync()));
+				await Task.WhenAll(WidgetItems.ToList().Select(x => x.WidgetItemModel.RefreshWidgetAsync()));
 			});
 		}
 

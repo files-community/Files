@@ -1019,8 +1019,8 @@ namespace Files.App.ViewModels.UserControls
 				var item = rightClickedItem;
 				if (item is not (DriveItem or LibraryLocationItem or LocationItem))
 					return;
-				var activePane = PaneHolder?.ActivePane
-					?? throw new InvalidOperationException("There is no active pane for sidebar properties.");
+				if (PaneHolder?.ActivePane is not { } activePane)
+					return;
 
 				if (item is DriveItem)
 					FilePropertiesHelpers.OpenPropertiesWindow(item, activePane);
