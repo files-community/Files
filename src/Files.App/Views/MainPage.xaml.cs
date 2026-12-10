@@ -4,6 +4,7 @@
 using CommunityToolkit.WinUI;
 using Files.App.Actions;
 using Files.App.Controls;
+using Files.App.Utils.Serialization.Implementation;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
@@ -106,6 +107,7 @@ namespace Files.App.Views
 		{
 			var fileName = Constants.LocalSettings.UserSettingsFileName;
 			var changes = 0;
+			var isOpened = false;
 			var isClosedByUser = true;
 			var prompt = new ContentDialog
 			{
@@ -117,10 +119,23 @@ namespace Files.App.Views
 				return;
 
 			// The dialog stays open until the settings can be loaded, whether they are reset or fixed in the file
+			prompt.Opened += (_, _) => isOpened = true;
 			prompt.PrimaryButtonClick += (_, args) =>
 			{
 				args.Cancel = true;
-				Server.SettingsService.ResetSettings(fileName);
+				var isReset = false;
+				try
+				{
+					Server.SettingsService.ResetSettings(fileName);
+					isReset = Server.SettingsService.FlushSettings(fileName) && string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName));
+				}
+				catch (Exception ex)
+				{
+					App.Logger.LogWarning(ex, "Could not reset the settings.");
+				}
+
+				if (!isReset)
+					prompt.Content = Strings.ResetSettingsFailed.ToLocalized();
 			};
 			prompt.SecondaryButtonClick += async (_, args) =>
 			{
@@ -128,29 +143,36 @@ namespace Files.App.Views
 				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
 			};
 
-			App.ServerChanged += OnServerChanged;
-			await SetContentDialogRoot(prompt).TryShowAsync();
-			App.ServerChanged -= OnServerChanged;
+			ServerSettingsDatabase.Reloaded += OnSettingsReloaded;
+			try
+			{
+				await SetContentDialogRoot(prompt).TryShowAsync();
+			}
+			finally
+			{
+				ServerSettingsDatabase.Reloaded -= OnSettingsReloaded;
+			}
 
-			if (isClosedByUser)
+			// The dialog isn't opened when another one is open
+			if (isOpened && isClosedByUser)
 				MainWindow.Instance.Close();
 
 			// Shows what can't be loaded, and returns false when everything can
 			bool UpdatePrompt()
 			{
-				string title, resetText = Strings.ResetAllSettings, openText = Strings.OpenSettingsFile;
+				string description = Strings.InvalidSettingsDescription, resetText = Strings.ResetAllSettings, openText = Strings.OpenSettingsFile;
+				var names = string.Empty;
 				fileName = Constants.LocalSettings.UserSettingsFileName;
-				prompt.Content = null;
 
-				if (!string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName)))
+				var isDamaged = !string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName));
+
+				if (!isDamaged && !string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(Constants.LocalSettings.FileTagSettingsFileName)))
 				{
-					title = Strings.DamagedSettingsFile;
+					isDamaged = true;
+					(fileName, description, resetText, openText) = (Constants.LocalSettings.FileTagSettingsFileName, Strings.InvalidTagsDescription, Strings.ResetAllTags, Strings.OpenTagsFile);
 				}
-				else if (!string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(Constants.LocalSettings.FileTagSettingsFileName)))
-				{
-					(fileName, title, resetText, openText) = (Constants.LocalSettings.FileTagSettingsFileName, Strings.DamagedTagsFile, Strings.ResetAllTags, Strings.OpenTagsFile);
-				}
-				else
+
+				if (!isDamaged)
 				{
 					// Reads the settings that have a fixed set of options, so the saved values that aren't one of them are found
 					BaseJsonSettings.InvalidValues.Clear();
@@ -167,29 +189,33 @@ namespace Files.App.Views
 					if (BaseJsonSettings.InvalidValues.IsEmpty)
 						return false;
 
-					title = Strings.InvalidSettings;
-					prompt.Content = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
+					names = Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
 				}
 
-				prompt.Title = title.ToLocalized();
+				prompt.Title = Strings.InvalidSettings.ToLocalized();
+				prompt.Content = description.ToLocalized() + names;
 				prompt.PrimaryButtonText = resetText.ToLocalized();
 				prompt.SecondaryButtonText = openText.ToLocalized();
 				return true;
 			}
 
-			// The settings are checked again once the file has stopped changing
-			async void OnServerChanged(object? sender, string name)
+			// The settings are checked again once the file has stopped changing and the app has loaded it
+			async void OnSettingsReloaded()
 			{
-				if (name != ServerChangeNames.Settings(Constants.LocalSettings.UserSettingsFileName) && name != ServerChangeNames.Settings(Constants.LocalSettings.FileTagSettingsFileName))
-					return;
+				try
+				{
+					var change = ++changes;
+					await Task.Delay(500);
+					if (change != changes || UpdatePrompt())
+						return;
 
-				var change = ++changes;
-				await Task.Delay(500);
-				if (change != changes || UpdatePrompt())
-					return;
-
-				isClosedByUser = false;
-				prompt.Hide();
+					isClosedByUser = false;
+					prompt.Hide();
+				}
+				catch (Exception ex)
+				{
+					App.Logger.LogWarning(ex, "Could not check the settings again.");
+				}
 			}
 		}
 
