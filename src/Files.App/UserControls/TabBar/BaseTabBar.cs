@@ -54,6 +54,10 @@ namespace Files.App.UserControls.TabBar
 
 		private void TabView_CurrentInstanceChanged(object? sender, CurrentInstanceChangedEventArgs e)
 		{
+			// The new tab becomes the current one before the others are cleared, so there is always a current tab
+			if (e.CurrentInstance is not null)
+				e.CurrentInstance.IsCurrentInstance = true;
+
 			foreach (ITabBarItemContent? instance in e.PageInstances!)
 			{
 				if (instance is not null)
