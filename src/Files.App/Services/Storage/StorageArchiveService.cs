@@ -279,7 +279,28 @@ namespace Files.App.Services
 				await Task.Run(() =>
 				{
 					var invalidNameChars = Path.GetInvalidFileNameChars();
-					var usedNames = zipFile.Cast<ZipEntry>().Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+					// Replaces the characters that aren't valid in Windows file names
+					string GetValidName(string name) => string.Concat(name.Select(c => c is '/' or '\\' || !invalidNameChars.Contains(c) ? c : '_'));
+
+					// Names are compared by the path they are extracted to
+					string GetPath(string name) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(destinationFolderPath, name.Replace('/', Path.DirectorySeparatorChar))));
+
+					// The paths of the entries that keep their name and the folders of all the entries are taken
+					var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+					foreach (ZipEntry entry in zipFile)
+					{
+						var name = GetValidName(entry.Name);
+						var path = GetPath(name);
+						if (name == entry.Name)
+							usedPaths.Add(path);
+
+						for (var folder = Path.GetDirectoryName(path); folder is not null; folder = Path.GetDirectoryName(folder))
+						{
+							if (!usedPaths.Add(folder))
+								break;
+						}
+					}
 
 					foreach (ZipEntry zipEntry in zipFile)
 					{
@@ -294,12 +315,11 @@ namespace Files.App.Services
 							continue; // Ignore directories
 						}
 
-						// Replace the characters that aren't valid in Windows file names
-						string validName = string.Concat(zipEntry.Name.Select(c => c is '/' or '\\' || !invalidNameChars.Contains(c) ? c : '_'));
+						string validName = GetValidName(zipEntry.Name);
 						string entryFileName = validName;
 
 						// A number is added when the new name is already the name of another entry
-						for (var i = 2; entryFileName != zipEntry.Name && !usedNames.Add(entryFileName); i++)
+						for (var i = 2; entryFileName != zipEntry.Name && !usedPaths.Add(GetPath(entryFileName)); i++)
 							entryFileName = $"{validName[..^Path.GetExtension(validName).Length]} ({i}){Path.GetExtension(validName)}";
 
 						string fullZipToPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, entryFileName);
