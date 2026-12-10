@@ -18,6 +18,9 @@ namespace Files.App.Utils.Storage
 	{
 		private readonly IStorageTrashBinService StorageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
 
+		// The credentials shared by the archive items of one copy, so the password is requested once
+		private static readonly AsyncLocal<StorageCredential?> archiveCredentials = new();
+
 		private IShellPage? _associatedInstance;
 		private IShellPage AssociatedInstance
 			=> _associatedInstance ?? throw new ObjectDisposedException(nameof(FilesystemOperations));
@@ -191,6 +194,8 @@ namespace Files.App.Utils.Storage
 					{
 						if (sourceFolder is IPasswordProtectedItem ppis)
 							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+						if (sourceFolder is ZipStorageFolder zipFolder)
+							zipFolder.Credentials = archiveCredentials.Value ?? zipFolder.Credentials;
 
 						var fsCopyResult = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
 
@@ -254,6 +259,8 @@ namespace Files.App.Utils.Storage
 					{
 						if (file is IPasswordProtectedItem ppis)
 							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+						if (file is ZipStorageFile zipFile)
+							zipFile.Credentials = archiveCredentials.Value ?? zipFile.Credentials;
 
 						var fsResultCopy = new FilesystemResult<BaseStorageFile>(null, FileSystemStatusCode.Generic);
 						if (string.IsNullOrEmpty(file.Path) && collision == NameCollisionOption.GenerateUniqueName)
@@ -936,6 +943,7 @@ namespace Files.App.Utils.Storage
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
 
+			archiveCredentials.Value = new();
 			var rawStorageHistory = new List<IStorageHistory?>();
 
 			for (int i = 0; i < source.Count; i++)
