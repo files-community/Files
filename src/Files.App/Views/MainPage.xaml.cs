@@ -104,63 +104,93 @@ namespace Files.App.Views
 		// Settings that can't be loaded are not written to until the user chooses what to do
 		private async Task InvalidSettingsPromptAsync()
 		{
-			foreach (var (fileName, title, resetText, openText) in ((string, string, string, string)[])[
-				(Constants.LocalSettings.UserSettingsFileName, Strings.DamagedSettingsFile, Strings.ResetAllSettings, Strings.OpenSettingsFile),
-				(Constants.LocalSettings.FileTagSettingsFileName, Strings.DamagedTagsFile, Strings.ResetAllTags, Strings.OpenTagsFile)])
+			var fileName = Constants.LocalSettings.UserSettingsFileName;
+			var changes = 0;
+			var isClosedByUser = true;
+			var prompt = new ContentDialog
 			{
-				if (string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName)))
-					continue;
-
-				if (!await ShowInvalidSettingsPromptAsync(title, null, resetText, openText, fileName))
-					return;
-
-				Server.SettingsService.ResetSettings(fileName);
-			}
-
-			// Reads the settings that have a fixed set of options, so the saved values that aren't one of them are found
-			var general = UserSettingsService.GeneralSettingsService;
-			var folders = UserSettingsService.FoldersSettingsService;
-			var appearance = UserSettingsService.AppearanceSettingsService;
-			var layout = UserSettingsService.LayoutSettingsService;
-			_ = (general.DateTimeFormat, general.ConflictsResolveOption, general.ArchiveFormatsOption, general.ArchiveCompressionLevelsOption, general.ArchiveSplittingSizesOption, general.ArchiveDictionarySizesOption, general.ArchiveWordSizesOption, general.ShellPaneArrangementOption);
-			_ = (folders.OpenFilesWithSingleClick, folders.OpenFoldersWithSingleClick, folders.OpenFoldersInColumnsViewWithSingleClick, folders.DeleteConfirmationPolicy, folders.SizeUnitFormat);
-			_ = (appearance.AppThemeBackdropMaterial, appearance.AppThemeBackgroundImageFit, appearance.AppThemeBackgroundImageVerticalAlignment, appearance.AppThemeBackgroundImageHorizontalAlignment, appearance.StatusBarItemCountFormat, appearance.StatusCenterVisibility);
-			_ = (layout.DefaultLayoutMode, layout.DefaultSortOption, layout.DefaultDirectorySortDirection, layout.DefaultGroupOption, layout.DefaultDirectoryGroupDirection, layout.DefaultGroupByDateUnit, layout.DetailsViewSize, layout.ListViewSize, layout.CardsViewSize, layout.GridViewSize, layout.ColumnsViewSize);
-			_ = (UserSettingsService.InfoPaneSettingsService.SelectedTab, Ioc.Default.GetRequiredService<IDevToolsSettingsService>().OpenInIDEOption);
-
-			if (BaseJsonSettings.InvalidValues.IsEmpty)
-				return;
-
-			var names = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
-			if (await ShowInvalidSettingsPromptAsync(Strings.InvalidSettings, names, Strings.ResetAllSettings, Strings.OpenSettingsFile, Constants.LocalSettings.UserSettingsFileName))
-			{
-				Server.SettingsService.ResetSettings(Constants.LocalSettings.UserSettingsFileName);
-				BaseJsonSettings.InvalidValues.Clear();
-			}
-		}
-
-		private async Task<bool> ShowInvalidSettingsPromptAsync(string title, string? content, string resetText, string openText, string fileName)
-		{
-			var invalidSettingsPrompt = new ContentDialog
-			{
-				Title = title.ToLocalized(),
-				Content = content,
-				PrimaryButtonText = resetText.ToLocalized(),
-				SecondaryButtonText = openText.ToLocalized(),
 				CloseButtonText = Strings.CloseApp.ToLocalized(),
 				DefaultButton = ContentDialogButton.Secondary
 			};
 
-			var result = await SetContentDialogRoot(invalidSettingsPrompt).TryShowAsync();
-			if (result is ContentDialogResult.Primary)
-				return true;
+			if (!UpdatePrompt())
+				return;
 
-			// The file is left as it is, so it can be fixed before the app is opened again
-			if (result is ContentDialogResult.Secondary)
+			// The dialog stays open until the settings can be loaded, whether they are reset or fixed in the file
+			prompt.PrimaryButtonClick += (_, args) =>
+			{
+				args.Cancel = true;
+				Server.SettingsService.ResetSettings(fileName);
+			};
+			prompt.SecondaryButtonClick += async (_, args) =>
+			{
+				args.Cancel = true;
 				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
+			};
 
-			MainWindow.Instance.Close();
-			return false;
+			App.ServerChanged += OnServerChanged;
+			await SetContentDialogRoot(prompt).TryShowAsync();
+			App.ServerChanged -= OnServerChanged;
+
+			if (isClosedByUser)
+				MainWindow.Instance.Close();
+
+			// Shows what can't be loaded, and returns false when everything can
+			bool UpdatePrompt()
+			{
+				string title, resetText = Strings.ResetAllSettings, openText = Strings.OpenSettingsFile;
+				fileName = Constants.LocalSettings.UserSettingsFileName;
+				prompt.Content = null;
+
+				if (!string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName)))
+				{
+					title = Strings.DamagedSettingsFile;
+				}
+				else if (!string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(Constants.LocalSettings.FileTagSettingsFileName)))
+				{
+					(fileName, title, resetText, openText) = (Constants.LocalSettings.FileTagSettingsFileName, Strings.DamagedTagsFile, Strings.ResetAllTags, Strings.OpenTagsFile);
+				}
+				else
+				{
+					// Reads the settings that have a fixed set of options, so the saved values that aren't one of them are found
+					BaseJsonSettings.InvalidValues.Clear();
+					var general = UserSettingsService.GeneralSettingsService;
+					var folders = UserSettingsService.FoldersSettingsService;
+					var appearance = UserSettingsService.AppearanceSettingsService;
+					var layout = UserSettingsService.LayoutSettingsService;
+					_ = (general.DateTimeFormat, general.ConflictsResolveOption, general.ArchiveFormatsOption, general.ArchiveCompressionLevelsOption, general.ArchiveSplittingSizesOption, general.ArchiveDictionarySizesOption, general.ArchiveWordSizesOption, general.ShellPaneArrangementOption);
+					_ = (folders.OpenFilesWithSingleClick, folders.OpenFoldersWithSingleClick, folders.OpenFoldersInColumnsViewWithSingleClick, folders.DeleteConfirmationPolicy, folders.SizeUnitFormat);
+					_ = (appearance.AppThemeBackdropMaterial, appearance.AppThemeBackgroundImageFit, appearance.AppThemeBackgroundImageVerticalAlignment, appearance.AppThemeBackgroundImageHorizontalAlignment, appearance.StatusBarItemCountFormat, appearance.StatusCenterVisibility);
+					_ = (layout.DefaultLayoutMode, layout.DefaultSortOption, layout.DefaultDirectorySortDirection, layout.DefaultGroupOption, layout.DefaultDirectoryGroupDirection, layout.DefaultGroupByDateUnit, layout.DetailsViewSize, layout.ListViewSize, layout.CardsViewSize, layout.GridViewSize, layout.ColumnsViewSize);
+					_ = (UserSettingsService.InfoPaneSettingsService.SelectedTab, Ioc.Default.GetRequiredService<IDevToolsSettingsService>().OpenInIDEOption);
+
+					if (BaseJsonSettings.InvalidValues.IsEmpty)
+						return false;
+
+					title = Strings.InvalidSettings;
+					prompt.Content = string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
+				}
+
+				prompt.Title = title.ToLocalized();
+				prompt.PrimaryButtonText = resetText.ToLocalized();
+				prompt.SecondaryButtonText = openText.ToLocalized();
+				return true;
+			}
+
+			// The settings are checked again once the file has stopped changing
+			async void OnServerChanged(object? sender, string name)
+			{
+				if (name != ServerChangeNames.Settings(Constants.LocalSettings.UserSettingsFileName) && name != ServerChangeNames.Settings(Constants.LocalSettings.FileTagSettingsFileName))
+					return;
+
+				var change = ++changes;
+				await Task.Delay(500);
+				if (change != changes || UpdatePrompt())
+					return;
+
+				isClosedByUser = false;
+				prompt.Hide();
+			}
 		}
 
 		// WINUI3
