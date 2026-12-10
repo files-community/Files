@@ -18,6 +18,8 @@ namespace Files.App.ViewModels.Properties
 
 		public string ItemPath { get; }
 
+		private readonly string _savedOptions;
+
 		public WindowsCompatibilityOptions CompatibilityOptions { get; }
 
 		public Dictionary<WindowsCompatModeKind, string> CompatibilityModes { get; } = [];
@@ -86,6 +88,7 @@ namespace Files.App.ViewModels.Properties
 				?? throw new InvalidOperationException("The selected item does not have a compatibility target path.");
 
 			CompatibilityOptions = WindowsCompatibilityService.GetCompatibilityOptionsForPath(ItemPath);
+			_savedOptions = CompatibilityOptions.ToString();
 
 			CompatibilityModes.Add(WindowsCompatModeKind.None, Strings.None.GetLocalizedResource());
 			CompatibilityModes.Add(WindowsCompatModeKind.WindowsVista, "Windows Vista");
@@ -115,6 +118,10 @@ namespace Files.App.ViewModels.Properties
 
 		public bool SetCompatibilityOptions()
 		{
+			// Options that didn't change aren't saved again, as saving asks for elevation
+			if (CompatibilityOptions.ToString() == _savedOptions)
+				return true;
+
 			return WindowsCompatibilityService.SetCompatibilityOptionsForPath(ItemPath, CompatibilityOptions);
 		}
 

@@ -143,8 +143,8 @@ namespace Files.App.ViewModels.Properties
 
 		private async Task ApplyChangesAsync()
 		{
-			// The General page is saved last because it can rename the item
-			foreach (var page in _visitedPages.OrderBy(x => x is GeneralPage))
+			// The General page is saved last because it can rename the item, and the icon after the shortcut that is written again without it
+			foreach (var page in _visitedPages.OrderBy(x => x is GeneralPage ? 2 : x is CustomizationPage ? 1 : 0))
 				await page.SaveChangesAsync();
 		}
 	}

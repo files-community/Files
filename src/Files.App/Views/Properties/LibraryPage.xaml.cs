@@ -73,6 +73,7 @@ namespace Files.App.Views.Properties
 		{
 			if (BaseProperties is LibraryProperties props)
 			{
+				IsPinned = props.Library.IsPinned;
 				Folders.Clear();
 				if (!props.Library.IsEmpty)
 				{
