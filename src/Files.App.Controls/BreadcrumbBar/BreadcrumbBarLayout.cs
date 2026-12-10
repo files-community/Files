@@ -108,7 +108,7 @@ namespace Files.App.Controls
 			for (int index = itemCount - 1; index >= 0; index--)
 			{
 				var newAccumulatedWidth = accumulatedWidth + context.Children[index].DesiredSize.Width;
-				if (newAccumulatedWidth >= _availableSize.Width)
+				if (newAccumulatedWidth > _availableSize.Width)
 					return index + 1;
 
 				accumulatedWidth = newAccumulatedWidth;
