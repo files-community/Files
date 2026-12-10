@@ -197,7 +197,7 @@ namespace Files.App.Utils.Shell
 
 			public HRESULT PostNewItem(uint flags, IShellItem destinationFolder, PCWSTR newName, PCWSTR templateName, uint attributes, HRESULT result, IShellItem newItem) => Raise(operations => operations.PostNewItem?.Invoke(operations, new((_TRANSFER_SOURCE_FLAGS)flags, destinationFolder, newItem, newName.ToString(), result, templateName.ToString(), attributes)));
 
-			public HRESULT UpdateProgress(uint workTotal, uint workCompleted) => Raise(operations => operations.UpdateProgress?.Invoke(operations, new(workTotal is 0 ? 0 : workCompleted * 100.0 / workTotal, null)));
+			public HRESULT UpdateProgress(uint workTotal, uint workCompleted) => Raise(operations => operations.UpdateProgress?.Invoke(operations, new(workTotal is 0 || workCompleted > workTotal ? 0 : workCompleted * 100.0 / workTotal, null)));
 
 			public HRESULT ResetTimer() => HRESULT.E_NOTIMPL;
 			public HRESULT PauseTimer() => HRESULT.E_NOTIMPL;
