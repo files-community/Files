@@ -236,6 +236,8 @@ namespace Files.App.Utils.Storage
 			bool isTargetExecutable = false,
 			bool isTargetScriptFile = false)
 		{
+			var isMoveCompleted = false;
+
 			try
 			{
 				if (destination is null)
@@ -248,7 +250,8 @@ namespace Files.App.Utils.Storage
 				}
 				else if (operation.HasFlag(DataPackageOperation.Move))
 				{
-					return await MoveItemsFromClipboard(packageView, destination, showDialog, registerHistory);
+					(var moveResult, isMoveCompleted) = await MoveItemsFromClipboardAsync(packageView, destination, showDialog, registerHistory);
+					return moveResult;
 				}
 				else if (operation.HasFlag(DataPackageOperation.Copy))
 				{
@@ -281,7 +284,9 @@ namespace Files.App.Utils.Storage
 			{
 				try
 				{
-					packageView.ReportOperationCompleted(packageView.RequestedOperation);
+					// File Explorer deletes whatever is left of cut items when a move is reported, including skipped ones
+					var requestedOperation = packageView.RequestedOperation;
+					packageView.ReportOperationCompleted(requestedOperation.HasFlag(DataPackageOperation.Move) && !isMoveCompleted ? DataPackageOperation.None : requestedOperation);
 				}
 				// The source app owns the data object behind packageView; RequestedOperation and
 				// ReportOperationCompleted throw COMException if it revoked the data object or
@@ -522,11 +527,14 @@ namespace Files.App.Utils.Storage
 			=> MoveItemsAsync(source.CreateEnumerable(), destination.CreateEnumerable(), showDialog, registerHistory);
 
 		public async Task<ReturnResult> MoveItemsFromClipboard(DataPackageView packageView, string destination, bool showDialog, bool registerHistory)
+			=> (await MoveItemsFromClipboardAsync(packageView, destination, showDialog, registerHistory)).Result;
+
+		private async Task<(ReturnResult Result, bool IsCompleted)> MoveItemsFromClipboardAsync(DataPackageView packageView, string destination, bool showDialog, bool registerHistory)
 		{
 			if (!HasDraggedStorageItems(packageView))
 			{
 				// Happens if you copy some text and then you Ctrl+V in Files
-				return ReturnResult.BadArgumentException;
+				return (ReturnResult.BadArgumentException, false);
 			}
 
 			var source = await GetDraggedStorageItems(packageView);
@@ -554,7 +562,10 @@ namespace Files.App.Utils.Storage
 
 			returnStatus = await MoveItemsAsync(source, destinations, showDialog, registerHistory);
 
-			return returnStatus;
+			// Skipped and cancelled items are still at the source
+			var isCompleted = returnStatus <= ReturnResult.Success && !source.Any(item => !string.IsNullOrEmpty(item.Path) && StorageHelpers.Exists(item.Path));
+
+			return (returnStatus, isCompleted);
 		}
 
 		public Task<ReturnResult> RenameAsync(IStorageItem source, string newName, NameCollisionOption collision, bool registerHistory, bool showExtensionDialog = true)
