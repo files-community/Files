@@ -4,6 +4,7 @@
 using CommunityToolkit.WinUI;
 using Files.App.Helpers.ContextFlyouts;
 using Files.Shared.Helpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -200,7 +201,8 @@ namespace Files.App.Helpers
 				{
 					image = new BitmapImage();
 					using var ms = new MemoryStream(menuFlyoutItem.Icon);
-					await image.SetSourceAsync(ms.AsRandomAccessStream());
+					if (!await SafetyExtensions.IgnoreExceptions(() => image.SetSourceAsync(ms.AsRandomAccessStream()).AsTask(), App.Logger))
+						image = null;
 				}
 
 				if (menuFlyoutItem.Type is MENU_ITEM_TYPE.MFT_SEPARATOR)
@@ -379,7 +381,7 @@ namespace Files.App.Helpers
 			}
 			catch (Exception ex)
 			{
-				Debug.WriteLine(ex);
+				App.Logger.LogWarning(ex, "Could not load the context menu.");
 			}
 		}
 	}

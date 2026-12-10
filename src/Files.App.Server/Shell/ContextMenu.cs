@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -193,8 +194,9 @@ namespace Files.App.Server
 					shellItems.Add(ShellPath.Open(path));
 				return create([.. shellItems]);
 			}
-			catch
+			catch (Exception ex)
 			{
+				Program.Logger.LogWarning(ex, "Could not open the items of a context menu.");
 				return null;
 			}
 			finally
@@ -211,8 +213,9 @@ namespace Files.App.Server
 			{
 				return new(ShellItemArray.Create(shellItems), flags, itemFilter, isBackground ? shellItems[0] : null);
 			}
-			catch (COMException)
+			catch (COMException ex)
 			{
+				Program.Logger.LogWarning(ex, "Could not load the classic context menu.");
 				return null;
 			}
 		}
