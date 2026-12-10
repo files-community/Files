@@ -4,6 +4,7 @@
 using CommunityToolkit.WinUI;
 using Files.App.Actions;
 using Files.App.Controls;
+using Files.App.Utils.Serialization.Implementation;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
@@ -12,9 +13,12 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using Windows.Foundation.Metadata;
 using Windows.Graphics;
+using Windows.Storage;
 using Windows.UI.Input;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -44,6 +48,12 @@ namespace Files.App.Views
 		private readonly Dictionary<TabBarItem, double> _sidebarScrollByTab = new();
 		private TabBarItem? _previousSidebarTab;
 
+		// Updates the settings dialog while it is open
+		private static Action? updateInvalidSettingsPrompt;
+		private int settingsReloads;
+		private bool isInvalidSettingsPromptPending;
+		private Dictionary<string, long> invalidSettingLines = [];
+
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
 		public MainPage()
 		{
@@ -64,6 +74,9 @@ namespace Files.App.Views
 			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 			UserSettingsService.OnSettingChangedEvent += UserSettingsService_OnSettingChangedEvent;
 			ContentPageContext.PropertyChanged += ContentPageContext_PropertyChanged;
+			ServerSettingsDatabase.Reloaded += ServerSettingsDatabase_Reloaded;
+			BaseJsonSettings.InvalidValueFound += QueueInvalidSettingsPrompt;
+			UIHelpers.PropertyChanged += UIHelpers_PropertyChanged;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
@@ -99,6 +112,155 @@ namespace Files.App.Views
 
 			if (result == ContentDialogResult.Secondary)
 				UserSettingsService.ApplicationSettingsService.ShowRunningAsAdminPrompt = false;
+		}
+
+		// The settings are checked again once the file has stopped changing and the app has loaded it
+		private void ServerSettingsDatabase_Reloaded() => DispatcherQueue.TryEnqueue(async () =>
+		{
+			var reload = ++settingsReloads;
+			await Task.Delay(500);
+			if (reload != settingsReloads)
+				return;
+
+			SafetyExtensions.IgnoreExceptions(BaseJsonSettings.UpdateInvalidValues, App.Logger);
+			await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
+		});
+
+		// Invalid values are found on the thread that reads the setting
+		private void QueueInvalidSettingsPrompt() => DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
+
+		// The dialog can't be shown while another one is open
+		private void UIHelpers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is not nameof(UIHelpers.CanShowDialog) || !UIHelpers.CanShowDialog || !isInvalidSettingsPromptPending)
+				return;
+
+			isInvalidSettingsPromptPending = false;
+			QueueInvalidSettingsPrompt();
+		}
+
+		// Settings that can't be loaded are not written to until the user chooses what to do
+		private async Task InvalidSettingsPromptAsync()
+		{
+			invalidSettingLines = await Task.Run(GetInvalidSettingLines);
+
+			// One dialog is shown at a time, and the one that is open is updated
+			if (updateInvalidSettingsPrompt is not null)
+			{
+				updateInvalidSettingsPrompt();
+				return;
+			}
+
+			var fileName = Constants.LocalSettings.UserSettingsFileName;
+			var isOpened = false;
+			var isClosedByUser = true;
+			var prompt = new ContentDialog
+			{
+				CloseButtonText = Strings.CloseApp.ToLocalized(),
+				DefaultButton = ContentDialogButton.Primary
+			};
+
+			if (!IsLoaded || !UpdatePrompt())
+				return;
+
+			// The dialog stays open until the settings can be loaded, whether they are reset or fixed in the file
+			prompt.Opened += (_, _) => isOpened = true;
+			prompt.PrimaryButtonClick += async (_, args) =>
+			{
+				args.Cancel = true;
+				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
+			};
+			prompt.SecondaryButtonClick += (_, args) =>
+			{
+				args.Cancel = true;
+				SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
+			};
+
+			updateInvalidSettingsPrompt = () =>
+			{
+				if (UpdatePrompt())
+					return;
+
+				isClosedByUser = false;
+				prompt.Hide();
+			};
+
+			try
+			{
+				await SetContentDialogRoot(prompt).TryShowAsync();
+			}
+			finally
+			{
+				updateInvalidSettingsPrompt = null;
+			}
+
+			// The dialog isn't opened when another one is open, so it's shown once that one closes
+			isInvalidSettingsPromptPending = !isOpened;
+			if (isOpened && isClosedByUser)
+				MainWindow.Instance.Close();
+
+			// Shows what can't be loaded, and returns false when everything can
+			bool UpdatePrompt()
+			{
+				string description = Strings.InvalidSettingsDescription.ToLocalized(), resetText = Strings.ResetAllSettings, openText = Strings.OpenSettingsFile;
+				fileName = Constants.LocalSettings.UserSettingsFileName;
+
+				if (string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName)))
+				{
+					if (!string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(Constants.LocalSettings.FileTagSettingsFileName)))
+						(fileName, description, resetText, openText) = (Constants.LocalSettings.FileTagSettingsFileName, Strings.InvalidTagsDescription.ToLocalized(), Strings.ResetAllTags, Strings.OpenTagsFile);
+					else if (BaseJsonSettings.InvalidValues.IsEmpty)
+						return false;
+					else
+						description += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys.OrderBy(x => invalidSettingLines.GetValueOrDefault(x)).Select(WithLine));
+				}
+
+				if (invalidSettingLines.ContainsKey(fileName))
+					description += Environment.NewLine + Environment.NewLine + WithLine(fileName);
+
+				prompt.Title = Strings.InvalidSettings.ToLocalized();
+				prompt.Content = description;
+				prompt.PrimaryButtonText = openText.ToLocalized();
+				prompt.SecondaryButtonText = resetText.ToLocalized();
+				return true;
+			}
+
+			string WithLine(string name)
+				=> invalidSettingLines.TryGetValue(name, out var line) ? string.Format(Strings.InvalidSettingLine.ToLocalized(), name, line) : name;
+		}
+
+		// Gets the line of each invalid setting, and the line of the error for a file that can't be read
+		private static Dictionary<string, long> GetInvalidSettingLines()
+		{
+			var lines = new Dictionary<string, long>();
+			var folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, Constants.LocalSettings.SettingsFolderName);
+
+			foreach (var fileName in (string[])[Constants.LocalSettings.UserSettingsFileName, Constants.LocalSettings.FileTagSettingsFileName])
+			{
+				try
+				{
+					ReadOnlySpan<byte> json = File.ReadAllBytes(Path.Combine(folder, fileName));
+					if (json.StartsWith(Encoding.UTF8.Preamble))
+						json = json[Encoding.UTF8.Preamble.Length..];
+
+					var reader = new Utf8JsonReader(json);
+					while (reader.Read())
+					{
+						if (reader.TokenType is JsonTokenType.PropertyName && reader.CurrentDepth is 1 && fileName == Constants.LocalSettings.UserSettingsFileName && reader.GetString() is { } name && BaseJsonSettings.InvalidValues.ContainsKey(name))
+							lines[name] = json[..(int)reader.TokenStartIndex].Count((byte)'\n') + 1;
+					}
+				}
+				catch (JsonException ex)
+				{
+					lines[fileName] = (ex.LineNumber ?? 0) + 1;
+				}
+				catch (Exception ex)
+				{
+					App.Logger.LogWarning(ex, "Could not find the lines of the invalid settings.");
+				}
+			}
+
+			return lines;
 		}
 
 		// WINUI3
@@ -349,6 +511,8 @@ namespace Files.App.Views
 			MainWindow.Instance.AppWindow.Changed += (_, _) => MainWindow.Instance.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
 
 			MainWindow.Instance.RaiseSetTitleBarDragRegion(SetTitleBarDragRegion);
+
+			QueueInvalidSettingsPrompt();
 
 			// Notify user that drag and drop is disabled
 			// Prompt is disabled in the dev environment to prevent issues with the automation testing 

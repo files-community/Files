@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Diagnostics.CodeAnalysis;
 
@@ -30,6 +31,17 @@ namespace Files.App.Utils.Serialization
 		}
 
 		BaseJsonSettings ISettingsSharingContext.Instance => this;
+
+		// The enum settings that were read, each with a check of its saved value
+		private static readonly ConcurrentDictionary<string, Func<bool>> enumSettings = [];
+
+		/// <summary>
+		/// Gets the settings whose saved value isn't one of their options. The default is used for these without saving it.
+		/// </summary>
+		public static ConcurrentDictionary<string, Func<bool>> InvalidValues { get; } = [];
+
+		// Raised on the thread that read the setting
+		public static event Action? InvalidValueFound;
 
 		public event EventHandler<SettingChangedEventArgs>? OnSettingChangedEvent;
 
@@ -80,7 +92,48 @@ namespace Files.App.Utils.Serialization
 				return defaultValue;
 			}
 
-			return JsonSettingsDatabase is null ? defaultValue : JsonSettingsDatabase.GetValue(propertyName, defaultValue) ?? defaultValue;
+			var value = JsonSettingsDatabase is null ? defaultValue : JsonSettingsDatabase.GetValue(propertyName, defaultValue) ?? defaultValue;
+
+			// A saved number that isn't one of the values of the enum is replaced with the default
+			return value is Enum enumValue && IsInvalidEnum(enumValue, defaultValue, propertyName) ? defaultValue : value;
+		}
+
+		// Enum settings that are saved as a number must be read with this, so a number that isn't a value of the enum is found
+		protected TEnum GetEnum<TEnum>(TEnum defaultValue, [CallerMemberName] string propertyName = "") where TEnum : struct, Enum
+		{
+			var isDefined = TryRead(out var value);
+			return IsInvalidValue(propertyName, !isDefined, () => !TryRead(out _)) ? defaultValue : value;
+
+			// A number that doesn't fit the type of the enum isn't one of its values
+			bool TryRead(out TEnum result)
+			{
+				var number = Get(Convert.ToInt64(defaultValue), propertyName);
+				result = (TEnum)Enum.ToObject(typeof(TEnum), number);
+				return Enum.IsDefined(result) && Convert.ToInt64(result) == number;
+			}
+		}
+
+		private bool IsInvalidEnum<TValue>(Enum value, TValue? defaultValue, string name)
+			=> IsInvalidValue(name, !Enum.IsDefined(value.GetType(), value), () => JsonSettingsDatabase is { } database && database.GetValue(name, defaultValue) is Enum saved && !Enum.IsDefined(saved.GetType(), saved));
+
+		private static bool IsInvalidValue(string name, bool isInvalid, Func<bool> check)
+		{
+			enumSettings.TryAdd(name, check);
+			if (isInvalid && InvalidValues.TryAdd(name, check))
+				InvalidValueFound?.Invoke();
+			return isInvalid;
+		}
+
+		// Checks the enum settings that were read again, after they changed outside the app
+		public static void UpdateInvalidValues()
+		{
+			foreach (var (name, isInvalid) in enumSettings)
+			{
+				if (!isInvalid())
+					InvalidValues.TryRemove(name, out _);
+				else if (InvalidValues.TryAdd(name, isInvalid))
+					InvalidValueFound?.Invoke();
+			}
 		}
 
 		protected virtual bool Set<TValue>(TValue? value, [CallerMemberName] string propertyName = "")
