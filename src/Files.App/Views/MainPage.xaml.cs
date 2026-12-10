@@ -151,7 +151,7 @@ namespace Files.App.Views
 			var prompt = new ContentDialog
 			{
 				CloseButtonText = Strings.CloseApp.ToLocalized(),
-				DefaultButton = ContentDialogButton.Secondary
+				DefaultButton = ContentDialogButton.Primary
 			};
 
 			if (!IsLoaded || !UpdatePrompt())
@@ -159,17 +159,17 @@ namespace Files.App.Views
 
 			// The dialog stays open until the settings can be loaded, whether they are reset or fixed in the file
 			prompt.Opened += (_, _) => isOpened = true;
-			prompt.PrimaryButtonClick += (_, args) =>
+			prompt.PrimaryButtonClick += async (_, args) =>
+			{
+				args.Cancel = true;
+				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
+			};
+			prompt.SecondaryButtonClick += (_, args) =>
 			{
 				args.Cancel = true;
 
 				// A second reset would replace the backup of the file with the settings that were just reset
-				prompt.IsPrimaryButtonEnabled = !SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
-			};
-			prompt.SecondaryButtonClick += async (_, args) =>
-			{
-				args.Cancel = true;
-				await SafetyExtensions.IgnoreExceptions(() => Actions.OpenSettingsFileAction.OpenAsync(fileName), App.Logger);
+				prompt.IsSecondaryButtonEnabled = !SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
 			};
 
 			updateInvalidSettingsPrompt = () =>
@@ -213,9 +213,9 @@ namespace Files.App.Views
 
 				prompt.Title = Strings.InvalidSettings.ToLocalized();
 				prompt.Content = description;
-				prompt.PrimaryButtonText = resetText.ToLocalized();
-				prompt.IsPrimaryButtonEnabled = true;
-				prompt.SecondaryButtonText = openText.ToLocalized();
+				prompt.PrimaryButtonText = openText.ToLocalized();
+				prompt.SecondaryButtonText = resetText.ToLocalized();
+				prompt.IsSecondaryButtonEnabled = true;
 				return true;
 			}
 		}
