@@ -4969,9 +4969,6 @@
   <data name="InvalidTagsDescription" xml:space="preserve">
     <value>Reset all tags or open the tags file to fix them.</value>
   </data>
-  <data name="ResetSettingsFailed" xml:space="preserve">
-    <value>The file could not be reset.</value>
-  </data>
   <data name="OpenSettingsFile" xml:space="preserve">
     <value>Open settings file</value>
   </data>

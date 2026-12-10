@@ -40,9 +40,7 @@ namespace Files.App.Utils.Serialization
 		/// </summary>
 		public static ConcurrentDictionary<string, Func<bool>> InvalidValues { get; } = [];
 
-		/// <summary>
-		/// Raised when a setting is added to <see cref="InvalidValues"/>, on the thread that read it.
-		/// </summary>
+		// Raised on the thread that read the setting
 		public static event Action? InvalidValueFound;
 
 		public event EventHandler<SettingChangedEventArgs>? OnSettingChangedEvent;
@@ -97,10 +95,7 @@ namespace Files.App.Utils.Serialization
 			var value = JsonSettingsDatabase is null ? defaultValue : JsonSettingsDatabase.GetValue(propertyName, defaultValue) ?? defaultValue;
 
 			// A saved number that isn't one of the values of the enum is replaced with the default
-			if (value is Enum enumValue && IsInvalidEnum(enumValue, defaultValue, propertyName))
-				return defaultValue;
-
-			return value;
+			return value is Enum enumValue && IsInvalidEnum(enumValue, defaultValue, propertyName) ? defaultValue : value;
 		}
 
 		// Enum settings that are saved as a number must be read with this, so a number that isn't a value of the enum is found
@@ -113,22 +108,17 @@ namespace Files.App.Utils.Serialization
 		}
 
 		private bool IsInvalidEnum<TValue>(Enum value, TValue? defaultValue, string name)
-		{
-			return IsInvalidValue(name, !Enum.IsDefined(value.GetType(), value), () => JsonSettingsDatabase is { } database && database.GetValue(name, defaultValue) is Enum saved && !Enum.IsDefined(saved.GetType(), saved));
-		}
+			=> IsInvalidValue(name, !Enum.IsDefined(value.GetType(), value), () => JsonSettingsDatabase is { } database && database.GetValue(name, defaultValue) is Enum saved && !Enum.IsDefined(saved.GetType(), saved));
 
 		private static bool IsInvalidValue(string name, bool isInvalid, Func<bool> check)
 		{
 			enumSettings.TryAdd(name, check);
 			if (isInvalid && InvalidValues.TryAdd(name, check))
 				InvalidValueFound?.Invoke();
-
 			return isInvalid;
 		}
 
-		/// <summary>
-		/// Checks the saved values of the enum settings that were read again, after they changed outside the app.
-		/// </summary>
+		// Checks the enum settings that were read again, after they changed outside the app
 		public static void UpdateInvalidValues()
 		{
 			foreach (var (name, isInvalid) in enumSettings)

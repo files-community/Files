@@ -47,7 +47,6 @@ namespace Files.App.Views
 
 		// Updates the settings dialog while it is open
 		private static Action? updateInvalidSettingsPrompt;
-		private bool isInvalidSettingsPromptPending;
 		private int settingsReloads;
 
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
@@ -71,7 +70,6 @@ namespace Files.App.Views
 			UserSettingsService.OnSettingChangedEvent += UserSettingsService_OnSettingChangedEvent;
 			ContentPageContext.PropertyChanged += ContentPageContext_PropertyChanged;
 			ServerSettingsDatabase.Reloaded += ServerSettingsDatabase_Reloaded;
-			UIHelpers.PropertyChanged += UIHelpers_PropertyChanged;
 			BaseJsonSettings.InvalidValueFound += QueueInvalidSettingsPrompt;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
@@ -111,7 +109,7 @@ namespace Files.App.Views
 		}
 
 		// The settings are checked again once the file has stopped changing and the app has loaded it
-		private async void ServerSettingsDatabase_Reloaded()
+		private void ServerSettingsDatabase_Reloaded() => DispatcherQueue.TryEnqueue(async () =>
 		{
 			var reload = ++settingsReloads;
 			await Task.Delay(500);
@@ -120,19 +118,10 @@ namespace Files.App.Views
 
 			SafetyExtensions.IgnoreExceptions(BaseJsonSettings.UpdateInvalidValues, App.Logger);
 			await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
-		}
+		});
 
-		// Invalid values are found on the thread that reads the setting, which can be before the window is loaded
-		private void QueueInvalidSettingsPrompt()
-		{
-			MainWindow.Instance.DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
-		}
-
-		private void UIHelpers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-		{
-			if (isInvalidSettingsPromptPending && UIHelpers.CanShowDialog)
-				QueueInvalidSettingsPrompt();
-		}
+		// Invalid values are found on the thread that reads the setting
+		private void QueueInvalidSettingsPrompt() => DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
 
 		// Settings that can't be loaded are not written to until the user chooses what to do
 		private async Task InvalidSettingsPromptAsync()
@@ -144,9 +133,6 @@ namespace Files.App.Views
 				return;
 			}
 
-			if (!IsLoaded)
-				return;
-
 			var fileName = Constants.LocalSettings.UserSettingsFileName;
 			var isOpened = false;
 			var isClosedByUser = true;
@@ -156,10 +142,7 @@ namespace Files.App.Views
 				DefaultButton = ContentDialogButton.Secondary
 			};
 
-			// The dialog is shown after the one that is open is closed
-			var isInvalid = UpdatePrompt();
-			isInvalidSettingsPromptPending = isInvalid && !UIHelpers.CanShowDialog;
-			if (!isInvalid || isInvalidSettingsPromptPending)
+			if (!IsLoaded || !UpdatePrompt())
 				return;
 
 			// The dialog stays open until the settings can be loaded, whether they are reset or fixed in the file
@@ -167,19 +150,7 @@ namespace Files.App.Views
 			prompt.PrimaryButtonClick += (_, args) =>
 			{
 				args.Cancel = true;
-				var isReset = false;
-				try
-				{
-					Server.SettingsService.ResetSettings(fileName);
-					isReset = Server.SettingsService.FlushSettings(fileName) && string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName));
-				}
-				catch (Exception ex)
-				{
-					App.Logger.LogWarning(ex, "Could not reset the settings.");
-				}
-
-				if (!isReset)
-					prompt.Content = Strings.ResetSettingsFailed.ToLocalized();
+				SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
 			};
 			prompt.SecondaryButtonClick += async (_, args) =>
 			{
@@ -212,28 +183,21 @@ namespace Files.App.Views
 			// Shows what can't be loaded, and returns false when everything can
 			bool UpdatePrompt()
 			{
-				string description = Strings.InvalidSettingsDescription, resetText = Strings.ResetAllSettings, openText = Strings.OpenSettingsFile;
-				var names = string.Empty;
+				string description = Strings.InvalidSettingsDescription.ToLocalized(), resetText = Strings.ResetAllSettings, openText = Strings.OpenSettingsFile;
 				fileName = Constants.LocalSettings.UserSettingsFileName;
 
-				var isDamaged = !string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName));
-
-				if (!isDamaged && !string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(Constants.LocalSettings.FileTagSettingsFileName)))
+				if (string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(fileName)))
 				{
-					isDamaged = true;
-					(fileName, description, resetText, openText) = (Constants.LocalSettings.FileTagSettingsFileName, Strings.InvalidTagsDescription, Strings.ResetAllTags, Strings.OpenTagsFile);
-				}
-
-				if (!isDamaged)
-				{
-					if (BaseJsonSettings.InvalidValues.IsEmpty)
+					if (!string.IsNullOrEmpty(Server.SettingsService.GetSettingsReadError(Constants.LocalSettings.FileTagSettingsFileName)))
+						(fileName, description, resetText, openText) = (Constants.LocalSettings.FileTagSettingsFileName, Strings.InvalidTagsDescription.ToLocalized(), Strings.ResetAllTags, Strings.OpenTagsFile);
+					else if (BaseJsonSettings.InvalidValues.IsEmpty)
 						return false;
-
-					names = Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
+					else
+						description += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, BaseJsonSettings.InvalidValues.Keys);
 				}
 
 				prompt.Title = Strings.InvalidSettings.ToLocalized();
-				prompt.Content = description.ToLocalized() + names;
+				prompt.Content = description;
 				prompt.PrimaryButtonText = resetText.ToLocalized();
 				prompt.SecondaryButtonText = openText.ToLocalized();
 				return true;
