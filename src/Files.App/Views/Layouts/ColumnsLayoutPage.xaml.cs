@@ -44,6 +44,12 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		public bool HasSelectionInOtherColumn(ColumnLayoutPage column)
+		{
+			return ColumnHost.ActiveBlades.ToList().Any(blade =>
+				blade.FindDescendant<ColumnLayoutPage>() is { } columnView && columnView != column && columnView.SelectedItems.Count > 0);
+		}
+
 		protected override void HookEvents()
 		{
 		}

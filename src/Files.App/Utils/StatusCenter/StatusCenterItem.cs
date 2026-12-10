@@ -154,6 +154,10 @@ namespace Files.App.Utils.StatusCenter
 
 		public IEnumerable<string>? Destination { get; private set; }
 
+		public string? SourceDirectoryName { get; set; }
+
+		public string? DestinationDirectoryName { get; set; }
+
 		public string? HeaderStringResource { get; private set; }
 
 		public string? SubHeaderStringResource { get; private set; }
