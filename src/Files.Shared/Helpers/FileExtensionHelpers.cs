@@ -146,6 +146,9 @@ namespace Files.Shared.Helpers
 			return HasExtension(fileExtensionToCheck, ".zip", ".msix", ".appx", ".msixbundle", ".appxbundle", ".7z", ".rar", ".tar", ".mcpack", ".mcworld", ".mrpack", ".jar", ".gz", ".lzh");
 		}
 
+		// Only extensions we want to browse
+		private static readonly string[] _browsableZipExtensions = [".zip", ".7z", ".rar", ".tar", ".gz", ".lzh", ".mrpack", ".jar"];
+
 		public static bool IsBrowsableZipFile(string? filePath, [NotNullWhen(true)] out string? ext)
 		{
 			if (string.IsNullOrWhiteSpace(filePath))
@@ -155,9 +158,7 @@ namespace Files.Shared.Helpers
 				return false;
 			}
 
-			// Only extensions we want to browse
-			ext = new[] { ".zip", ".7z", ".rar", ".tar", ".gz", ".lzh", ".mrpack", ".jar" }
-				.FirstOrDefault(x => filePath.Contains(x, StringComparison.OrdinalIgnoreCase));
+			ext = Array.Find(_browsableZipExtensions, x => filePath.EndsWith(x, StringComparison.OrdinalIgnoreCase));
 
 			return ext is not null;
 		}
