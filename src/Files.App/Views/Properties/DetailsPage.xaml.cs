@@ -47,6 +47,8 @@ namespace Files.App.Views.Properties
 
 		public override async Task<bool> SaveChangesAsync()
 		{
+			IsSaveCanceled = false;
+
 			while (true)
 			{
 				using DynamicDialog dialog = DynamicDialogFactory.GetFor_PropertySaveErrorDialog();
@@ -70,6 +72,7 @@ namespace Files.App.Views.Properties
 							return true;
 
 						case DynamicDialogResult.Cancel:
+							IsSaveCanceled = true;
 							return false;
 					}
 				}

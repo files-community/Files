@@ -172,6 +172,8 @@ namespace Files.App.Views.Properties
 
 		public override async Task<bool> SaveChangesAsync()
 		{
+			IsSaveCanceled = false;
+
 			if (BaseProperties is LibraryProperties props)
 			{
 				// Skip checks / updates and close dialog when the library is empty
@@ -206,6 +208,7 @@ namespace Files.App.Views.Properties
 							case DynamicDialogResult.Secondary:
 								return true;
 							case DynamicDialogResult.Cancel:
+								IsSaveCanceled = true;
 								return false;
 						}
 					}

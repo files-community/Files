@@ -180,6 +180,11 @@ namespace Files.App.ViewModels.Properties
 		public abstract Task<bool> SaveChangesAsync();
 
 		/// <summary>
+		/// Gets whether the user canceled the last save, so the window stays open with the changes that weren't saved.
+		/// </summary>
+		public bool IsSaveCanceled { get; protected set; }
+
+		/// <summary>
 		/// Dispose unmanaged resources.
 		/// </summary>
 		public abstract void Dispose();
