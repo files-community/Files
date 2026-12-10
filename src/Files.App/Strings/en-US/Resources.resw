@@ -4062,6 +4062,9 @@
   <data name="Restart" xml:space="preserve">
     <value>Restart</value>
   </data>
+  <data name="Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
   <data name="CloseApp" xml:space="preserve">
     <value>Close app</value>
   </data>

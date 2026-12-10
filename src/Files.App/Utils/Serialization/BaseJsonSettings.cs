@@ -101,10 +101,16 @@ namespace Files.App.Utils.Serialization
 		// Enum settings that are saved as a number must be read with this, so a number that isn't a value of the enum is found
 		protected TEnum GetEnum<TEnum>(TEnum defaultValue, [CallerMemberName] string propertyName = "") where TEnum : struct, Enum
 		{
-			var value = Read();
-			return IsInvalidValue(propertyName, !Enum.IsDefined(value), () => !Enum.IsDefined(Read())) ? defaultValue : value;
+			var isDefined = TryRead(out var value);
+			return IsInvalidValue(propertyName, !isDefined, () => !TryRead(out _)) ? defaultValue : value;
 
-			TEnum Read() => (TEnum)Enum.ToObject(typeof(TEnum), Get(Convert.ToInt64(defaultValue), propertyName));
+			// A number that doesn't fit the type of the enum isn't one of its values
+			bool TryRead(out TEnum result)
+			{
+				var number = Get(Convert.ToInt64(defaultValue), propertyName);
+				result = (TEnum)Enum.ToObject(typeof(TEnum), number);
+				return Enum.IsDefined(result) && Convert.ToInt64(result) == number;
+			}
 		}
 
 		private bool IsInvalidEnum<TValue>(Enum value, TValue? defaultValue, string name)

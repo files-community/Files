@@ -48,6 +48,7 @@ namespace Files.App.Views
 		// Updates the settings dialog while it is open
 		private static Action? updateInvalidSettingsPrompt;
 		private int settingsReloads;
+		private bool isInvalidSettingsPromptPending;
 
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
 		public MainPage()
@@ -71,6 +72,7 @@ namespace Files.App.Views
 			ContentPageContext.PropertyChanged += ContentPageContext_PropertyChanged;
 			ServerSettingsDatabase.Reloaded += ServerSettingsDatabase_Reloaded;
 			BaseJsonSettings.InvalidValueFound += QueueInvalidSettingsPrompt;
+			UIHelpers.PropertyChanged += UIHelpers_PropertyChanged;
 
 			_updateDateDisplayTimer = DispatcherQueue.CreateTimer();
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
@@ -123,6 +125,16 @@ namespace Files.App.Views
 		// Invalid values are found on the thread that reads the setting
 		private void QueueInvalidSettingsPrompt() => DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
 
+		// The dialog can't be shown while another one is open
+		private void UIHelpers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is not nameof(UIHelpers.CanShowDialog) || !UIHelpers.CanShowDialog || !isInvalidSettingsPromptPending)
+				return;
+
+			isInvalidSettingsPromptPending = false;
+			QueueInvalidSettingsPrompt();
+		}
+
 		// Settings that can't be loaded are not written to until the user chooses what to do
 		private async Task InvalidSettingsPromptAsync()
 		{
@@ -150,7 +162,9 @@ namespace Files.App.Views
 			prompt.PrimaryButtonClick += (_, args) =>
 			{
 				args.Cancel = true;
-				SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
+
+				// A second reset would replace the backup of the file with the settings that were just reset
+				prompt.IsPrimaryButtonEnabled = !SafetyExtensions.IgnoreExceptions(() => Server.SettingsService.ResetSettings(fileName), App.Logger);
 			};
 			prompt.SecondaryButtonClick += async (_, args) =>
 			{
@@ -176,7 +190,8 @@ namespace Files.App.Views
 				updateInvalidSettingsPrompt = null;
 			}
 
-			// The dialog isn't opened when another one is open
+			// The dialog isn't opened when another one is open, so it's shown once that one closes
+			isInvalidSettingsPromptPending = !isOpened;
 			if (isOpened && isClosedByUser)
 				MainWindow.Instance.Close();
 
@@ -199,6 +214,7 @@ namespace Files.App.Views
 				prompt.Title = Strings.InvalidSettings.ToLocalized();
 				prompt.Content = description;
 				prompt.PrimaryButtonText = resetText.ToLocalized();
+				prompt.IsPrimaryButtonEnabled = true;
 				prompt.SecondaryButtonText = openText.ToLocalized();
 				return true;
 			}

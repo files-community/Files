@@ -94,9 +94,11 @@ internal sealed class SettingsStore
 		try
 		{
 			using var document = JsonDocument.Parse(stream);
-			if (document.RootElement.ValueKind == JsonValueKind.Object)
-				foreach (var property in document.RootElement.EnumerateObject())
-					result[property.Name] = property.Value.Clone();
+			if (document.RootElement.ValueKind != JsonValueKind.Object)
+				throw new JsonException("The settings aren't a JSON object.");
+
+			foreach (var property in document.RootElement.EnumerateObject())
+				result[property.Name] = property.Value.Clone();
 			return result;
 		}
 		catch (JsonException ex)
@@ -271,6 +273,11 @@ internal sealed class SettingsStore
 					lock (gate)
 					{
 						readError = error.Message;
+
+						// A reset or an import that was queued in the meantime is still written
+						if (replacementVersion.HasValue)
+							continue;
+
 						writing = false;
 						Monitor.PulseAll(gate);
 					}
