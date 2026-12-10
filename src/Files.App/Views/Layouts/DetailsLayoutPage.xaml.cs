@@ -178,7 +178,12 @@ namespace Files.App.Views.Layouts
 		{
 			FileList.ScrollIntoView(item);
 			FileList.UpdateLayout();
-			(FileList.ContainerFromItem(item) as ListViewItem)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0, AnimationDesired = false });
+			if (FileList.ContainerFromItem(item) is not ListViewItem container)
+				return;
+
+			// The target starts at the horizontal offset, so that the list isn't scrolled sideways
+			var targetRect = new Rect(ContentScroller?.HorizontalOffset ?? 0, 0, 0, container.ActualHeight);
+			container.StartBringIntoView(new() { TargetRect = targetRect, VerticalAlignmentRatio = 0, AnimationDesired = false });
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
