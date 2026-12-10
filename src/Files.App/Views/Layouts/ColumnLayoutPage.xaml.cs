@@ -31,6 +31,7 @@ namespace Files.App.Views.Layouts
 		private ColumnsLayoutPage? columnsOwner;
 
 		private ListViewItem? openedFolderPresenter;
+		private ListedItem? openedFolderItem;
 
 		// Tracks the most recent pointer device that interacted with the FileList,
 		// so SelectionChanged (which has no PointerDeviceType of its own) can honor input-method-aware single-click settings.
@@ -100,6 +101,25 @@ namespace Files.App.Views.Layouts
 			SetRowStyle(openedFolderPresenter, null);
 			openedFolderPresenter = lvi;
 			SetRowStyle(openedFolderPresenter, this.Resources["PathTracedRowStyle"] as Style);
+
+			if (openedFolderItem is not null)
+				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
+
+			openedFolderItem = lvi is null ? null : FileList.ItemFromContainer(lvi) as ListedItem;
+			if (openedFolderItem is not null)
+				openedFolderItem.PropertyChanged += OpenedFolderItem_PropertyChanged;
+		}
+
+		// Reopens the next column when its folder is renamed, since that column still shows the old path
+		private void OpenedFolderItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is not nameof(ListedItem.ItemPath) || sender is not ListedItem item || item != openedFolderItem || item is IShortcutItem)
+				return;
+
+			if (FileList.SelectedItem == item)
+				ItemInvoked?.Invoke(new ColumnParam { Source = this, NavPathParam = item.ItemPath, ListView = FileList }, EventArgs.Empty);
+			else
+				CloseFolder();
 		}
 
 		private static void SetRowStyle(ListViewItem? lvi, Style? style)
@@ -193,7 +213,9 @@ namespace Files.App.Views.Layouts
 
 		private void ColumnViewBase_GotFocus(object sender, RoutedEventArgs e)
 		{
-			if (FileList.SelectedItem == null && openedFolderPresenter != null)
+			// Keeps the selection of another column when focus returns here on its own, e.g. after switching tabs
+			if (FileList.SelectedItem == null && openedFolderPresenter != null &&
+				this.FindAscendant<ColumnsLayoutPage>()?.HasSelectionInOtherColumn(this) is not true)
 			{
 				openedFolderPresenter.Focus(FocusState.Programmatic);
 				FileList.SelectedItem = FileList.ItemFromContainer(openedFolderPresenter);
@@ -367,7 +389,7 @@ namespace Files.App.Views.Layouts
 
 			if (textBox is not null && textBox.Parent is not null)
 			{
-				ListViewItem? listViewItem = FileList.ContainerFromItem(RenamingItem) as ListViewItem;
+				ListViewItem? listViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as ListViewItem;
 				if (listViewItem is null)
 					return;
 
@@ -410,6 +432,8 @@ namespace Files.App.Views.Layouts
 			UserSettingsService.LayoutSettingsService.PropertyChanged -= LayoutSettingsService_PropertyChanged;
 			if (ParentShellPageInstance?.ShellViewModel is { } shellViewModel)
 				shellViewModel.ItemLoadStatusChanged -= OnItemLoadStatusChanged;
+			if (openedFolderItem is not null)
+				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
 
 			base.Dispose();
 			columnsOwner = null;

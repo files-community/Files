@@ -1233,6 +1233,9 @@ namespace Files.App.ViewModels
 				folderSettings.DirectoryGroupOption == GroupOption.Property ? folderSettings.DirectoryGroupPropertyId : null,
 				folderSettings.DirectorySortOption == SortOption.Property ? folderSettings.DirectorySortPropertyId : null);
 
+			if (folderSettings.DirectorySortOption == SortOption.FileTag)
+				await LoadFileTagsAsync();
+
 			if (dispatcherQueue.HasThreadAccess)
 			{
 				await Task.Run(OrderEntries);
@@ -1240,6 +1243,21 @@ namespace Files.App.ViewModels
 			}
 
 			OrderEntries();
+		}
+
+		// Tags are otherwise only read for the rows that were shown
+		private async Task LoadFileTagsAsync()
+		{
+			var items = filesAndFolders.Where(x => x.FileTags is null).ToList();
+			if (items.Count == 0)
+				return;
+
+			var tags = await Task.Run(() => items.Select(x => FileTagsHelper.ReadFileTag(x.GetRequiredPath())).ToList());
+			await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+			{
+				for (var i = 0; i < items.Count; i++)
+					items[i].FileTags ??= tags[i];
+			});
 		}
 
 		private async Task LoadColumnValuesAsync(params string?[] columnIds)
@@ -1368,6 +1386,9 @@ namespace Files.App.ViewModels
 					if (!isSemaphoreReleased)
 						bulkOperationSemaphore.Release();
 				}
+			}
+			catch (OperationCanceledException)
+			{
 			}
 			catch (Exception ex)
 			{
@@ -2781,7 +2802,7 @@ namespace Files.App.ViewModels
 				{
 					FolderBackgroundImageSource = new BitmapImage
 					{
-						UriSource = new Uri(backgroundImage, UriKind.RelativeOrAbsolute),
+						UriSource = new Uri(new Uri(Path.Combine(WorkingDirectory ?? string.Empty, "desktop.ini")), backgroundImage),
 						CreateOptions = BitmapCreateOptions.IgnoreImageCache
 					};
 				}
@@ -3071,6 +3092,40 @@ namespace Files.App.ViewModels
 				CancelIoEx(hWatchDir, IntPtr.Zero);
 				CloseHandle(hWatchDir);
 			});
+
+			var cancellationToken = watcherCTS.Token;
+			_ = Task.Run(() => QueueItemsAddedWhileLoading(path, cancellationToken));
+		}
+
+		// The watcher starts after the enumeration, so items added in between raise no notification
+		private void QueueItemsAddedWhileLoading(string path, CancellationToken cancellationToken)
+		{
+			const uint FILE_ACTION_ADDED = 0x00000001;
+
+			// A slow share shouldn't be listed a second time
+			if (DriveHelpers.IsNetworkPath(path))
+				return;
+
+			SafetyExtensions.IgnoreExceptions(() =>
+			{
+				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+				var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
+
+				var addedPaths = new DirectoryInfo(path)
+					.EnumerateFileSystemInfos()
+					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
+					.Select(x => Path.Combine(path, x.Name))
+					.Where(x => !loadedPaths.Contains(x))
+					.ToList();
+
+				if (addedPaths.Count == 0 || cancellationToken.IsCancellationRequested)
+					return;
+
+				foreach (var addedPath in addedPaths)
+					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
+
+				operationEvent.Set();
+			}, App.Logger);
 		}
 
 		private void WatchForGitChanges()
