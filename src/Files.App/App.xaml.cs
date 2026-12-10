@@ -254,6 +254,13 @@ namespace Files.App
 			if (PInvoke.InSendMessage())
 				await Task.Yield();
 
+			// Running file operations are never cut off; the user chooses to keep the window or to close when they finish
+			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().InProgressItemCount > 0 && !await DynamicDialogFactory.ShowFor_FileOperationsStillRunning())
+			{
+				_isWindowClosing = false;
+				return;
+			}
+
 			AppModel.IsMainWindowClosed = true;
 			ClearServerWindowHandle();
 			Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey();
