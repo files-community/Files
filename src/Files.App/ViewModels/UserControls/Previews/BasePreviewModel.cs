@@ -49,7 +49,25 @@ namespace Files.App.ViewModels.Previews
 			using var inputStream = await file.OpenReadAsync()
 				?? throw new IOException("The file could not be opened for reading.");
 			using var buffer = new MemoryStream();
-			await inputStream.AsStreamForRead().CopyToAsync(buffer);
+
+			// Previews only show the start of the text, so the rest of a large file isn't read
+			const int maxLength = 10 * 1024 * 1024;
+			var stream = inputStream.AsStreamForRead();
+			var chunk = new byte[81920];
+			int read;
+			while (buffer.Length < maxLength && (read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, maxLength - buffer.Length)))) > 0)
+				buffer.Write(chunk, 0, read);
+
+			// A character that was cut at the limit is left out
+			if (buffer.Length == maxLength)
+			{
+				var end = maxLength - 1;
+				while (end > maxLength - 4 && (buffer.GetBuffer()[end] & 0xC0) == 0x80)
+					end--;
+
+				if (Rune.DecodeFromUtf8(buffer.GetBuffer().AsSpan(end, maxLength - end), out _, out _) is OperationStatus.NeedMoreData)
+					buffer.SetLength(end);
+			}
 
 			try
 			{
