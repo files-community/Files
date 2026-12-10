@@ -302,6 +302,8 @@ namespace Files.App
 						Clipboard.Flush();
 				}, Logger);
 
+				// Compression, extraction and other Status Center operations aren't in the shell operations queue
+				await WaitForStatusCenterOperationsAsync();
 				await Task.Run(FileOperationsHelpers.WaitForCompletion);
 			}
 			catch (Exception ex)
@@ -313,6 +315,26 @@ namespace Files.App
 				StopServerSession();
 				_isWindowTeardownCompleted = true;
 				MainWindow.Instance.Close();
+			}
+		}
+
+		private static Task WaitForStatusCenterOperationsAsync()
+		{
+			var statusCenter = Ioc.Default.GetRequiredService<StatusCenterViewModel>();
+			var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+			statusCenter.PropertyChanged += StatusCenter_PropertyChanged;
+			StatusCenter_PropertyChanged(null, null);
+
+			return completion.Task;
+
+			void StatusCenter_PropertyChanged(object? sender, PropertyChangedEventArgs? e)
+			{
+				if (statusCenter.InProgressItemCount > 0)
+					return;
+
+				statusCenter.PropertyChanged -= StatusCenter_PropertyChanged;
+				completion.TrySetResult();
 			}
 		}
 
