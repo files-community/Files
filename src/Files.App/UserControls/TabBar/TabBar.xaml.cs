@@ -292,6 +292,13 @@ namespace Files.App.UserControls.TabBar
 				HorizontalTabView.SelectedItem = args.Tab;
 
 			ApplicationData.Current.LocalSettings.Values.Remove(TabDropHandledIdentifier);
+
+			// The tab under the drop gets no pointer exited event, so it would keep its hover highlight
+			for (int i = 0; i < sender.TabItems.Count; i++)
+			{
+				if (sender.ContainerFromIndex(i) is TabViewItem { IsSelected: false } tabViewItem)
+					VisualStateManager.GoToState(tabViewItem, "Normal", false);
+			}
 		}
 
 		private async void TabView_TabDroppedOutside(TabView sender, TabViewTabDroppedOutsideEventArgs args)
