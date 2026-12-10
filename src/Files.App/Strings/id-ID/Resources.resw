@@ -3241,6 +3241,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Klik 'Advanced permission' untuk lanjut.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>You must be the owner of this item, or have permission to change permissions, to edit these entries.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Anda harus mempunyai izin Membaca untuk melihat properti item ini.</value>
   </data>
@@ -3249,6 +3252,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>Tidak dapat menampilkan perizinan.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>Unable to change the owner of this item.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Changing owner...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>Unable to add the permission entry.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>Unable to remove the permission entry.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Biarkan perubahan saya pada '{0}'</value>

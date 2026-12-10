@@ -110,6 +110,9 @@ namespace Files.App.Utils
 			get => fileTags;
 			set
 			{
+				if (fileTags is not null && fileTags.SequenceEqual(value))
+					return;
+
 				// fileTags is null when the item is first created
 				var fileTagsInitialized = fileTags is not null;
 				if (SetProperty(ref fileTags, value))
