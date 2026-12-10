@@ -149,6 +149,15 @@ public partial class App
 			SafetyExtensions.IgnoreExceptions(() => ApplyServerWindowHandle(session.Result), Logger);
 	}
 
+	private static void CancelServerQuit()
+	{
+		Task<Server.AppService>? session;
+		lock (serverSessionGate)
+			session = serverSession;
+		if (session?.IsCompletedSuccessfully == true)
+			SafetyExtensions.IgnoreExceptions(session.Result.CancelQuit, Logger);
+	}
+
 	private static void StopServerSession()
 	{
 		Task<Server.AppService>? session;

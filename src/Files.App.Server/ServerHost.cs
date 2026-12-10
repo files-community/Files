@@ -210,6 +210,14 @@ internal static class ServerHost
 		ExitIfIdle();
 	}
 
+	internal static void CancelQuit()
+	{
+		// The user chose to keep a window open, so the tray icon comes back and new windows are accepted again
+		lock (gate)
+			quitting = false;
+		OnSettingsChanged();
+	}
+
 	internal static Task InvokeAsync(Action action)
 	{
 		var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
