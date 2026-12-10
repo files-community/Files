@@ -906,6 +906,9 @@ namespace Files.App.Views.Layouts
 		private void FileListItems_VectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs e)
 		{
 			AutoFitColumnsIfEnabled();
+
+			// The number of items can change while the selection stays the same
+			UpdateSelectAllCheckboxState();
 		}
 
 		protected override async Task CommitRenameAsync(TextBox textBox)
