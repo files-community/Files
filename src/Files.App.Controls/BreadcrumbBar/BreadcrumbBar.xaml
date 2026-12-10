@@ -204,24 +204,24 @@
 									</MenuFlyout>
 								</FlyoutBase.AttachedFlyout>
 
-								<FontIcon
-									x:Name="PART_ItemChevronIcon"
-									Width="{StaticResource BreadcrumbBarChevronFontSize}"
-									Height="{StaticResource BreadcrumbBarChevronFontSize}"
+								<!--  The rotation is on a parent because mirroring replaces the transform of the icon  -->
+								<Grid
 									HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
 									VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-									FontSize="{StaticResource BreadcrumbBarChevronFontSize}"
-									Foreground="{ThemeResource BreadcrumbBarForegroundBrush}"
-									Glyph="&#xE76C;"
-									IsTextScaleFactorEnabled="False"
 									RenderTransformOrigin="0.5,0.5">
-									<FontIcon.RenderTransform>
-										<TransformGroup>
-											<ScaleTransform x:Name="ChevronScaleTransform" />
-											<RotateTransform x:Name="ChevronRotateTransform" Angle="0" />
-										</TransformGroup>
-									</FontIcon.RenderTransform>
-								</FontIcon>
+									<Grid.RenderTransform>
+										<RotateTransform x:Name="ChevronRotateTransform" Angle="0" />
+									</Grid.RenderTransform>
+									<FontIcon
+										x:Name="PART_ItemChevronIcon"
+										Width="{StaticResource BreadcrumbBarChevronFontSize}"
+										Height="{StaticResource BreadcrumbBarChevronFontSize}"
+										FontSize="{StaticResource BreadcrumbBarChevronFontSize}"
+										Foreground="{ThemeResource BreadcrumbBarForegroundBrush}"
+										Glyph="&#xE76C;"
+										IsTextScaleFactorEnabled="False"
+										MirroredWhenRightToLeft="True" />
+								</Grid>
 							</Button>
 						</StackPanel>
 
