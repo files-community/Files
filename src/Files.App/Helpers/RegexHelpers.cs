@@ -24,7 +24,5 @@ public static partial class RegexHelpers
 
 	[GeneratedRegex(@"\s+")]
 	public static partial Regex WhitespaceAtLeastOnce();
-	[GeneratedRegex(@"^v6:.*AES:\d+:\d*[13579]$")]
-	public static partial Regex Rar5PasswordCheck();
 
 }

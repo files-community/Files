@@ -453,8 +453,8 @@ namespace Files.App.Services
 
 				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
 
-				// A wrong password fails at the first bytes of compressed data, or before them in a RAR5 archive with a password check value, so the rest isn't read. Other stored data only fails its checksum at the end
-				stream = new(encryptedFile.Method.Contains("LZMA2") || encryptedFile.Method.Contains("Deflate") || RegexHelpers.Rar5PasswordCheck().IsMatch(encryptedFile.Method) ? 1024 * 1024 : long.MaxValue, cancellationToken);
+				// A wrong password usually fails at the first bytes, and one that doesn't fails when the archive is extracted
+				stream = new(cancellationToken);
 
 				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
 				return true;
@@ -555,8 +555,8 @@ namespace Files.App.Services
 		}
 	}
 
-	// Discards what is written and stops the extraction at the limit or when it is canceled
-	internal sealed partial class PasswordCheckStream(long limit, CancellationToken cancellationToken) : MemoryStream
+	// Discards what is written and stops the extraction after 1 MB or when it is canceled
+	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken) : MemoryStream
 	{
 		private long length;
 
@@ -566,7 +566,7 @@ namespace Files.App.Services
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			if ((length += count) >= limit)
+			if ((length += count) >= 1024 * 1024)
 			{
 				IsLimitReached = true;
 				throw new OperationCanceledException();
