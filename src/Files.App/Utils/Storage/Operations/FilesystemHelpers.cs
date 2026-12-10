@@ -907,7 +907,7 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path).ToList();
+			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path, StringComparer.OrdinalIgnoreCase).ToList();
 			return itemsList;
 		}
 
