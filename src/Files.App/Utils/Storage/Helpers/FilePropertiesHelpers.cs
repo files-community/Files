@@ -6,10 +6,13 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using System.Collections.Concurrent;
 using Windows.Graphics;
 using Windows.Win32;
+using WinRT;
 
 namespace Files.App.Utils.Storage
 {
@@ -151,9 +154,90 @@ namespace Files.App.Utils.Storage
 				appWindow.Move(appWindowPos);
 			}
 
-			appWindow.Show();
+			ShowWhenContentRendered(propertiesWindow, frame);
 
 			(frame.Content as MainPropertiesPage)?.TryNavigateToPage(defaultPage);
+		}
+
+		/// <summary>
+		/// Shows the window once its content has rendered, so it doesn't appear black at first (#19248)
+		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		private static void ShowWhenContentRendered(WindowEx window, Frame frame)
+		{
+			var content = frame.Content as FrameworkElement;
+			var uncloakTimer = window.DispatcherQueue.CreateTimer();
+			var isUncloaked = false;
+			var framesToRender = 2;
+
+			void Uncloak()
+			{
+				if (isUncloaked)
+					return;
+
+				isUncloaked = true;
+				uncloakTimer.Stop();
+				CompositionTarget.Rendering -= CompositionTarget_Rendering;
+				window.Closed -= Window_Closed;
+				if (content is not null)
+					content.Loaded -= Content_Loaded;
+
+				SetWindowCloaked(window, false);
+			}
+
+			void CompositionTarget_Rendering(object? sender, object e)
+			{
+				// Wait for a second frame so the committed content has been presented
+				if (--framesToRender == 0)
+					Uncloak();
+			}
+
+			async void Content_Loaded(object sender, RoutedEventArgs e)
+			{
+				if (content is null)
+					return;
+
+				content.Loaded -= Content_Loaded;
+
+				// Wait until the content of this window has been committed to the compositor
+				var compositor = ElementCompositionPreview.GetElementVisual(content).Compositor;
+				await SafetyExtensions.IgnoreExceptions(async () => await compositor.RequestCommitAsync(), App.Logger);
+
+				if (!isUncloaked)
+					CompositionTarget.Rendering += CompositionTarget_Rendering;
+			}
+
+			// The window is cached on close, so a pending uncloak must not affect its next opening
+			void Window_Closed(object sender, WindowEventArgs args)
+				=> Uncloak();
+
+			// A cloaked window renders normally but isn't drawn on screen
+			SetWindowCloaked(window, true);
+
+			if (content is not null && !content.IsLoaded)
+				content.Loaded += Content_Loaded;
+			else
+				CompositionTarget.Rendering += CompositionTarget_Rendering;
+
+			// Never leave the window invisible if its content doesn't load
+			uncloakTimer.Interval = TimeSpan.FromMilliseconds(500);
+			uncloakTimer.IsRepeating = false;
+			uncloakTimer.Tick += (_, _) => Uncloak();
+			uncloakTimer.Start();
+			window.Closed += Window_Closed;
+
+			window.AppWindow.Show();
+		}
+
+		private static unsafe void SetWindowCloaked(Window window, bool isCloaked)
+		{
+			var cloak = Convert.ToUInt32(isCloaked);
+
+			PInvoke.DwmSetWindowAttribute(
+				new(GetWindowHandle(window)),
+				Windows.Win32.Graphics.Dwm.DWMWINDOWATTRIBUTE.DWMWA_CLOAK,
+				&cloak,
+				sizeof(uint));
 		}
 
 		// Destruction of Window objects seems to cause access violation. (#12057)
