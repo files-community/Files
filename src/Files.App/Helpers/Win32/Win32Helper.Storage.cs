@@ -119,6 +119,28 @@ namespace Files.App.Helpers
 			}
 		}
 
+		/// <summary>
+		/// Starts PowerShell without waiting for it. Unlike <see cref="RunPowershellCommandAsync"/>, there is no timeout,
+		/// so the caller decides how long to wait (e.g. for a script that is allowed to run for a long time).
+		/// </summary>
+		/// <returns>The running process, which the caller must dispose, or null if PowerShell couldn't be started.</returns>
+		public static Process? StartPowershellProcess(string command, PowerShellExecutionOptions options, string? workingDirectory = null)
+		{
+			var process = CreatePowershellProcess(command, options, workingDirectory);
+
+			try
+			{
+				process.Start();
+				return process;
+			}
+			catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+			{
+				App.Logger.LogWarning(ex, "Failed to start PowerShell.");
+				process.Dispose();
+				return null;
+			}
+		}
+
 		public static bool RunPowershellCommand(string command, PowerShellExecutionOptions options, string? workingDirectory = null)
 		{
 			try

@@ -218,8 +218,7 @@ namespace Files.App.Utils.Shell
 							var isAlternateStream = RegexHelpers.AlternateStream().IsMatch(application);
 							if (isAlternateStream)
 							{
-								var basePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("n"));
-								Directory.CreateDirectory(basePath);
+								var basePath = CreateTemporaryFolder();
 
 								var tempPath = Path.Combine(basePath, new string(Path.GetFileName(application).SkipWhile(x => x != ':').Skip(1).ToArray()));
 								try
@@ -242,16 +241,9 @@ namespace Files.App.Utils.Shell
 								}
 								finally
 								{
-									void DeleteTemporaryCopy()
-									{
-										if (File.Exists(tempPath))
-											File.SetAttributes(tempPath, FileAttributes.Normal);
-										Directory.Delete(basePath, true);
-									}
-
 									if (!opened)
 									{
-										SafetyExtensions.IgnoreExceptions(DeleteTemporaryCopy, App.Logger);
+										TryDeleteTemporaryFolder(basePath);
 									}
 									else
 									{
@@ -266,7 +258,7 @@ namespace Files.App.Utils.Shell
 													_ => TimeSpan.FromMinutes(30),
 												};
 												await Task.Delay(delay);
-												if (SafetyExtensions.IgnoreExceptions(DeleteTemporaryCopy, App.Logger))
+												if (TryDeleteTemporaryFolder(basePath))
 													return;
 											}
 										});
@@ -299,6 +291,71 @@ namespace Files.App.Utils.Shell
 				// Generic error, log
 				App.Logger.LogWarning(ex, $"Error launching: {LogPathHelper.RedactPath(application)}");
 				return false;
+			}
+		}
+
+		/// <summary>
+		/// Folder in the temp directory that holds copies of files (e.g. from an alternate data stream or an archive)
+		/// which were extracted only to be launched.
+		/// </summary>
+		private const string TemporaryFolderName = "Files.TemporaryLaunch";
+
+		/// <summary>
+		/// Leftover folders younger than this are skipped by <see cref="CleanUpStaleTemporaryFolders"/> because they may
+		/// belong to a script or app that is still running (e.g. launched from another Files window).
+		/// </summary>
+		private static readonly TimeSpan StaleTemporaryFolderAge = TimeSpan.FromDays(1);
+
+		private static string GetTemporaryFolderRoot()
+			=> Path.Combine(Path.GetTempPath(), TemporaryFolderName);
+
+		/// <summary>
+		/// Creates a new, empty folder to extract a file into before launching it.
+		/// </summary>
+		/// <returns>The path of the new folder. Remove it with <see cref="TryDeleteTemporaryFolder"/> once the launched file is no longer in use.</returns>
+		internal static string CreateTemporaryFolder()
+		{
+			var folderPath = Path.Combine(GetTemporaryFolderRoot(), Guid.NewGuid().ToString("n"));
+			Directory.CreateDirectory(folderPath);
+
+			return folderPath;
+		}
+
+		/// <summary>
+		/// Deletes a folder created by <see cref="CreateTemporaryFolder"/> with everything in it.
+		/// </summary>
+		/// <returns>True if the folder no longer exists, false if it couldn't be deleted (e.g. a launched file is still in use).</returns>
+		internal static bool TryDeleteTemporaryFolder(string folderPath)
+		{
+			return SafetyExtensions.IgnoreExceptions(() =>
+			{
+				if (!Directory.Exists(folderPath))
+					return;
+
+				// Copies can be read-only (e.g. alternate data stream copies), which would make the deletion fail
+				foreach (var file in Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories))
+					File.SetAttributes(file, FileAttributes.Normal);
+
+				Directory.Delete(folderPath, true);
+			}, App.Logger);
+		}
+
+		/// <summary>
+		/// Deletes folders created by <see cref="CreateTemporaryFolder"/> that were left behind, e.g. because Files was
+		/// closed while the launched file was still running. Meant to run at startup, since in-memory retries don't survive a restart.
+		/// </summary>
+		internal static void CleanUpStaleTemporaryFolders()
+		{
+			var rootPath = GetTemporaryFolderRoot();
+			if (!Directory.Exists(rootPath))
+				return;
+
+			foreach (var folderPath in Directory.EnumerateDirectories(rootPath))
+			{
+				if (DateTime.UtcNow - Directory.GetCreationTimeUtc(folderPath) < StaleTemporaryFolderAge)
+					continue;
+
+				TryDeleteTemporaryFolder(folderPath);
 			}
 		}
 
