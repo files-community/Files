@@ -3,6 +3,7 @@
 
 using CommunityToolkit.WinUI;
 using Files.App.UserControls.Menus;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -580,7 +581,7 @@ namespace Files.App.Helpers.ContextFlyouts
 				}
 				catch (Exception ex)
 				{
-					Debug.WriteLine(ex);
+					App.Logger.LogWarning(ex, "Could not load a shell submenu.");
 					// Revert the swapped-in empty submenu, same as the empty-result path, so a failed load doesn't strand it.
 					onEmpty?.Invoke();
 				}

@@ -6,6 +6,7 @@ using Files.App.Controls;
 using Files.App.Helpers.ContextFlyouts;
 using Files.App.UserControls.Menus;
 using Files.App.ViewModels.Layouts;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -772,7 +773,7 @@ namespace Files.App.Views.Layouts
 			}
 			catch (Exception error)
 			{
-				Debug.WriteLine(error);
+				App.Logger.LogWarning(error, "Could not load the context menu.");
 			}
 		}
 
@@ -1026,7 +1027,7 @@ namespace Files.App.Views.Layouts
 			}
 			catch (Exception error)
 			{
-				Debug.WriteLine(error);
+				App.Logger.LogWarning(error, "Could not load the context menu.");
 			}
 		}
 
