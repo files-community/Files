@@ -28,6 +28,7 @@ namespace Files.App
 		private static FlyoutBase? _LastOpenedFlyout;
 		private static bool _isWindowTeardownCompleted;
 		private static bool _isWindowClosing;
+		private static readonly TaskCompletionSource _launchCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public static FlyoutBase? LastOpenedFlyout
 		{
 			set
@@ -187,6 +188,7 @@ namespace Files.App
 					SplashScreenLoadingTCS = null;
 				}
 
+				_launchCompleted.TrySetResult();
 				_ = SafetyExtensions.IgnoreExceptions(() => SetServerWindowHandleAsync(MainWindow.Instance.WindowHandle), Logger);
 				_ = SafetyExtensions.IgnoreExceptions(async () =>
 				{
@@ -207,6 +209,9 @@ namespace Files.App
 			var activatedEventArgsData = activatedEventArgs.Data;
 
 			Logger.LogInformation($"The app is being activated. Activation type: {activatedEventArgsData?.GetType().Name ?? "Unknown"}");
+
+			// An activation can arrive on another thread before the window is created on the UI thread
+			await _launchCompleted.Task;
 
 			// InitializeApplication accesses UI, needs to be called on UI thread
 			await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(()
