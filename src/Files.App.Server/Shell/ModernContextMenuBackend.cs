@@ -24,7 +24,7 @@ internal sealed partial class ModernContextMenuBackend : IDisposable
 	private readonly bool isBackground;
 	private readonly FolderViewSite? site;
 	private readonly int firstCommandId;
-	private readonly List<(IExplorerCommand Command, IShellItemArray? Selection)> commands = [];
+	private readonly List<(IExplorerCommand Command, IShellItemArray? Selection, bool IsEnabled)> commands = [];
 	private readonly List<IExplorerCommand> ownedCommands = [];
 	private readonly HashSet<string> titles = new(StringComparer.Ordinal);
 
@@ -72,13 +72,9 @@ internal sealed partial class ModernContextMenuBackend : IDisposable
 		if ((uint)index >= (uint)commands.Count)
 			return HRESULT.E_INVALIDARG;
 
-		// The command state can change while the menu is open
-		var (command, commandSelection) = commands[index];
-		var result = command.GetState(commandSelection, true, out var state);
-		if (result.Failed)
-			return result;
-
-		return (state & (_EXPCMDSTATE.ECS_HIDDEN | _EXPCMDSTATE.ECS_DISABLED)) == 0 ? command.Invoke(commandSelection, null) : HRESULT.E_FAIL;
+		// Some extensions append subcommands on each GetState call.
+		var (command, commandSelection, isEnabled) = commands[index];
+		return isEnabled ? command.Invoke(commandSelection, null) : HRESULT.E_FAIL;
 	}
 
 	private void AddGroup(IGrouping<string, ExplorerCommandRegistration> group)
@@ -180,7 +176,7 @@ internal sealed partial class ModernContextMenuBackend : IDisposable
 			IsToggle = (state & (_EXPCMDSTATE.ECS_CHECKBOX | _EXPCMDSTATE.ECS_RADIOCHECK)) != 0 || flags.HasFlag(_EXPCMDFLAGS.ECF_TOGGLEABLE),
 			SubItems = flags.HasFlag(_EXPCMDFLAGS.ECF_HASSUBCOMMANDS) ? [] : null,
 		};
-		commands.Add((command, commandSelection));
+		commands.Add((command, commandSelection, item.IsEnabled));
 		details.Add((item, command, commandSelection, null, depth));
 		if (depth == 0)
 			titles.Add(title);
