@@ -449,6 +449,9 @@ namespace Files.App.Utils.Storage
 				?? throw new InvalidOperationException("The storage item could not be converted for moving."), destination, showDialog, registerHistory);
 
 		public async Task<ReturnResult> MoveItemsAsync(IEnumerable<IStorageItemWithPath> source, IEnumerable<string> destination, bool showDialog, bool registerHistory)
+			=> (await MoveItemsWithSkippedAsync(source, destination, showDialog, registerHistory)).Result;
+
+		private async Task<(ReturnResult Result, bool IsAnySkipped)> MoveItemsWithSkippedAsync(IEnumerable<IStorageItemWithPath> source, IEnumerable<string> destination, bool showDialog, bool registerHistory)
 		{
 			source = await source.ToListAsync();
 			destination = await destination.ToListAsync();
@@ -474,7 +477,7 @@ namespace Files.App.Utils.Storage
 			{
 				_statusCenterViewModel.RemoveItem(banner);
 
-				return ReturnResult.Cancelled;
+				return (ReturnResult.Cancelled, false);
 			}
 
 			itemManipulationModel?.ClearSelection();
@@ -520,7 +523,7 @@ namespace Files.App.Utils.Storage
 				destination,
 				itemsCount);
 
-			return returnStatus;
+			return (returnStatus, collisions.Contains(FileNameConflictResolveOptionType.Skip));
 		}
 
 		public Task<ReturnResult> MoveItemAsync(IStorageItemWithPath source, string destination, bool showDialog, bool registerHistory)
@@ -560,10 +563,10 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			returnStatus = await MoveItemsAsync(source, destinations, showDialog, registerHistory);
+			(returnStatus, var isAnySkipped) = await MoveItemsWithSkippedAsync(source, destinations, showDialog, registerHistory);
 
-			// Skipped and cancelled items are still at the source
-			var isCompleted = returnStatus <= ReturnResult.Success && !source.Any(item => !string.IsNullOrEmpty(item.Path) && StorageHelpers.Exists(item.Path));
+			// Skipped and cancelled items are still at the source, which can't be checked for items without a path
+			var isCompleted = returnStatus <= ReturnResult.Success && !isAnySkipped && !source.Any(item => !string.IsNullOrEmpty(item.Path) && StorageHelpers.Exists(item.Path));
 
 			return (returnStatus, isCompleted);
 		}
