@@ -442,9 +442,7 @@ namespace Files.App.Services
 			try
 			{
 				// An archive with encrypted names can't be opened with a wrong password
-				using SevenZipExtractor? zipFile = await GetSevenZipExtractorAsync(archiveFilePath, password);
-				if (zipFile is null)
-					return !CanReadArchive(archiveFilePath);
+				using var zipFile = string.IsNullOrEmpty(password) ? new SevenZipExtractor(archiveFilePath) : new SevenZipExtractor(archiveFilePath, password);
 
 				// Otherwise the password is only needed for the content, so one encrypted file is read (the first one, as later files of a solid archive need the ones before them)
 				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"))).ToList();
@@ -455,10 +453,11 @@ namespace Files.App.Services
 				if (encryptedFiles.Any(file => file.Size > 0))
 					encryptedFiles.RemoveAll(file => file.Size == 0);
 
-				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.MinBy(file => file.Size);
+				// A wrong password fails at the first bytes of a file, except for a stored file whose encryption has no strong password check, which only fails at its end
+				static bool IsReadToEnd(ArchiveFileInfo file) => file.Method.Contains("Copy") || (file.Method.Contains("ZipCrypto") && file.Method.Contains("Store"));
 
-				// A wrong password usually fails at the first bytes, and one that doesn't fails when the archive is extracted
-				stream = new(cancellationToken);
+				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.OrderBy(IsReadToEnd).ThenBy(file => file.Size).First();
+				stream = new(cancellationToken, IsReadToEnd(encryptedFile) ? long.MaxValue : 1024 * 1024);
 
 				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
 				return true;
@@ -467,23 +466,18 @@ namespace Files.App.Services
 			{
 				return true;
 			}
+			catch (SevenZipOpenFailedException ex)
+			{
+				return ex.Result is not OperationResult.WrongPassword;
+			}
+			catch (ExtractionFailedException ex)
+			{
+				return ex.Result is not (OperationResult.WrongPassword or OperationResult.DataError or OperationResult.CrcError);
+			}
 			catch (Exception)
 			{
-				return !CanReadArchive(archiveFilePath);
-			}
-		}
-
-		// An archive that is missing or can't be read is left to the extraction to report
-		private static bool CanReadArchive(string archiveFilePath)
-		{
-			try
-			{
-				using var stream = File.OpenRead(archiveFilePath);
+				// An archive that can't be read for another reason is left to the extraction to report
 				return true;
-			}
-			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-			{
-				return false;
 			}
 		}
 
@@ -572,8 +566,8 @@ namespace Files.App.Services
 		}
 	}
 
-	// Discards what is written and stops the extraction after 1 MB or when it is canceled
-	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken) : MemoryStream
+	// Discards what is written and stops the extraction at the limit or when it is canceled
+	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken, long limit) : MemoryStream
 	{
 		private long length;
 
@@ -583,7 +577,7 @@ namespace Files.App.Services
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			if ((length += count) >= 1024 * 1024)
+			if ((length += count) >= limit)
 			{
 				IsLimitReached = true;
 				throw new OperationCanceledException();

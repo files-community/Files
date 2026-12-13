@@ -82,6 +82,12 @@
 					VerticalAlignment="Stretch"
 					PlaceholderText="{helpers:ResourceString Name=Password}" />
 
+				<ProgressBar
+					x:Name="PasswordCheckProgressBar"
+					HorizontalAlignment="Stretch"
+					IsIndeterminate="True"
+					Visibility="{x:Bind ViewModel.IsCheckingPassword, Mode=OneWay}" />
+
 				<TextBlock
 					x:Name="WrongPasswordMessage"
 					Foreground="{ThemeResource SystemFillColorCriticalBrush}"
