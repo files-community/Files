@@ -1172,21 +1172,25 @@ namespace Files.App.ViewModels
 
 							pendingSearchResults.Clear();
 
-							FilesAndFolders.BeginBulkOperation();
-							try
-							{
-								FilesAndFolders.Clear();
-								FilesAndFolders.AddRange(displayedFilesAndFolders);
-								FoldersCount = displayedFoldersCount;
+							FoldersCount = displayedFoldersCount;
 
-								if (folderSettings.DirectoryGroupOption != GroupOption.None)
-									OrderGroups();
-							}
-							finally
+							if (folderSettings.DirectoryGroupOption != GroupOption.None || !TryApplyAddedAndRemovedItems(displayedFilesAndFolders))
 							{
-								// Trigger CollectionChanged with NotifyCollectionChangedAction.Reset
-								// once loading is completed so that UI can be updated
-								FilesAndFolders.EndBulkOperation();
+								FilesAndFolders.BeginBulkOperation();
+								try
+								{
+									FilesAndFolders.Clear();
+									FilesAndFolders.AddRange(displayedFilesAndFolders);
+
+									if (folderSettings.DirectoryGroupOption != GroupOption.None)
+										OrderGroups();
+								}
+								finally
+								{
+									// Trigger CollectionChanged with NotifyCollectionChangedAction.Reset
+									// once loading is completed so that UI can be updated
+									FilesAndFolders.EndBulkOperation();
+								}
 							}
 
 							UpdateEmptyTextType();
@@ -1215,6 +1219,36 @@ namespace Files.App.ViewModels
 				if (ex is not (OperationCanceledException or ObjectDisposedException))
 					App.Logger.LogWarning(ex, ex.Message);
 			}
+		}
+
+		// Applies a few added and removed items one by one when the other items keep their order, so the list isn't reset
+		private bool TryApplyAddedAndRemovedItems(List<ListedItem> items)
+		{
+			const int MaxChanges = 32;
+
+			var currentItems = FilesAndFolders.ToList();
+			if (currentItems.Count == 0 || Math.Abs(items.Count - currentItems.Count) > MaxChanges)
+				return false;
+
+			var newItems = items.ToHashSet();
+			var oldItems = currentItems.ToHashSet();
+			var removedItems = currentItems.Where(x => !newItems.Contains(x)).ToList();
+			var changesCount = removedItems.Count + items.Count(x => !oldItems.Contains(x));
+
+			if (changesCount is 0 or > MaxChanges || newItems.Count != items.Count || oldItems.Count != currentItems.Count ||
+				!currentItems.Where(newItems.Contains).SequenceEqual(items.Where(oldItems.Contains)))
+				return false;
+
+			foreach (var item in removedItems)
+				FilesAndFolders.Remove(item);
+
+			for (var i = 0; i < items.Count; i++)
+			{
+				if (!oldItems.Contains(items[i]))
+					FilesAndFolders.Insert(i, items[i]);
+			}
+
+			return true;
 		}
 
 		private Task RequestSelectionAsync(List<ListedItem> itemsToSelect)
