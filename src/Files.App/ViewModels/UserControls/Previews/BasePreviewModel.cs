@@ -58,8 +58,8 @@ namespace Files.App.ViewModels.Previews
 			while (buffer.Length < maxLength && (read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, maxLength - buffer.Length)))) > 0)
 				buffer.Write(chunk, 0, read);
 
-			// A character that was cut at the limit is left out
-			if (buffer.Length == maxLength)
+			// A UTF-8 character that was cut at the limit is left out, UTF-16 and UTF-32 text is identified by its byte order mark
+			if (buffer.Length == maxLength && buffer.GetBuffer()[0] is not (0xFF or 0xFE))
 			{
 				var end = maxLength - 1;
 				while (end > maxLength - 4 && (buffer.GetBuffer()[end] & 0xC0) == 0x80)
