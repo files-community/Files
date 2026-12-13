@@ -111,6 +111,13 @@ namespace Files.App.ViewModels.Dialogs
 			set => SetProperty(ref isWrongPassword, value);
 		}
 
+		private bool isCheckingPassword;
+		public bool IsCheckingPassword
+		{
+			get => isCheckingPassword;
+			set => SetProperty(ref isCheckingPassword, value);
+		}
+
 		public Task<bool> IsPasswordCorrectAsync(DisposableArray password, CancellationToken cancellationToken)
 			=> Ioc.Default.GetRequiredService<IStorageArchiveService>().IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password), cancellationToken);
 

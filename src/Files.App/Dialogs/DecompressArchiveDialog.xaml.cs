@@ -52,6 +52,7 @@ namespace Files.App.Dialogs
 			var deferral = args.GetDeferral();
 			using var cancellation = passwordCheckCancellation = new CancellationTokenSource();
 			ViewModel.IsWrongPassword = false;
+			ViewModel.IsCheckingPassword = true;
 			try
 			{
 				if (await ViewModel.IsPasswordCorrectAsync(password, cancellation.Token) && !cancellation.IsCancellationRequested)
@@ -67,6 +68,7 @@ namespace Files.App.Dialogs
 			}
 			finally
 			{
+				ViewModel.IsCheckingPassword = false;
 				passwordCheckCancellation = null;
 				deferral.Complete();
 			}
