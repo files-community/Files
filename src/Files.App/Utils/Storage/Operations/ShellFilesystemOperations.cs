@@ -102,8 +102,7 @@ namespace Files.App.Utils.Storage
 				var copiedSources = GetSuccessfulResults(copyResult.Items);
 				if (copiedSources.Any())
 				{
-					var sourceMatch = await copiedSources.Select(x => sourceRename
-						.SingleOrDefault(s => s.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await copiedSources.Select(x => MatchSource(sourceRename, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return new StorageHistory(
 						FileOperationType.Copy,
@@ -132,7 +131,7 @@ namespace Files.App.Utils.Storage
 					{
 						case DialogResult.Primary:
 							var copyZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-							var sourceMatch = await failedSources.Select(x => copyZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+							var sourceMatch = await failedSources.Select(x => MatchSource(copyZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 							return await CopyItemsAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -145,7 +144,7 @@ namespace Files.App.Utils.Storage
 					// Retry with the StorageFile API
 					var failedSources = copyResult.Items.Where(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NameTooLong);
 					var copyZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-					var sourceMatch = await failedSources.Select(x => copyZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await failedSources.Select(x => MatchSource(copyZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return await _filesystemOperations.CopyItemsAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -169,7 +168,7 @@ namespace Files.App.Utils.Storage
 					{
 						case DialogResult.Primary:
 							var copyZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-							var sourceMatch = await failedSources.Select(x => copyZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+							var sourceMatch = await failedSources.Select(x => MatchSource(copyZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 							return await CopyItemsAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -194,7 +193,7 @@ namespace Files.App.Utils.Storage
 					// Retry with the StorageFile API
 					var failedSources = copyResult.Items.Where(x => !x.Succeeded);
 					var copyZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-					var sourceMatch = await failedSources.Select(x => copyZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await failedSources.Select(x => MatchSource(copyZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return await _filesystemOperations.CopyItemsAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -404,8 +403,7 @@ namespace Files.App.Utils.Storage
 				var recycledSources = GetSuccessfulResults(deleteResult.Items);
 				if (recycledSources.Any())
 				{
-					var sourceMatch = await recycledSources.Select(x => source.DistinctBy(x => x.Path)
-						.SingleOrDefault(s => s.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await recycledSources.Select(x => MatchSource(source.DistinctBy(x => x.Path), s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return new StorageHistory(
 						FileOperationType.Recycle,
@@ -469,7 +467,7 @@ namespace Files.App.Utils.Storage
 				{
 					// Retry with StorageFile API
 					var failedSources = deleteResult.Items.Where(x => !x.Succeeded);
-					var sourceMatch = await failedSources.Select(x => source.DistinctBy(x => x.Path).SingleOrDefault(s => s.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await failedSources.Select(x => MatchSource(source.DistinctBy(x => x.Path), s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return await _filesystemOperations.DeleteItemsAsync(sourceMatch, progress, permanently, cancellationToken);
 				}
@@ -552,8 +550,7 @@ namespace Files.App.Utils.Storage
 				var movedSources = GetSuccessfulResults(moveResult.Items);
 				if (movedSources.Any())
 				{
-					var sourceMatch = await movedSources.Select(x => sourceRename
-						.SingleOrDefault(s => s.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await movedSources.Select(x => MatchSource(sourceRename, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return new StorageHistory(FileOperationType.Move,
 						sourceMatch,
@@ -589,7 +586,7 @@ namespace Files.App.Utils.Storage
 					{
 						case DialogResult.Primary:
 							var moveZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-							var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+							var sourceMatch = await failedSources.Select(x => MatchSource(moveZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 							return await MoveItemsAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -602,7 +599,7 @@ namespace Files.App.Utils.Storage
 					// Retry with the StorageFile API
 					var failedSources = moveResult.Items.Where(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NameTooLong);
 					var moveZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-					var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await failedSources.Select(x => MatchSource(moveZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return await _filesystemOperations.MoveItemsAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -625,7 +622,7 @@ namespace Files.App.Utils.Storage
 					{
 						case DialogResult.Primary:
 							var copyZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-							var sourceMatch = await failedSources.Select(x => copyZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+							var sourceMatch = await failedSources.Select(x => MatchSource(copyZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 							return await CopyItemsAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
 								await sourceMatch.Select(x => x.dest).ToListAsync(),
@@ -639,7 +636,7 @@ namespace Files.App.Utils.Storage
 					// Retry with the StorageFile API
 					var failedSources = moveResult.Items.Where(x => !x.Succeeded);
 					var moveZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
-					var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await failedSources.Select(x => MatchSource(moveZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return await _filesystemOperations.MoveItemsAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -797,8 +794,7 @@ namespace Files.App.Utils.Storage
 				var movedSources = GetSuccessfulResults(moveResult.Items);
 				if (movedSources.Any())
 				{
-					var sourceMatch = await movedSources.Select(x => source
-						.SingleOrDefault(s => s.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await movedSources.Select(x => MatchSource(source, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					// Recycle bin also stores a file starting with $I for each item
 					await DeleteItemsAsync(await movedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
@@ -831,7 +827,7 @@ namespace Files.App.Utils.Storage
 					{
 						case DialogResult.Primary:
 							var moveZip = source.Zip(destination, (src, dest) => new { src, dest });
-							var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+							var sourceMatch = await failedSources.Select(x => MatchSource(moveZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 							return await RestoreItemsFromTrashAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -843,7 +839,7 @@ namespace Files.App.Utils.Storage
 					// Retry with StorageFile API
 					var failedSources = moveResult.Items.Where(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NameTooLong);
 					var moveZip = source.Zip(destination, (src, dest) => new { src, dest });
-					var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
+					var sourceMatch = await failedSources.Select(x => MatchSource(moveZip, s => s.src.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return await _filesystemOperations.RestoreItemsFromTrashAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
@@ -950,6 +946,13 @@ namespace Files.App.Utils.Storage
 			return parentPath is not null && !string.IsNullOrEmpty(fileName)
 				? Path.Combine(parentPath, fileName.Replace("$R", "$I", StringComparison.Ordinal))
 				: null;
+		}
+
+		// Names that differ only in letter case are separate items in a case-sensitive folder
+		private static T? MatchSource<T>(IEnumerable<T> items, Func<T, string> getPath, string? source) where T : class
+		{
+			var matches = items.Where(x => getPath(x).Equals(source, StringComparison.OrdinalIgnoreCase)).ToList();
+			return matches.Count is 1 ? matches[0] : matches.FirstOrDefault(x => getPath(x) == source);
 		}
 
 		public void Dispose()
