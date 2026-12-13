@@ -327,22 +327,71 @@ namespace Files.App.Utils.Shell
 		/// <returns>True if the folder no longer exists, false if it couldn't be deleted (e.g. a launched file is still in use).</returns>
 		internal static bool TryDeleteTemporaryFolder(string folderPath)
 		{
+			if (!Directory.Exists(folderPath))
+				return true;
+
+			// A launched file may still be running from this folder (e.g. a script launched by a previous
+			// Files session). Recursive deletion removes the contents first and only then fails on the
+			// folder itself, so check whether the folder is in use before touching anything in it.
+			if (IsTemporaryFolderInUse(folderPath))
+				return false;
+
 			return SafetyExtensions.IgnoreExceptions(() =>
 			{
-				if (!Directory.Exists(folderPath))
-					return;
-
 				// Copies can be read-only (e.g. alternate data stream copies), which would make the deletion fail
 				foreach (var file in Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories))
 					File.SetAttributes(file, FileAttributes.Normal);
 
 				Directory.Delete(folderPath, true);
-			}, App.Logger);
+			}, App.Logger) && !Directory.Exists(folderPath);
+		}
+
+		/// <summary>
+		/// Whether a process still uses a temporary folder, e.g. a script extracted from an archive that keeps
+		/// running from it after Files was closed. Deleting such a folder would remove the running script's files.
+		/// </summary>
+		private static bool IsTemporaryFolderInUse(string folderPath)
+		{
+			// Restart Manager takes file paths, so check the extracted files for open handles
+			var files = SafetyExtensions.IgnoreExceptions(() =>
+				Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories).ToArray(), App.Logger);
+
+			// If the folder cannot be checked, fail safe and leave it alone
+			if (files is null)
+				return true;
+
+			if (files.Length > 0)
+			{
+				var lockingProcesses = SafetyExtensions.IgnoreExceptions(() => Win32Helper.WhoIsLocking(files), App.Logger);
+				if (lockingProcesses is null)
+					return true;
+
+				try
+				{
+					if (lockingProcesses.Count > 0)
+						return true;
+				}
+				finally
+				{
+					foreach (var lockingProcess in lockingProcesses)
+						lockingProcess.Dispose();
+				}
+			}
+
+			// A running script may no longer hold its file open, but the folder is its working directory,
+			// and Windows refuses to rename a folder used that way. Probe that by moving the folder aside
+			// and back; if either move fails, leave it alone.
+			var probePath = folderPath + Guid.NewGuid().ToString("n");
+			if (!SafetyExtensions.IgnoreExceptions(() => Directory.Move(folderPath, probePath), App.Logger))
+				return true;
+
+			return !SafetyExtensions.IgnoreExceptions(() => Directory.Move(probePath, folderPath), App.Logger);
 		}
 
 		/// <summary>
 		/// Deletes folders created by <see cref="CreateTemporaryFolder"/> that were left behind, e.g. because Files was
 		/// closed while the launched file was still running. Meant to run at startup, since in-memory retries don't survive a restart.
+		/// Folders that are still in use are left alone and retried at the next startup.
 		/// </summary>
 		internal static void CleanUpStaleTemporaryFolders()
 		{
@@ -350,7 +399,7 @@ namespace Files.App.Utils.Shell
 			if (!Directory.Exists(rootPath))
 				return;
 
-			foreach (var folderPath in Directory.EnumerateDirectories(rootPath))
+			foreach (var folderPath in Directory.EnumerateDirectories(rootPath).ToList())
 			{
 				if (DateTime.UtcNow - Directory.GetCreationTimeUtc(folderPath) < StaleTemporaryFolderAge)
 					continue;

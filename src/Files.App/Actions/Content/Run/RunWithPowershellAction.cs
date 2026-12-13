@@ -107,6 +107,10 @@ namespace Files.App.Actions
 				if (await archivedFile.CopyAsync(tempFolder, archivedFile.Name, Windows.Storage.NameCollisionOption.ReplaceExisting) is null || !SystemIO.File.Exists(scriptPath))
 					return false;
 
+				// Give the copy the archive's Mark of the Web, if any, so execution policy treats it like a normally extracted file
+				if (!TryCopyZoneIdentifier(itemPath, scriptPath))
+					return false;
+
 				// The process has no timeout: a script can run for as long as it needs, and the folder must stay until it exits
 				var process = Win32Helper.StartPowershellProcess(
 					$"& {Win32Helper.ToPowerShellStringLiteral(scriptPath)}",
@@ -127,6 +131,32 @@ namespace Files.App.Actions
 				if (!isTempFolderInUse)
 					LaunchHelper.TryDeleteTemporaryFolder(tempFolderPath);
 			}
+		}
+
+		// Copies the archive's Zone.Identifier stream onto the extracted copy, so a script from an archive downloaded
+		// from the internet stays blocked by execution policy like a normally extracted one would be. Returns false
+		// without running the script if the archive has such a stream but it cannot be copied: running the copy
+		// without it would run a downloaded script that should be blocked.
+		private static bool TryCopyZoneIdentifier(string itemPath, string scriptPath)
+		{
+			var archivePath = ZipStorageFolder.GetContainerPath(itemPath);
+			if (archivePath is null)
+				return false;
+
+			var hasZoneIdentifier = Win32Helper.GetAlternateStreams(archivePath)
+				.Any(stream => string.Equals(stream.Name, ":Zone.Identifier:$DATA", StringComparison.OrdinalIgnoreCase));
+
+			if (!hasZoneIdentifier)
+				return true;
+
+			var zoneIdentifier = Win32Helper.ReadStringFromFile($"{archivePath}:Zone.Identifier");
+			if (zoneIdentifier is null)
+				return false;
+
+			// An extracted copy can be read-only, which would make opening its stream for writing fail
+			SafetyExtensions.IgnoreExceptions(() => SystemIO.File.SetAttributes(scriptPath, SystemIO.FileAttributes.Normal), App.Logger);
+
+			return Win32Helper.WriteStringToFile($"{scriptPath}:Zone.Identifier", zoneIdentifier);
 		}
 
 		// If this doesn't complete (e.g. Files is closed first), the folder is removed by the cleanup at the next startup
