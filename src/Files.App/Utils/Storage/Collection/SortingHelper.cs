@@ -34,12 +34,12 @@ namespace Files.App.Utils.Storage
 			var orderFunc = GetSortFunc(directorySortOption);
 			if (directorySortOption == SortOption.FileTag)
 			{
-				// Order by the position of the first tag in the user's tag list
+				// Order by the position of the first shown tag in the user's tag list
 				var tagOrder = new Dictionary<string, int>();
 				foreach (var tag in Ioc.Default.GetRequiredService<IFileTagsSettingsService>().FileTagList)
 					tagOrder.TryAdd(tag.Uid ?? string.Empty, tagOrder.Count);
 
-				orderFunc = item => item.FileTags?.FirstOrDefault() is { Length: > 0 } uid ? tagOrder.GetValueOrDefault(uid, int.MaxValue) : null;
+				orderFunc = item => item.FileTags is { Length: > 0 } uids ? uids.Min(uid => tagOrder.GetValueOrDefault(uid, int.MaxValue)) : null;
 			}
 			var naturalStringComparer = NaturalStringComparer.GetForProcessor();
 
