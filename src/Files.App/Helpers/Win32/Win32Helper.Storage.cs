@@ -92,10 +92,10 @@ namespace Files.App.Helpers
 		/// <returns></returns>
 		public static byte[]? GetIcon(string? path, int size, bool isFolder, IconOptions iconOptions) => ShellImage.GetIcon(path, size, isFolder, iconOptions);
 
-		public static async Task<bool> RunPowershellCommandAsync(string command, PowerShellExecutionOptions options, string? workingDirectory = null)
+		public static async Task<bool> RunPowershellCommandAsync(string command, PowerShellExecutionOptions options, string? workingDirectory = null, bool waitForExit = false)
 		{
 			using Process process = CreatePowershellProcess(command, options, workingDirectory);
-			using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(30 * 1000));
+			using var cts = waitForExit ? new CancellationTokenSource() : new CancellationTokenSource(TimeSpan.FromMilliseconds(30 * 1000));
 
 			try
 			{
@@ -115,6 +115,72 @@ namespace Files.App.Helpers
 			catch (Win32Exception)
 			{
 				// If user cancels UAC
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Gets the security zone of a file from its mark and its location, or null when it can't be determined.
+		/// </summary>
+		public static unsafe uint? GetFileZone(string path)
+		{
+			uint markedZone = 0;
+			try
+			{
+				// A file can't be marked on a volume without named streams
+				if (HasNamedStreams(path) is false)
+					throw new FileNotFoundException();
+
+				var zoneLine = File.ReadLines(path + ":Zone.Identifier").FirstOrDefault(x => x.StartsWith("ZoneId=", StringComparison.OrdinalIgnoreCase));
+				if (zoneLine is null || !uint.TryParse(zoneLine.AsSpan(7).Trim(), out markedZone))
+					return null;
+			}
+			catch (FileNotFoundException)
+			{
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+			{
+				return null;
+			}
+
+			const uint MUTZ_NOSAVEDFILECHECK = 0x00000001;
+			if (PInvoke.CoInternetCreateSecurityManager(null, out var securityManager, 0).Failed)
+				return null;
+
+			uint locationZone;
+			fixed (char* pPath = path)
+			{
+				if (securityManager.MapUrlToZone(pPath, out locationZone, MUTZ_NOSAVEDFILECHECK).Failed)
+					return null;
+			}
+
+			return Math.Max(markedZone, locationZone);
+		}
+
+		private static bool? HasNamedStreams(string path)
+		{
+			var rootPath = Path.GetPathRoot(path);
+			if (string.IsNullOrEmpty(rootPath))
+				return null;
+
+			if (!PInvoke.GetVolumeInformation(rootPath.EndsWith('\\') ? rootPath : rootPath + '\\', [], out _, out _, out var fileSystemFlags, []))
+				return null;
+
+			return (fileSystemFlags & PInvoke.FILE_NAMED_STREAMS) != 0;
+		}
+
+		/// <summary>
+		/// Marks a file with a security zone and returns whether the mark was saved.
+		/// </summary>
+		public static bool TrySetFileZone(string path, uint zone)
+		{
+			try
+			{
+				File.WriteAllText(path + ":Zone.Identifier", $"[ZoneTransfer]\r\nZoneId={zone}\r\n");
+				return File.ReadAllText(path + ":Zone.Identifier").Contains($"ZoneId={zone}", StringComparison.Ordinal);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+			{
 				return false;
 			}
 		}
