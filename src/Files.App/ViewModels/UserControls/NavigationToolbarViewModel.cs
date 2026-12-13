@@ -558,7 +558,8 @@ namespace Files.App.ViewModels.UserControls
 			// Copy be default when dragging from zip
 			else if (storageItems.Any(x =>
 					x.Item is ZipStorageFile ||
-					x.Item is ZipStorageFolder) ||
+					x.Item is ZipStorageFolder ||
+					ZipStorageFolder.IsZipPath(x.Path, false)) ||
 					ZipStorageFolder.IsZipPath(pathBoxItem.Path))
 			{
 				e.DragUIOverride.Caption = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), pathBoxItem.Title);
@@ -649,6 +650,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 
 			var currentPath = PathComponents.LastOrDefault()?.Path;
+			path = FtpHelpers.ExtractCredentials(path);
 			var isFtp = FtpHelpers.IsFtpPath(path);
 			var normalizedInput = NormalizePathInput(path, isFtp);
 			if (currentPath is not null && currentPath.Equals(normalizedInput, StringComparison.OrdinalIgnoreCase) ||

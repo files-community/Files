@@ -237,7 +237,7 @@ namespace Files.App.Data.Models
 			{
 				locationItem.IsInvalid = false;
 				if (res!.Result is { } folder)
-					_ = LoadIconForLocationItemAsync(locationItem, folder.Path);
+					_ = LoadIconForLocationItemAsync(locationItem, string.IsNullOrEmpty(folder.Path) ? path : folder.Path);
 			}
 			else
 			{
