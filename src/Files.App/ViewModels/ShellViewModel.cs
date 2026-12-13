@@ -3107,36 +3107,33 @@ namespace Files.App.ViewModels
 			});
 		}
 
+		// Not a system action, queued by the watcher for the changes it had no notification for
+		private const uint FILE_ACTION_LOST_CHANGES = 0xFFFFFFFE;
+
 		// Changes made while the folder was loading or that overflowed the watcher's buffer raise no notification
 		private void QueueLostChanges(string path)
 		{
-			const uint FILE_ACTION_ADDED = 0x00000001;
-			const uint FILE_ACTION_REMOVED = 0x00000002;
-
 			// A slow share shouldn't be listed a second time
 			if (DriveHelpers.IsNetworkPath(path))
 				return;
 
-			SafetyExtensions.IgnoreExceptions(() =>
-			{
-				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-				var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
+			operationQueue.Enqueue((FILE_ACTION_LOST_CHANGES, path));
+			operationEvent.Set();
+		}
 
-				var currentPaths = new DirectoryInfo(path)
-					.EnumerateFileSystemInfos()
-					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
-					.Select(x => Path.Combine(path, x.Name))
-					.ToHashSet(StringComparer.OrdinalIgnoreCase);
+		private (List<string> AddedPaths, List<string> RemovedPaths) GetLostChanges(string path)
+		{
+			var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
-				foreach (var addedPath in currentPaths.Except(loadedPaths))
-					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
+			var currentPaths = new DirectoryInfo(path)
+				.EnumerateFileSystemInfos()
+				.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
+				.Select(x => Path.Combine(path, x.Name))
+				.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-				// Alternate streams are listed as items but aren't directory entries
-				foreach (var removedPath in loadedPaths.Except(currentPaths).Where(x => !Path.Exists(x)))
-					operationQueue.Enqueue((FILE_ACTION_REMOVED, removedPath));
-
-				operationEvent.Set();
-			}, App.Logger);
+			// Alternate streams are listed as items but aren't directory entries
+			return (currentPaths.Except(loadedPaths).ToList(), loadedPaths.Except(currentPaths).Where(x => !Path.Exists(x)).ToList());
 		}
 
 		private void WatchForGitChanges()
@@ -3378,6 +3375,24 @@ namespace Files.App.ViewModels
 											if (itemRenamedOld is not null)
 												anyEdits = true;
 										}
+										break;
+
+									case FILE_ACTION_LOST_CHANGES:
+										var (addedPaths, removedPaths) = GetLostChanges(operation.FileName);
+										if (cancellationToken.IsCancellationRequested)
+											break;
+
+										foreach (var addedPath in addedPaths)
+										{
+											if (await AddFileOrFolderAsync(addedPath) is { } itemAdded)
+											{
+												lastItemAdded = itemAdded;
+												anyEdits = true;
+											}
+										}
+
+										foreach (var removedPath in removedPaths)
+											anyEdits |= await RemoveFileOrFolderAsync(removedPath) is not null;
 										break;
 
 									case FILE_ACTION_ADDED_STREAM:
