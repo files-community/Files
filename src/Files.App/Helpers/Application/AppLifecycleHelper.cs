@@ -276,10 +276,10 @@ namespace Files.App.Helpers
 		public static IServiceProvider ConfigureHost(AppModel appModel)
 		{
 			var services = new ServiceCollection();
-			// The log files of the previous version are deleted after an update
+			// The log files that are no longer used are deleted after an update
 			if (IsAppUpdated)
 			{
-				foreach (var name in new[] { "debug.log", "debug_fulltrust.log", "debug_privileged.log", "debug_unprivileged.log" })
+				foreach (var name in new[] { "debug.log", "debug_fulltrust.log" })
 				{
 					try
 					{
