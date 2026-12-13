@@ -310,6 +310,7 @@
 									HorizontalAlignment="Stretch"
 									VerticalAlignment="Stretch"
 									BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+									PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 									IsSpellCheckEnabled="False"
 									TextAlignment="Left"
 									TextWrapping="Wrap"

@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System.Runtime.InteropServices;
 using Windows.System;
 using Windows.UI.Core;
@@ -72,6 +73,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked += ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked += ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked += ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.AddSelectedItemsCompleted += ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked += ItemManipulationModel_RemoveSelectedItemInvoked;
 			ItemManipulationModel.FocusSelectedItemsInvoked += ItemManipulationModel_FocusSelectedItemsInvoked;
 			ItemManipulationModel.StartRenameItemInvoked += ItemManipulationModel_StartRenameItemInvoked;
@@ -91,6 +93,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked -= ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked -= ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked -= ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.AddSelectedItemsCompleted -= ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked -= ItemManipulationModel_RemoveSelectedItemInvoked;
 			ItemManipulationModel.FocusSelectedItemsInvoked -= ItemManipulationModel_FocusSelectedItemsInvoked;
 			ItemManipulationModel.StartRenameItemInvoked -= ItemManipulationModel_StartRenameItemInvoked;
@@ -260,8 +263,32 @@ namespace Files.App.Views.Layouts
 			RootZoom.IsZoomedInViewActive = true;
 		}
 
+		private readonly List<SelectionChangedEventArgs> pendingSelectionChanges = [];
+
+		// Handles the items added by AddSelectedItems once instead of once per item
+		private void ItemManipulationModel_AddSelectedItemsCompleted(object? sender, EventArgs e)
+		{
+			if (pendingSelectionChanges.Count == 0)
+				return;
+
+			var changes = pendingSelectionChanges.ToList();
+			pendingSelectionChanges.Clear();
+
+			var selectedItems = ListViewBase.SelectedItems.Cast<ListedItem>().Where(x => x is not null).ToList();
+			if (!SelectedItems.SequenceEqual(selectedItems))
+				SelectedItems = selectedItems;
+
+			changes.ForEach(OnSelectionChanged);
+		}
+
 		protected virtual void FileList_SelectionChanged(object sender, SelectionChangedEventArgs? e)
 		{
+			// The first item is handled right away so the change from no selection is reported
+			if (e is not null && ItemManipulationModel.IsAddingSelectedItems && IsItemSelected)
+			{
+				pendingSelectionChanges.Add(e);
+				return;
+			}
 
 			if (e is null && SelectedItems?.Count == 0)
 				return;
@@ -349,6 +376,7 @@ namespace Files.App.Views.Layouts
 			IsRenamingItem = true;
 
 			renameTextBox = textBox;
+			WatchRenameContainer();
 			if (guardRenameFromDoubleClick)
 				DeferRenameTextBoxHitTesting(textBox);
 		}
@@ -364,6 +392,38 @@ namespace Files.App.Views.Layouts
 		protected void CancelRenameOnDoubleClick(ListedItem? item)
 		{
 			if (item is null || item != RenamingItem || renameTextBox is null || !IsRenameDoubleClickGuardActive)
+				return;
+
+			renameTextBox.LostFocus -= RenameTextBox_LostFocus;
+			renameTextBox.Text = OldItemName;
+			EndRename(renameTextBox);
+		}
+
+		// Finds the row hosting the rename text box when the renamed item no longer has one
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		protected static SelectorItem? FindRenameContainer(TextBox? textBox)
+		{
+			DependencyObject? element = textBox;
+			while (element is not null and not SelectorItem)
+				element = (element as FrameworkElement)?.Parent ?? VisualTreeHelper.GetParent(element);
+
+			return element as SelectorItem;
+		}
+
+		protected void WatchRenameContainer()
+		{
+			ListViewBase.ContainerContentChanging -= ListViewBase_RenameContainerContentChanging;
+			ListViewBase.ContainerContentChanging += ListViewBase_RenameContainerContentChanging;
+		}
+
+		// Cancels the rename when its row is recycled or reused for another item, e.g. after the renamed item is deleted
+		private void ListViewBase_RenameContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+		{
+			if (!IsRenamingItem ||
+				renameTextBox is null ||
+				(!args.InRecycleQueue && args.Item == RenamingItem) ||
+				FindRenameContainer(renameTextBox) != args.ItemContainer)
 				return;
 
 			renameTextBox.LostFocus -= RenameTextBox_LostFocus;
@@ -405,6 +465,12 @@ namespace Files.App.Views.Layouts
 		}
 
 		// Methods
+
+		// Ctrl+Tab would insert a tab character, which a name can't contain
+		protected void RenameTextBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+		{
+			e.Handled = e.Key is VirtualKey.Tab && (PInvoke.GetKeyState((int)VirtualKey.Control) & KEY_DOWN_MASK) != 0;
+		}
 
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
 		protected async void RenameTextBox_KeyDown(object sender, KeyRoutedEventArgs e)

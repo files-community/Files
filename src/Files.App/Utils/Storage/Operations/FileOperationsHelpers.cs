@@ -744,7 +744,7 @@ namespace Files.App.Utils.Storage
 			}
 			catch (FileNotFoundException ex) // Could not parse shortcut
 			{
-				App.Logger?.LogWarning(ex, ex.Message);
+				App.Logger?.LogInformation(ex, ex.Message);
 				// Return a item containing the invalid target path
 				return new ShellLinkItem
 				{

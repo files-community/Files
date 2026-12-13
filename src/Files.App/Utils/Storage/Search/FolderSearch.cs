@@ -100,9 +100,9 @@ namespace Files.App.Utils.Storage
 				{
 					await AddItemsForHomeAsync(results, token);
 				}
-				else
+				else if (Folder is not null)
 				{
-					await AddItemsAsync(Folder ?? throw new InvalidOperationException("The search folder has not been set."), results, token);
+					await AddItemsAsync(Folder, results, token);
 				}
 			}
 			catch (OperationCanceledException)
@@ -159,9 +159,9 @@ namespace Files.App.Utils.Storage
 				{
 					await AddItemsForHomeAsync(results, token);
 				}
-				else
+				else if (Folder is not null)
 				{
-					await AddItemsAsync(Folder ?? throw new InvalidOperationException("The search folder has not been set."), results, token);
+					await AddItemsAsync(Folder, results, token);
 				}
 			}
 			catch (Exception e)
@@ -473,9 +473,7 @@ namespace Files.App.Utils.Storage
 					{
 						IStorageItem? item = (await GetStorageFileAsync(match.FilePath)).Result;
 						item ??= (await GetStorageFolderAsync(match.FilePath)).Result;
-						item = item
-							?? throw new InvalidOperationException($"The search item '{match.FilePath}' could not be opened.");
-						if (!item.Name.StartsWith('.') || UserSettingsService.FoldersSettingsService.ShowDotFiles)
+						if (item is not null && (!item.Name.StartsWith('.') || UserSettingsService.FoldersSettingsService.ShowDotFiles))
 						{
 							AddResult(results, await GetListedItemAsync(item), token);
 						}

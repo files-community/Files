@@ -305,7 +305,12 @@ namespace Files.App.Views
 					{
 						keyReleased = false;
 						e.Handled = command.IsExecutable;
-						DispatcherQueue.TryEnqueue(async () => await command.ExecuteAsync());
+
+						// Opening several files from within the key event handler crashes, so only that command runs after the handler returns
+						if (command.Code is CommandCodes.OpenItem)
+							DispatcherQueue.TryEnqueue(async () => await command.ExecuteAsync());
+						else
+							await command.ExecuteAsync();
 					}
 					break;
 			}

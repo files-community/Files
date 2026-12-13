@@ -81,7 +81,8 @@ namespace Files.App.Controls
 		private void AutoSuggestBox_LostFocus(object sender, RoutedEventArgs e)
 		{
 			// TextBox still has focus if the context menu for selected text is open
-			if (IsInFlyout(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(this.XamlRoot)))
+			if ((_textBox.ContextFlyout?.IsOpen is true || _textBox.SelectionFlyout?.IsOpen is true) &&
+				IsInFlyout(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(this.XamlRoot)))
 			{
 				_isFocusInFlyout = true;
 				foreach (var flyout in new[] { _textBox.ContextFlyout, _textBox.SelectionFlyout })
