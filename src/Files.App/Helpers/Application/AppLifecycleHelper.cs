@@ -276,6 +276,21 @@ namespace Files.App.Helpers
 		public static IServiceProvider ConfigureHost(AppModel appModel)
 		{
 			var services = new ServiceCollection();
+			// The log files of the previous version are deleted after an update
+			if (IsAppUpdated)
+			{
+				foreach (var name in new[] { "debug.log", "debug_fulltrust.log", "debug_privileged.log", "debug_unprivileged.log" })
+				{
+					try
+					{
+						File.Delete(Path.Combine(ApplicationData.Current.LocalFolder.Path, name));
+					}
+					catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+					{
+					}
+				}
+			}
+
 			var fileLoggerProvider = new FileLoggerProvider(Path.Combine(ApplicationData.Current.LocalFolder.Path, $"debug_{(Environment.IsPrivilegedProcess ? "privileged" : "unprivileged")}.log"));
 
 			services.AddSingleton(fileLoggerProvider);
