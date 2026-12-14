@@ -316,6 +316,9 @@ namespace Files.App
 			{
 				StopServerSession();
 				_isWindowTeardownCompleted = true;
+
+				// The window handlers must not run while the window is being destroyed
+				MainWindow.Instance.Dispose();
 				MainWindow.Instance.Close();
 			}
 		}
