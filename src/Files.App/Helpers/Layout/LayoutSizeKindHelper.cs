@@ -147,7 +147,7 @@ namespace Files.App.Helpers
 			switch (columnsViewSizeKind)
 			{
 				case ColumnsViewSizeKind.Compact:
-					return 24;
+					return 20;
 				case ColumnsViewSizeKind.Small:
 					return 32;
 				case ColumnsViewSizeKind.Medium:
