@@ -1568,7 +1568,8 @@ namespace Files.App.ViewModels
 							IconOptions.ReturnThumbnailOnly | IconOptions.ReturnOnlyIfCached);
 
 					cancellationToken.ThrowIfCancellationRequested();
-					loadNonCachedThumbnail = true;
+					// A file thumbnail already extracted at this size is served by the cached lookup
+					loadNonCachedThumbnail = result is null || item.IsFolder || item.LoadedThumbnailSize != thumbnailSize;
 				}
 
 				// Skip the per-item icon fetch when the preloaded per-extension icon cannot differ from the final icon
@@ -1711,6 +1712,8 @@ namespace Files.App.ViewModels
 							if (image is not null)
 								item.FileImage = image;
 						}, Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal);
+
+						item.LoadedThumbnailSize = thumbnailSize;
 					}
 				}, cancellationToken);
 			}
@@ -3614,6 +3617,9 @@ namespace Files.App.ViewModels
 			foreach (var path in paths)
 			{
 				var item = filesAndFolders.ToList().FirstOrDefault(x => x.GetRequiredPath().Equals(path, StringComparison.OrdinalIgnoreCase));
+				if (item is not null)
+					item.LoadedThumbnailSize = 0;
+
 				if (item is not null && item.NeedsDelayedThumbnailLoad)
 				{
 					App.Logger.LogInformation("FILE_ACTION_MODIFIED thumbnail retry triggered [{Id}] '{Extension}'.", path.GetHashCode(), Path.GetExtension(path));

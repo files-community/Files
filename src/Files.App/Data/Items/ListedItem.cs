@@ -35,6 +35,8 @@ namespace Files.App.Utils
 
 		public bool NeedsDelayedThumbnailLoad { get; set; }
 
+		public uint LoadedThumbnailSize { get; set; }
+
 		private IReadOnlyDictionary<string, ShellPropertyValue>? _ShellPropertyValues;
 		public IReadOnlyDictionary<string, ShellPropertyValue>? ShellPropertyValues
 		{
