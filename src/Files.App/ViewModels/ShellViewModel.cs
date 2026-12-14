@@ -1547,7 +1547,7 @@ namespace Files.App.ViewModels
 		private uint GetPreloadIconSize()
 			=> LayoutSizeKindHelper.GetIconSize(folderSettings.LayoutMode);
 
-		private async Task LoadThumbnailAsync(ListedItem item, CancellationToken cancellationToken, bool scheduleTimerRetry = true)
+		private async Task LoadThumbnailAsync(ListedItem item, CancellationToken cancellationToken, bool scheduleTimerRetry = true, bool retryFailedThumbnail = false)
 		{
 			var loadNonCachedThumbnail = false;
 			var thumbnailSize = LayoutSizeKindHelper.GetIconSize(folderSettings.LayoutMode);
@@ -1638,7 +1638,8 @@ namespace Files.App.ViewModels
 				cancellationToken.ThrowIfCancellationRequested();
 			}
 
-			if (loadNonCachedThumbnail)
+			// A thumbnail that failed to load is only extracted again by a retry
+			if (loadNonCachedThumbnail && (retryFailedThumbnail || !item.NeedsDelayedThumbnailLoad))
 			{
 				// Get non-cached thumbnail asynchronously
 				_ = Task.Run(async () =>
@@ -1686,8 +1687,7 @@ namespace Files.App.ViewModels
 
 										App.Logger.LogInformation("Timer-based thumbnail retry firing [{Id}] '{Extension}'.", item.GetRequiredPath().GetHashCode(), Path.GetExtension(item.ItemPath));
 
-										item.NeedsDelayedThumbnailLoad = false;
-										return LoadThumbnailAsync(item, retryToken, scheduleTimerRetry: false);
+										return LoadThumbnailAsync(item, retryToken, scheduleTimerRetry: false, retryFailedThumbnail: true);
 									}, retryToken, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default)
 									.Unwrap();
 							}
@@ -1704,6 +1704,8 @@ namespace Files.App.ViewModels
 					}
 					else
 					{
+						item.NeedsDelayedThumbnailLoad = false;
+
 						await dispatcherQueue.EnqueueOrInvokeAsync(async () =>
 						{
 							// Assign FileImage property
@@ -2003,7 +2005,7 @@ namespace Files.App.ViewModels
 							{
 								await Task.Delay(500);
 								token.ThrowIfCancellationRequested();
-								await LoadThumbnailAsync(item, token);
+								await LoadThumbnailAsync(item, token, retryFailedThumbnail: true);
 							});
 						}
 					}
@@ -3396,6 +3398,7 @@ namespace Files.App.ViewModels
 												renamed.ItemPath = newPath;
 												renamed.ItemNameRaw = Path.GetFileName(newPath);
 												renamed.ItemFile = null;
+												renamed.NeedsDelayedThumbnailLoad = false;
 												if (isFile)
 													renamed.FileExtension = newExtension;
 
@@ -3638,8 +3641,7 @@ namespace Files.App.ViewModels
 
 							debounceCts.Dispose();
 
-							item.NeedsDelayedThumbnailLoad = false;
-							return LoadThumbnailAsync(item, debounceToken);
+							return LoadThumbnailAsync(item, debounceToken, retryFailedThumbnail: true);
 						}, debounceToken, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default)
 						.Unwrap();
 				}
