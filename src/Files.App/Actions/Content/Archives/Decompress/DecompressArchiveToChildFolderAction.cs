@@ -30,19 +30,27 @@ namespace Files.App.Actions
 			if (context.SelectedItems.Count is 0)
 				return;
 
-			foreach (var selectedItem in context.SelectedItems)
+			using var batch = Ioc.Default.GetRequiredService<StatusCenterViewModel>().BeginBatch();
+
+			// The tabs can be closed before the last archive is extracted
+			var selectedItems = context.SelectedItems.ToList();
+			var currentFolderPath = context.ShellPage?.ShellViewModel?.CurrentFolder?.ItemPath;
+			var currentFolder = await StorageHelpers.ToStorageItem<BaseStorageFolder>(currentFolderPath ?? string.Empty);
+
+			foreach (var selectedItem in selectedItems)
 			{
 				var password = string.Empty;
 
 				var archive = await StorageHelpers.ToStorageItem<BaseStorageFile>(selectedItem.ItemPath!);
-				var currentFolderPath = context.ShellPage?.ShellViewModel?.CurrentFolder?.ItemPath;
 				if (archive?.Path is null)
 					return;
 
-				var currentFolder = await StorageHelpers.ToStorageItem<BaseStorageFolder>(currentFolderPath ?? string.Empty);
-
 				if (await FilesystemTasks.Wrap(() => StorageArchiveService.IsEncryptedAsync(archive.Path)))
 				{
+					// The password can't be asked once the window is closed
+					if (App.AppModel.IsMainWindowClosed)
+						continue;
+
 					DecompressArchiveDialogViewModel decompressArchiveViewModel = new(archive)
 					{
 						IsArchiveEncrypted = true,

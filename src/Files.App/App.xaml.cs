@@ -337,7 +337,7 @@ namespace Files.App
 
 			void StatusCenter_PropertyChanged(object? sender, PropertyChangedEventArgs? e)
 			{
-				if (statusCenter.InProgressItemCount > 0)
+				if (statusCenter.HasPendingOperations)
 					return;
 
 				statusCenter.PropertyChanged -= StatusCenter_PropertyChanged;
