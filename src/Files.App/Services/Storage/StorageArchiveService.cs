@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using Files.Shared.Helpers;
+using ICSharpCode.SharpZipLib;
+using ICSharpCode.SharpZipLib.Checksum;
 using ICSharpCode.SharpZipLib.Core;
 using ICSharpCode.SharpZipLib.Zip;
 using Microsoft.Extensions.Logging;
@@ -435,8 +437,68 @@ namespace Files.App.Services
 			return zipFile.ArchiveFileData.Any(file => file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"));
 		}
 
+		private static readonly string[] FailFastMethods = ["LZMA", "Deflate", "BZip2", "PPMd"];
+
 		/// <inheritdoc/>
-		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, CancellationToken cancellationToken = default)
+		public Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, Encoding? encoding = null, CancellationToken cancellationToken = default, IProgress<double>? progress = null)
+		{
+			// Opening an archive with encrypted names decrypts its file list, which takes long for large archives
+			return Task.Run(() => encoding is null
+				? CheckPasswordAsync(archiveFilePath, password, cancellationToken, progress)
+				: Task.FromResult(CheckPasswordWithSharpZipLib(archiveFilePath, password, encoding, cancellationToken, progress)));
+		}
+
+		// An archive is extracted with SharpZipLib when an encoding is chosen, which turns the password into bytes in its own way
+		private static bool CheckPasswordWithSharpZipLib(string archiveFilePath, string password, Encoding encoding, CancellationToken cancellationToken, IProgress<double>? progress)
+		{
+			try
+			{
+				using var zipFile = new ZipFile(archiveFilePath, StringCodec.FromEncoding(encoding));
+				if (!string.IsNullOrEmpty(password))
+					zipFile.Password = password;
+
+				if (zipFile.Cast<ZipEntry>().Where(entry => entry.IsFile && entry.IsCrypted).MinBy(entry => entry.Size) is not { } encryptedEntry)
+					return true;
+
+				// The check at the start of a ZipCrypto file lets 1 in 256 wrong passwords through, so the smallest encrypted file is read to its end
+				try
+				{
+					using var stream = zipFile.GetInputStream(encryptedEntry);
+					var crc = new Crc32();
+					var buffer = new byte[81920];
+					long length = 0;
+					long reportedPercent = 0;
+					int count;
+					while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+					{
+						cancellationToken.ThrowIfCancellationRequested();
+						crc.Update(new ArraySegment<byte>(buffer, 0, count));
+						length += count;
+
+						if (progress is not null && encryptedEntry.Size > 1024 * 1024)
+						{
+							var percent = Math.Min(length * 100 / encryptedEntry.Size, 100);
+							if (percent > reportedPercent)
+								progress.Report(reportedPercent = percent);
+						}
+					}
+
+					// An AES file is checked by its authentication code at the end of the stream
+					return encryptedEntry.AESKeySize > 0 || crc.Value == encryptedEntry.Crc;
+				}
+				catch (Exception ex) when (ex is SharpZipBaseException or InvalidDataException)
+				{
+					return false;
+				}
+			}
+			catch (Exception)
+			{
+				// An archive that can't be read for another reason is left to the extraction to report
+				return true;
+			}
+		}
+
+		private static async Task<bool> CheckPasswordAsync(string archiveFilePath, string password, CancellationToken cancellationToken, IProgress<double>? progress)
 		{
 			PasswordCheckStream? stream = null;
 			try
@@ -444,7 +506,7 @@ namespace Files.App.Services
 				// An archive with encrypted names can't be opened with a wrong password
 				using var zipFile = string.IsNullOrEmpty(password) ? new SevenZipExtractor(archiveFilePath) : new SevenZipExtractor(archiveFilePath, password);
 
-				// Otherwise the password is only needed for the content, so one encrypted file is read (the first one, as later files of a solid archive need the ones before them)
+				// Otherwise the password is only needed for the content, so the cheapest encrypted file to read is read (the first one in a solid archive, as later files need the ones before them)
 				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"))).ToList();
 				if (encryptedFiles.Count == 0)
 					return true;
@@ -453,11 +515,13 @@ namespace Files.App.Services
 				if (encryptedFiles.Any(file => file.Size > 0))
 					encryptedFiles.RemoveAll(file => file.Size == 0);
 
-				// A wrong password fails at the first bytes of a file, except for a stored file whose encryption has no strong password check, which only fails at its end
-				static bool IsReadToEnd(ArchiveFileInfo file) => file.Method.Contains("Copy") || (file.Method.Contains("ZipCrypto") && file.Method.Contains("Store"));
+				// A wrong password fails at the first bytes only with a password check (zip AES) or a compression method that rejects bad data, otherwise the file is read to its end
+				static bool IsReadToEnd(ArchiveFileInfo file) => !file.Method.Contains("AES-") && (file.Method.Contains("Copy") || file.Method.Contains("Store") || !FailFastMethods.Any(method => file.Method.Contains(method, StringComparison.OrdinalIgnoreCase)));
 
-				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.OrderBy(IsReadToEnd).ThenBy(file => file.Size).First();
-				stream = new(cancellationToken, IsReadToEnd(encryptedFile) ? long.MaxValue : 1024 * 1024);
+				const long ProbeLimit = 1024 * 1024;
+				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.OrderBy(file => IsReadToEnd(file) ? file.Size : Math.Min(file.Size, ProbeLimit)).ThenBy(file => file.Size).First();
+				var readToEnd = IsReadToEnd(encryptedFile);
+				stream = new(cancellationToken, readToEnd ? long.MaxValue : ProbeLimit, readToEnd && encryptedFile.Size > ProbeLimit ? progress : null, (long)encryptedFile.Size);
 
 				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
 				return true;
@@ -567,15 +631,23 @@ namespace Files.App.Services
 	}
 
 	// Discards what is written and stops the extraction at the limit or when it is canceled
-	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken, long limit) : MemoryStream
+	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken, long limit, IProgress<double>? progress = null, long totalLength = 0) : MemoryStream
 	{
 		private long length;
+		private long reportedPercent;
 
 		public bool IsLimitReached { get; private set; }
 
 		public override void Write(byte[] buffer, int offset, int count)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
+
+			if (progress is not null && totalLength > 0)
+			{
+				var percent = Math.Min((length + count) * 100 / totalLength, 100);
+				if (percent > reportedPercent)
+					progress.Report(reportedPercent = percent);
+			}
 
 			if ((length += count) >= limit)
 			{
