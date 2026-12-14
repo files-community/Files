@@ -453,3 +453,6 @@ PSGetNameFromPropertyKey
 SHCOLSTATE
 SHELLDETAILS
 StrRetToBuf
+GetClientRect
+CreateSolidBrush
+FillRect

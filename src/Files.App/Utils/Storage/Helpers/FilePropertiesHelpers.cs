@@ -2,11 +2,9 @@
 // Licensed under the MIT License.
 
 using Files.App.Views.Properties;
-using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using System.Collections.Concurrent;
 using Windows.Graphics;
@@ -110,13 +108,13 @@ namespace Files.App.Utils.Storage
 			propertiesWindow.IsMinimizable = false;
 			propertiesWindow.IsMaximizable = false;
 			propertiesWindow.Content = frame;
+			propertiesWindow.IsBackgroundFilled = true;
 			propertiesWindow.SystemBackdrop = new AppSystemBackdrop(true);
 
 			var appWindow = propertiesWindow.AppWindow;
 			appWindow.Title = Strings.Properties.GetLocalizedResource();
 			appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
-			appWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
-			appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+			AppThemeModeService.SetAppThemeMode(propertiesWindow, appWindow.TitleBar, AppThemeModeService.AppThemeMode, false);
 
 			appWindow.SetIcon(AppLifecycleHelper.AppIconPath);
 
@@ -152,38 +150,9 @@ namespace Files.App.Utils.Storage
 				appWindow.Move(appWindowPos);
 			}
 
-			// The window is cloaked until its content has rendered so that it doesn't appear black at first
-			var framesRendered = 0;
-			var framesRenderedAfterLoaded = 0;
-			SetWindowCloaked(propertiesWindow, true);
-			CompositionTarget.Rendering += CompositionTarget_Rendering;
-
 			appWindow.Show();
 
 			(frame.Content as MainPropertiesPage)?.TryNavigateToPage(defaultPage);
-
-			void CompositionTarget_Rendering(object? sender, object e)
-			{
-				framesRendered++;
-				if (frame.IsLoaded)
-					framesRenderedAfterLoaded++;
-
-				// The window is shown after 60 frames at most so that it's never left invisible
-				if (framesRenderedAfterLoaded < 3 && framesRendered < 60)
-					return;
-
-				CompositionTarget.Rendering -= CompositionTarget_Rendering;
-
-				// The window may have been closed and opened again for another item
-				if (ReferenceEquals(propertiesWindow.Content, frame))
-					SetWindowCloaked(propertiesWindow, false);
-			}
-		}
-
-		private static unsafe void SetWindowCloaked(WindowEx window, bool isCloaked)
-		{
-			var cloak = isCloaked ? 1u : 0u;
-			PInvoke.DwmSetWindowAttribute(new(window.WindowHandle), Windows.Win32.Graphics.Dwm.DWMWINDOWATTRIBUTE.DWMWA_CLOAK, &cloak, sizeof(uint));
 		}
 
 		// Destruction of Window objects seems to cause access violation. (#12057)
@@ -195,7 +164,6 @@ namespace Files.App.Utils.Storage
 				args.Handled = true;
 
 				window.AppWindow.Hide();
-				SetWindowCloaked(window, false);
 				window.Content = null;
 				WindowCache.Add(window);
 			}

@@ -51,6 +51,11 @@ namespace Files.App.Data.Items
 		public int MinHeight { get; }
 
 		/// <summary>
+		/// Gets or sets a value that indicates whether this <see cref="Window"/> is filled with the theme's background color until its content is rendered.
+		/// </summary>
+		public bool IsBackgroundFilled { get; set; }
+
+		/// <summary>
 		private bool _IsMaximizable = true;
 		/// <summary>
 		/// Gets or sets a value that indicates whether this <see cref="Window"/> can be maximizable.
@@ -303,6 +308,7 @@ namespace Files.App.Data.Items
 			}
 		}
 
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		private LRESULT NewWindowProc(HWND param0, uint param1, WPARAM param2, LPARAM param3)
 		{
 			LRESULT overrideResult = default;
@@ -336,6 +342,14 @@ namespace Files.App.Data.Items
 						minMaxInfo.ptMinTrackSize.Y = (int)(MinHeight * scalingFactor);
 						Marshal.StructureToPtr(minMaxInfo, param3, false);
 						break;
+					}
+				case 0x0014 /*WM_ERASEBKGND*/ when IsBackgroundFilled && Content is FrameworkElement content:
+					{
+						PInvoke.GetClientRect(param0, out var rect);
+						var brush = PInvoke.CreateSolidBrush(new(content.ActualTheme is ElementTheme.Dark ? 0x00202020u : 0x00F3F3F3u));
+						PInvoke.FillRect(new((nint)param2.Value), &rect, brush);
+						PInvoke.DeleteObject(brush);
+						return (LRESULT)1;
 					}
 				case 0x02E0 /*WM_DPICHANGED*/ when _isRestoringPlacement:
 					{
