@@ -462,7 +462,7 @@ namespace Files.App
 			}
 			else if (message == Windows.Win32.PInvoke.WM_QUERYENDSESSION)
 			{
-				if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().InProgressItemCount == 0)
+				if (!Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations)
 				{
 					Windows.Win32.PInvoke.ShutdownBlockReasonDestroy(new(WindowHandle));
 					return false;

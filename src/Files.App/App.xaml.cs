@@ -255,7 +255,7 @@ namespace Files.App
 				await Task.Yield();
 
 			// Running file operations are never cut off; the user chooses to keep the window or to close when they finish
-			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().InProgressItemCount > 0 && !await DynamicDialogFactory.ShowFor_FileOperationsStillRunning())
+			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations && !await DynamicDialogFactory.ShowFor_FileOperationsStillRunning())
 			{
 				_isWindowClosing = false;
 				PInvoke.ShutdownBlockReasonDestroy(new(MainWindow.Instance.WindowHandle));
