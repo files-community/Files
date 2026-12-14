@@ -19,10 +19,10 @@ namespace Files.App.Utils.FileTags
 
 		public async Task<IEnumerable<TaggedFile>> GetAllAsync()
 		{
-			return await Task.Run(async () =>
+			return await Task.Run(() =>
 			{
-				var items = await Server.FileTagsService.GetTaggedFilesAsync();
-				return items.Select(item => new TaggedFile { FilePath = item.Path, Frn = item.FileId, Tags = item.Tags }).ToArray();
+				var items = Server.FileTagsService.GetTaggedFiles();
+				return items.Select(item => new TaggedFile { FilePath = item.Path, Frn = item.FileId is 0 ? null : item.FileId, Tags = item.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries) }).ToArray();
 			});
 		}
 
