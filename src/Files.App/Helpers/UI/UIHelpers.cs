@@ -128,7 +128,7 @@ namespace Files.App.Helpers
 
 		public static async Task<ContentDialogResult> TryShowAsync(this ContentDialog dialog)
 		{
-			if (!canShowDialog)
+			if (!canShowDialog || App.AppModel.IsMainWindowClosed)
 				return ContentDialogResult.None;
 
 			try
