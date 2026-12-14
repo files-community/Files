@@ -527,7 +527,7 @@ namespace Files.App.Utils.Storage
 			var isCompleted = returnStatus <= ReturnResult.Success &&
 				!token.IsCancellationRequested &&
 				!collisions.Contains(FileNameConflictResolveOptionType.Skip) &&
-				source.All(item => string.IsNullOrEmpty(item.Path) ? history?.Source.Count == source.Count() : !StorageHelpers.Exists(item.Path));
+				(history?.Source.Count == source.Count() || source.All(item => !string.IsNullOrEmpty(item.Path)));
 
 			return (returnStatus, isCompleted);
 		}
@@ -567,7 +567,10 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			return await MoveItemsWithCompletionAsync(source, destinations, showDialog, registerHistory);
+			var (returnStatus, isCompleted) = await MoveItemsWithCompletionAsync(source, destinations, showDialog, registerHistory);
+
+			// Skipped and cancelled items are still at the source
+			return (returnStatus, isCompleted && !source.Any(item => !string.IsNullOrEmpty(item.Path) && StorageHelpers.Exists(item.Path)));
 		}
 
 		public Task<ReturnResult> RenameAsync(IStorageItem source, string newName, NameCollisionOption collision, bool registerHistory, bool showExtensionDialog = true)
