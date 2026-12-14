@@ -90,11 +90,16 @@ namespace Files.App.Actions
 				else if (Win32Helper.GetFileZone(archivePath) is not { } zone || (zone >= InternetZone && !Win32Helper.TrySetFileZone(scriptPath, zone)))
 					error = Strings.ScriptInArchiveZoneFailed.GetLocalizedResource();
 				else
+				{
+					// The copy is also deleted by PowerShell, as the app can be closed while the script runs
+					var scriptLiteral = Win32Helper.ToPowerShellStringLiteral(scriptPath);
+					var folderLiteral = Win32Helper.ToPowerShellStringLiteral(folderPath);
 					await Win32Helper.RunPowershellCommandAsync(
-						$"try {{ & {Win32Helper.ToPowerShellStringLiteral(scriptPath)} }} catch {{ Write-Host $_ -ForegroundColor Red; cmd /c pause }}",
+						$"try {{ & {scriptLiteral} }} catch {{ Write-Host $_ -ForegroundColor Red; cmd /c pause }} finally {{ try {{ [IO.File]::Delete({scriptLiteral}); [IO.Directory]::Delete({folderLiteral}) }} catch {{ }} }}",
 						PowerShellExecutionOptions.None,
 						Path.GetDirectoryName(archivePath),
 						true);
+				}
 			}
 			finally
 			{
