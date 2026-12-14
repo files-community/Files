@@ -504,7 +504,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		protected override void EndRename(TextBox textBox)
 		{
-			ListViewItem? listViewItem = FileList.ContainerFromItem(RenamingItem) as ListViewItem;
+			ListViewItem? listViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as ListViewItem;
 
 			if (textBox is null || listViewItem is null)
 			{
@@ -619,6 +619,11 @@ namespace Files.App.Views.Layouts
 						e.Handled = true;
 					}
 				}
+			}
+			else if (e.Key == VirtualKey.End && !e.KeyStatus.IsMenuKeyDown && !isHeaderFocused && !isFooterFocused)
+			{
+				// The list doesn't always scroll to the last item when it isn't loaded yet
+				ContentScroller?.ChangeView(null, ContentScroller.ScrollableHeight, null, true);
 			}
 		}
 
@@ -901,6 +906,9 @@ namespace Files.App.Views.Layouts
 		private void FileListItems_VectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs e)
 		{
 			AutoFitColumnsIfEnabled();
+
+			// The number of items can change while the selection stays the same
+			UpdateSelectAllCheckboxState();
 		}
 
 		protected override async Task CommitRenameAsync(TextBox textBox)
@@ -1797,21 +1805,8 @@ namespace Files.App.Views.Layouts
 			if (sender is not FrameworkElement { DataContext: ListedItem item })
 				return;
 
-			item.IsCalculatingSize = true;
-			var sizeProvider = Ioc.Default.GetRequiredService<Services.SizeProvider.ISizeProvider>();
-			var updateTask = Task.Run(() => sizeProvider.UpdateAsync(item.ItemPath!, default));
-
-			try
-			{
-				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
-					item.ShowCalculatingText = true;
-				await updateTask;
-			}
-			finally
-			{
-				item.ShowCalculatingText = false;
-				item.IsCalculatingSize = false;
-			}
+			if (ParentShellPageInstance?.ShellViewModel is { } viewModel)
+				await viewModel.CalculateFolderSizeAsync(item);
 		}
 
 		private void FileList_LosingFocus(UIElement sender, LosingFocusEventArgs args)
