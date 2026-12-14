@@ -474,7 +474,8 @@ namespace Files.App
 				result = default;
 				return true;
 			}
-			else if (message == Windows.Win32.PInvoke.WM_ENDSESSION && wParam.Value != 0 && (lParam.Value & 0x1 /*ENDSESSION_CLOSEAPP*/) != 0)
+			else if (message == Windows.Win32.PInvoke.WM_ENDSESSION && wParam.Value != 0 && (lParam.Value & 0x1 /*ENDSESSION_CLOSEAPP*/) != 0
+				&& !Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations)
 			{
 				// The package is being updated, so close now instead of waiting to be terminated
 				DispatcherQueue.TryEnqueue(() =>
