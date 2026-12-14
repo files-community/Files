@@ -1212,6 +1212,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Não calculado</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calcular tamanho das pastas</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calcular tamanho de todas as pastas existentes na pasta atual</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Mostrar tamanho</value>
   </data>
@@ -4066,6 +4072,9 @@
   <data name="Quit" xml:space="preserve">
     <value>Sair</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Fechar aplicação</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>Falha ao partilhar itnes</value>
   </data>
@@ -4960,5 +4969,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Outros</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Algumas definições estão inválidas</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Reponha todas as definições ou corrija o ficheiro manualmente.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Reponha todas as etiquetas ou corrija o ficheiro manualmente.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Editar ficheiro de definições</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Repor todas as definições</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Repor todas as etiquetas</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Abrir ficheiro de etiquetas</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (linha {1})</value>
   </data>
 </root>
