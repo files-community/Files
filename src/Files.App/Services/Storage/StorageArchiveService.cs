@@ -197,9 +197,40 @@ namespace Files.App.Services
 				}
 				else
 				{
+					// 7-Zip replaces the characters that aren't valid in Windows file names, so an entry can get the path of another entry
+					var replacedChars = Path.GetInvalidFileNameChars().Where(c => c is not '\\').ToArray();
+					string GetValidPath(string name) => Path.GetFullPath(Path.Combine(destinationFolderPath, string.Concat(name.Select(c => replacedChars.Contains(c) ? '_' : c))));
+					var replacedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
 					var checkedFolders = new HashSet<string>();
 					foreach (var archiveEntry in zipFile.ArchiveFileData)
+					{
 						_ = ValidateAndGetSafeExtractionPath(destinationFolderPath, archiveEntry.FileName, archiveEntry.IsDirectory, checkedFolders);
+
+						if (!archiveEntry.IsDirectory && archiveEntry.FileName.IndexOfAny(replacedChars) >= 0)
+							replacedPaths.Add(GetValidPath(archiveEntry.FileName));
+					}
+
+					if (replacedPaths.Count > 0)
+					{
+						var entryPaths = zipFile.ArchiveFileData.Select(x => GetValidPath(x.FileName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+						var writtenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+						zipFile.FileExtractionStarted += (s, e) => writtenPaths.Add(GetValidPath(e.FileInfo.FileName));
+
+						zipFile.FileExists += (s, e) =>
+						{
+							var path = Path.GetFullPath(e.FileName);
+							if (!replacedPaths.Contains(path) || !writtenPaths.Contains(path))
+								return;
+
+							// A number is added when another entry was already written to this path
+							for (var i = 2; !entryPaths.Add(path); i++)
+								path = Path.Combine(Path.GetDirectoryName(e.FileName)!, $"{Path.GetFileNameWithoutExtension(e.FileName)} ({i}){Path.GetExtension(e.FileName)}");
+
+							e.FileName = path;
+						};
+					}
 
 					// TODO: Get this method return result
 					await zipFile.ExtractArchiveAsync(destinationFolderPath);
