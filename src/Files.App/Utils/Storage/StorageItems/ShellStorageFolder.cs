@@ -86,11 +86,11 @@ namespace Files.App.Utils.Storage
 
 		public static ShellStorageFolder FromShellItem(ShellFileItem item)
 		{
-			if (item is ShellLinkItem linkItem)
-				return new ShortcutStorageFolder(linkItem);
-
 			if (item.RecyclePath?.Contains("$Recycle.Bin", StringComparison.OrdinalIgnoreCase) is true)
 				return new BinStorageFolder(item);
+
+			if (item is ShellLinkItem linkItem)
+				return new ShortcutStorageFolder(linkItem);
 
 			return new ShellStorageFolder(item);
 		}
