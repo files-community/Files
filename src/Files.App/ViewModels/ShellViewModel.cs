@@ -3292,6 +3292,10 @@ namespace Files.App.ViewModels
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
+					// The views must not be updated after the main window is closed
+					if (App.AppModel.IsMainWindowClosed)
+						break;
+
 					if (await operationEvent.WaitAsync(200, cancellationToken))
 					{
 						operationEvent.Reset();
