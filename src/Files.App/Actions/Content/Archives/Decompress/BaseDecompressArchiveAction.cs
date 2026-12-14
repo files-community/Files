@@ -55,6 +55,8 @@ namespace Files.App.Actions
 			if (context.SelectedItems.Count is 0)
 				return;
 
+			using var batch = Ioc.Default.GetRequiredService<StatusCenterViewModel>().BeginBatch();
+
 			var selectedItems = context.SelectedItems.ToList();
 			var currentFolderPath = context.ShellPage?.ShellViewModel?.CurrentFolder?.ItemPath ?? string.Empty;
 			BaseStorageFolder? currentFolder = await StorageHelpers.ToStorageItem<BaseStorageFolder>(currentFolderPath);

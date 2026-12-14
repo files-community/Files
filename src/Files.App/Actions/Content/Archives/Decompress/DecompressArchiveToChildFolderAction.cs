@@ -30,6 +30,8 @@ namespace Files.App.Actions
 			if (context.SelectedItems.Count is 0)
 				return;
 
+			using var batch = Ioc.Default.GetRequiredService<StatusCenterViewModel>().BeginBatch();
+
 			foreach (var selectedItem in context.SelectedItems)
 			{
 				var password = string.Empty;
