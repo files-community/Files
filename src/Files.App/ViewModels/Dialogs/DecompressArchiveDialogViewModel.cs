@@ -118,8 +118,22 @@ namespace Files.App.ViewModels.Dialogs
 			set => SetProperty(ref isCheckingPassword, value);
 		}
 
-		public Task<bool> IsPasswordCorrectAsync(DisposableArray password, CancellationToken cancellationToken)
-			=> Ioc.Default.GetRequiredService<IStorageArchiveService>().IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password), cancellationToken);
+		private bool isPasswordCheckIndeterminate = true;
+		public bool IsPasswordCheckIndeterminate
+		{
+			get => isPasswordCheckIndeterminate;
+			set => SetProperty(ref isPasswordCheckIndeterminate, value);
+		}
+
+		private double passwordCheckProgress;
+		public double PasswordCheckProgress
+		{
+			get => passwordCheckProgress;
+			set => SetProperty(ref passwordCheckProgress, value);
+		}
+
+		public Task<bool> IsPasswordCorrectAsync(DisposableArray password, CancellationToken cancellationToken, IProgress<double>? progress = null)
+			=> Ioc.Default.GetRequiredService<IStorageArchiveService>().IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password), SelectedEncoding.Encoding, cancellationToken, progress);
 
 		public EncodingItem[] EncodingOptions { get; set; } = EncodingItem.Defaults;
 

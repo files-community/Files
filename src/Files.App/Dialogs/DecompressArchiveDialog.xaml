@@ -85,8 +85,10 @@
 				<ProgressBar
 					x:Name="PasswordCheckProgressBar"
 					HorizontalAlignment="Stretch"
-					IsIndeterminate="True"
-					Visibility="{x:Bind ViewModel.IsCheckingPassword, Mode=OneWay}" />
+					IsIndeterminate="{x:Bind ViewModel.IsPasswordCheckIndeterminate, Mode=OneWay}"
+					Maximum="100"
+					Visibility="{x:Bind ViewModel.IsCheckingPassword, Mode=OneWay}"
+					Value="{x:Bind ViewModel.PasswordCheckProgress, Mode=OneWay}" />
 
 				<TextBlock
 					x:Name="WrongPasswordMessage"

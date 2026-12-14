@@ -73,9 +73,11 @@ namespace Files.App.Data.Contracts
 		/// </summary>
 		/// <param name="archiveFilePath">The archive file path to check the password for.</param>
 		/// <param name="password">The password to check.</param>
+		/// <param name="encoding">The encoding the archive file is extracted with, if one was chosen.</param>
 		/// <param name="cancellationToken">The token that stops the check.</param>
+		/// <param name="progress">The receiver of the percentage checked, reported only when the check reads a large part of the archive file.</param>
 		/// <returns>True if the password is correct; otherwise, false.</returns>
-		Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, CancellationToken cancellationToken = default);
+		Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, Encoding? encoding = null, CancellationToken cancellationToken = default, IProgress<double>? progress = null);
 
 		/// <summary>
 		/// Gets the value that indicates whether the archive file's encoding is undetermined.
