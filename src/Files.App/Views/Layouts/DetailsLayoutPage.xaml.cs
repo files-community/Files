@@ -181,9 +181,7 @@ namespace Files.App.Views.Layouts
 			if (FileList.ContainerFromItem(item) is not ListViewItem container)
 				return;
 
-			// The target starts at the horizontal offset, so that the list isn't scrolled sideways
-			var targetRect = new Rect(ContentScroller?.HorizontalOffset ?? 0, 0, 0, container.ActualHeight);
-			container.StartBringIntoView(new() { TargetRect = targetRect, VerticalAlignmentRatio = 0, AnimationDesired = false });
+			container.StartBringIntoView(new() { VerticalAlignmentRatio = 0, AnimationDesired = false });
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
@@ -1070,10 +1068,20 @@ namespace Files.App.Views.Layouts
 		}
 
 		// Keeps a row that is brought into view from ending up under the sticky header
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		private void ItemsPanel_BringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
 		{
 			var headerHeight = HeaderGrid.ActualHeight;
-			args.TargetRect = new Rect(args.TargetRect.X, args.TargetRect.Y - headerHeight, args.TargetRect.Width, args.TargetRect.Height + headerHeight);
+			var targetRect = args.TargetRect;
+
+			// A row is as wide as the list, so the list isn't scrolled sideways for it
+			if (args.TargetElement is ListViewItem row && ContentScroller is not null)
+			{
+				targetRect.X = -row.TransformToVisual(ContentScroller).TransformPoint(default).X;
+				targetRect.Width = 0;
+			}
+
+			args.TargetRect = new Rect(targetRect.X, targetRect.Y - headerHeight, targetRect.Width, targetRect.Height + headerHeight);
 		}
 
 		private void IconColumn_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
