@@ -52,10 +52,17 @@ namespace Files.App.Dialogs
 			var deferral = args.GetDeferral();
 			using var cancellation = passwordCheckCancellation = new CancellationTokenSource();
 			ViewModel.IsWrongPassword = false;
+			ViewModel.IsPasswordCheckIndeterminate = true;
+			ViewModel.PasswordCheckProgress = 0;
 			ViewModel.IsCheckingPassword = true;
+			var progress = new Progress<double>(percent =>
+			{
+				ViewModel.IsPasswordCheckIndeterminate = false;
+				ViewModel.PasswordCheckProgress = percent;
+			});
 			try
 			{
-				if (await ViewModel.IsPasswordCorrectAsync(password, cancellation.Token) && !cancellation.IsCancellationRequested)
+				if (await ViewModel.IsPasswordCorrectAsync(password, cancellation.Token, progress) && !cancellation.IsCancellationRequested)
 				{
 					ViewModel.PrimaryButtonClickCommand.Execute(password);
 				}
