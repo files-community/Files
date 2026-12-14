@@ -7,6 +7,7 @@ using System.Text;
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
+using UtfUnknown;
 
 namespace Files.App.ViewModels.Previews
 {
@@ -75,7 +76,7 @@ namespace Files.App.ViewModels.Previews
 			}
 			catch (DecoderFallbackException)
 			{
-				// Text with more invalid bytes than valid UTF-8 characters is read with the system code page, otherwise only the invalid bytes are replaced
+				// Text with more invalid bytes than valid UTF-8 characters is in another encoding, otherwise only the invalid bytes are replaced
 				int invalid = 0, valid = 0;
 				var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
 				while (bytes.IndexOfAnyExceptInRange((byte)0, (byte)127) is >= 0 and var index)
@@ -88,7 +89,16 @@ namespace Files.App.ViewModels.Previews
 					bytes = bytes[(index + consumed)..];
 				}
 
-				return Decode(invalid > valid ? Encoding.GetEncoding(0) : Encoding.UTF8);
+				if (invalid <= valid)
+					return Decode(Encoding.UTF8);
+
+				// The encoding is detected from the first part of the text that isn't ASCII, and the system code page is used when it isn't clear
+				var start = buffer.GetBuffer().AsSpan(0, (int)buffer.Length).IndexOfAnyExceptInRange((byte)0, (byte)127);
+				var detected = CharsetDetector.DetectFromBytes(buffer.GetBuffer(), start, (int)Math.Min(buffer.Length - start, 64 * 1024)).Detected;
+				var encoding = detected is { Confidence: >= 0.5f, Encoding: not null } ? detected.Encoding : Encoding.GetEncoding(0);
+
+				// Windows-1252 has all the characters of ISO-8859-1 and is what such text is usually saved as
+				return Decode(encoding.CodePage is 28591 ? Encoding.GetEncoding(1252) : encoding);
 			}
 
 			string Decode(Encoding encoding)
