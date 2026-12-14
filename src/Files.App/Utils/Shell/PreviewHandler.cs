@@ -57,7 +57,7 @@ namespace Files.App.Utils.Shell
 		IPreviewHandler? previewHandler;
 		IPreviewHandlerVisuals? visuals;
 
-		private PreviewHandler(DispatcherQueueController controller, Guid clsid, nint frame)
+		private PreviewHandler(DispatcherQueueController controller, Guid clsid, nint frame, CancellationToken cancellationToken)
 		{
 			this.controller = controller;
 			init = false;
@@ -66,7 +66,7 @@ namespace Files.App.Utils.Shell
 			hwnd = (HWND)frame;
 			try
 			{
-				SetupHandler(clsid);
+				SetupHandler(clsid, cancellationToken);
 			}
 			catch
 			{
@@ -84,7 +84,7 @@ namespace Files.App.Utils.Shell
 				await InvokeAsync(controller.DispatcherQueue, () =>
 				{
 					cancellationToken.ThrowIfCancellationRequested();
-					handler = new PreviewHandler(controller, clsid, frame);
+					handler = new PreviewHandler(controller, clsid, frame, cancellationToken);
 					cancellationToken.ThrowIfCancellationRequested();
 					handler.InitWithFileWithEveryWay(path);
 					cancellationToken.ThrowIfCancellationRequested();
@@ -129,7 +129,10 @@ namespace Files.App.Utils.Shell
 			return completion.Task;
 		}
 
-		unsafe void SetupHandler(Guid clsid)
+		static bool IsServerBusy(HRESULT hr)
+			=> hr.Value is unchecked((int)0x8001010A) or unchecked((int)0x80010001); // RPC_E_SERVERCALL_RETRYLATER, RPC_E_CALL_REJECTED
+
+		unsafe void SetupHandler(Guid clsid, CancellationToken cancellationToken)
 		{
 			var cannotCreate = "Cannot create class " + clsid.ToString() + " as IPreviewHandler.";
 			var cannotCast = "Cannot cast class " + clsid.ToString() + " as IObjectWithSite.";
@@ -138,7 +141,20 @@ namespace Files.App.Utils.Shell
 			// A unique wrapper can release its COM references before the owning STA shuts down.
 			Guid interfaceId = typeof(IPreviewHandler).GUID;
 			MULTI_QI[] results = [new() { pIID = &interfaceId }];
-			HRESULT hr = PInvoke.CoCreateInstanceEx(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, null, results);
+			HRESULT hr;
+			var retryUntil = Environment.TickCount64 + 3000;
+			while (true)
+			{
+				hr = PInvoke.CoCreateInstanceEx(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, null, results);
+
+				// The server is busy for a moment while it closes the previous preview
+				if (!IsServerBusy(hr.Failed ? hr : results[0].hr) || Environment.TickCount64 >= retryUntil)
+					break;
+
+				cancellationToken.ThrowIfCancellationRequested();
+				Thread.Sleep(100);
+			}
+
 			try
 			{
 				if (hr.Failed)
