@@ -68,12 +68,11 @@ namespace Files.App.Actions
 				if (file is IPasswordProtectedItem protectedItem)
 					protectedItem.PasswordRequestedCallback ??= UIFilesystemHelpers.RequestPassword;
 
-				Directory.CreateDirectory(folderPath);
-				var folder = await StorageFolder.GetFolderFromPathAsync(folderPath);
-
 				var isExtracted = false;
 				try
 				{
+					Directory.CreateDirectory(folderPath);
+					var folder = await StorageFolder.GetFolderFromPathAsync(folderPath);
 					isExtracted = file is not null && await file.CopyAsync(folder) is not null;
 				}
 				catch (OperationCanceledException)

@@ -1,6 +1,7 @@
 // Copyright (c) 2024 Files Community
 // Licensed under the MIT License. See the LICENSE.
 
+using Files.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
@@ -31,7 +32,7 @@ namespace Files.App.Helpers
 	public static partial class Win32Helper
 	{
 		internal static string ToPowerShellStringLiteral(string? value)
-			=> $"'{(value ?? string.Empty).Replace("'", "''", StringComparison.Ordinal)}'";
+			=> PowerShellHelpers.ToStringLiteral(value);
 
 		public static async Task<string?> GetDefaultFileAssociationAsync(string filename, bool checkDesktopFirst = true)
 		{
