@@ -278,7 +278,8 @@ namespace Files.App.Helpers
 			var path = ((IStorageItem)sender).Path;
 			var isFtp = FtpHelpers.IsFtpPath(path);
 
-			var credentialDialogViewModel = new CredentialDialogViewModel() { CanBeAnonymous = isFtp, PasswordOnly = !isFtp };
+			// A password is only requested again after the entered one was wrong
+			var credentialDialogViewModel = new CredentialDialogViewModel() { CanBeAnonymous = isFtp, PasswordOnly = !isFtp, IsWrongPassword = !isFtp && !string.IsNullOrEmpty(sender.Credentials?.Password) };
 
 			if (sender is ZipStorageFolder zipFolder)
 			{

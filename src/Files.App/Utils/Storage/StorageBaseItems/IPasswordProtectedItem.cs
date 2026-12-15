@@ -14,39 +14,56 @@ namespace Files.App.Utils.Storage
 
 		async Task<TOut> RetryWithCredentialsAsync<TOut>(Func<Task<TOut>> func, Exception exception)
 		{
-			var handled = exception is SevenZipOpenFailedException szofex && szofex.Result is OperationResult.WrongPassword ||
-				exception is ExtractionFailedException efex && efex.Result is OperationResult.WrongPassword ||
-				exception is FtpAuthenticationException ||
-				exception is ICSharpCode.SharpZipLib.Zip.ZipException szlzex && szlzex.Message.Contains("password");
-
-			if (!handled || PasswordRequestedCallback is null)
+			if (!IsWrongPassword(exception) || PasswordRequestedCallback is null)
 				throw exception;
 
-			// The items that share the credentials get the entered password too
-			var credentials = await PasswordRequestedCallback(this);
-			Credentials ??= credentials;
-			(Credentials.UserName, Credentials.Password) = (credentials.UserName, credentials.Password);
+			// The password is requested again until it is right or the request is canceled
+			while (true)
+			{
+				// The items that share the credentials get the entered password too
+				var credentials = await PasswordRequestedCallback(this);
+				Credentials ??= credentials;
+				(Credentials.UserName, Credentials.Password) = (credentials.UserName, credentials.Password);
 
-			return await func();
+				try
+				{
+					return await func();
+				}
+				catch (Exception ex) when (IsWrongPassword(ex))
+				{
+				}
+			}
 		}
 
 		async Task RetryWithCredentialsAsync(Func<Task> func, Exception exception)
 		{
-			var handled = exception is SevenZipOpenFailedException szofex && szofex.Result is OperationResult.WrongPassword ||
+			if (!IsWrongPassword(exception) || PasswordRequestedCallback is null)
+				throw exception;
+
+			// The password is requested again until it is right or the request is canceled
+			while (true)
+			{
+				// The items that share the credentials get the entered password too
+				var credentials = await PasswordRequestedCallback(this);
+				Credentials ??= credentials;
+				(Credentials.UserName, Credentials.Password) = (credentials.UserName, credentials.Password);
+
+				try
+				{
+					await func();
+					return;
+				}
+				catch (Exception ex) when (IsWrongPassword(ex))
+				{
+				}
+			}
+		}
+
+		private static bool IsWrongPassword(Exception exception)
+			=> exception is SevenZipOpenFailedException szofex && szofex.Result is OperationResult.WrongPassword ||
 				exception is ExtractionFailedException efex && efex.Result is OperationResult.WrongPassword ||
 				exception is FtpAuthenticationException ||
 				exception is ICSharpCode.SharpZipLib.Zip.ZipException szlzex && szlzex.Message.Contains("password");
-
-			if (!handled || PasswordRequestedCallback is null)
-				throw exception;
-
-			// The items that share the credentials get the entered password too
-			var credentials = await PasswordRequestedCallback(this);
-			Credentials ??= credentials;
-			(Credentials.UserName, Credentials.Password) = (credentials.UserName, credentials.Password);
-
-			await func();
-		}
 
 		void CopyFrom(IPasswordProtectedItem parent)
 		{
