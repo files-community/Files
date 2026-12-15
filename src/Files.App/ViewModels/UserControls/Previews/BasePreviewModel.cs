@@ -76,7 +76,7 @@ namespace Files.App.ViewModels.Previews
 			}
 			catch (DecoderFallbackException)
 			{
-				// Text with more invalid bytes than valid UTF-8 characters is in another encoding, otherwise only the invalid bytes are replaced
+				// Text that is clearly mostly UTF-8 has only its invalid bytes replaced
 				int invalid = 0, valid = 0;
 				var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
 				while (bytes.IndexOfAnyExceptInRange((byte)0, (byte)127) is >= 0 and var index)
@@ -89,16 +89,19 @@ namespace Files.App.ViewModels.Previews
 					bytes = bytes[(index + consumed)..];
 				}
 
-				if (invalid <= valid)
+				if (valid >= invalid * 4)
 					return Decode(Encoding.UTF8);
 
-				// The encoding is detected from the first part of the text that isn't ASCII, and the system code page is used when it isn't clear
+				// The encoding is detected from the first part of the text that isn't ASCII, an ASCII result is inconclusive as such bytes are present
 				var start = buffer.GetBuffer().AsSpan(0, (int)buffer.Length).IndexOfAnyExceptInRange((byte)0, (byte)127);
 				var detected = CharsetDetector.DetectFromBytes(buffer.GetBuffer(), start, (int)Math.Min(buffer.Length - start, 64 * 1024)).Detected;
-				var encoding = detected is { Confidence: >= 0.5f, Encoding: not null } ? detected.Encoding : Encoding.GetEncoding(0);
+				if (detected is { Confidence: >= 0.5f, Encoding: { } encoding } && encoding.CodePage is not 20127)
+				{
+					// Windows-1252 has all the characters of ISO-8859-1 and is what such text is usually saved as
+					return Decode(encoding.CodePage is 28591 ? Encoding.GetEncoding(1252) : encoding);
+				}
 
-				// Windows-1252 has all the characters of ISO-8859-1 and is what such text is usually saved as
-				return Decode(encoding.CodePage is 28591 ? Encoding.GetEncoding(1252) : encoding);
+				return Decode(invalid <= valid ? Encoding.UTF8 : Encoding.GetEncoding(0));
 			}
 
 			string Decode(Encoding encoding)
