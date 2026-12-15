@@ -26,6 +26,7 @@ namespace Files.App.Utils.Storage
 			Dictionary<string, BitmapImage>? defaultIconPairs = null)
 		{
 			var sampler = new IntervalSampler(500);
+			var hasFlushedFirstBatch = false;
 			var tempList = new List<ListedItem>();
 			uint count = 0;
 			var firstRound = true;
@@ -146,8 +147,9 @@ namespace Files.App.Utils.Storage
 				if (countLimit > -1 && count >= countLimit)
 					break;
 
-				if (intermediateAction is not null && (items.Count == maxItemsToRetrieve || sampler.CheckNow()))
+				if (intermediateAction is not null && (hasFlushedFirstBatch ? sampler.CheckNow() : tempList.Count > 0))
 				{
+					hasFlushedFirstBatch = true;
 					await intermediateAction(tempList);
 
 					// clear the temporary list every time we do an intermediate action
