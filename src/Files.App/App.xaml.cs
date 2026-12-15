@@ -254,6 +254,14 @@ namespace Files.App
 			if (PInvoke.InSendMessage())
 				await Task.Yield();
 
+			// A dialog of a running operation is closed, so the user can be asked what to do with the operations
+			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations && !UIHelpers.CanShowDialog)
+			{
+				UIHelpers.CloseAllDialogs();
+				for (var i = 0; i < 40 && !UIHelpers.CanShowDialog; i++)
+					await Task.Delay(50);
+			}
+
 			// Running file operations are never cut off; the user chooses to keep the window or to close when they finish
 			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations && !await DynamicDialogFactory.ShowFor_FileOperationsStillRunning())
 			{
