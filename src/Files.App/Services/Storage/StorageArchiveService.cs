@@ -215,6 +215,17 @@ namespace Files.App.Services
 					{
 						var entryPaths = zipFile.ArchiveFileData.Select(x => GetValidPath(x.FileName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 						var writtenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+						var nextSuffixes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+						// The folders of all the entries are taken, also the ones without an entry of their own
+						foreach (var entryPath in entryPaths.ToList())
+						{
+							for (var folder = Path.GetDirectoryName(entryPath); folder is not null; folder = Path.GetDirectoryName(folder))
+							{
+								if (!entryPaths.Add(folder))
+									break;
+							}
+						}
 
 						zipFile.FileExtractionStarted += (s, e) => writtenPaths.Add(GetValidPath(e.FileInfo.FileName));
 
@@ -225,9 +236,20 @@ namespace Files.App.Services
 								return;
 
 							// A number is added when another entry was already written to this path
-							for (var i = 2; !entryPaths.Add(path); i++)
-								path = Path.Combine(Path.GetDirectoryName(e.FileName)!, $"{Path.GetFileNameWithoutExtension(e.FileName)} ({i}){Path.GetExtension(e.FileName)}");
+							var basePath = path;
+							var i = nextSuffixes.GetValueOrDefault(basePath, 2);
+							for (; !entryPaths.Add(path); i++)
+							{
+								if (statusCard.CancellationToken.IsCancellationRequested)
+								{
+									e.Cancel = true;
+									return;
+								}
 
+								path = Path.Combine(Path.GetDirectoryName(e.FileName)!, $"{Path.GetFileNameWithoutExtension(e.FileName)} ({i}){Path.GetExtension(e.FileName)}");
+							}
+
+							nextSuffixes[basePath] = i;
 							e.FileName = path;
 						};
 					}
@@ -320,6 +342,7 @@ namespace Files.App.Services
 
 					// The paths of the entries that keep their name and the folders of all the entries are taken
 					var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+					var nextSuffixes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 					foreach (ZipEntry entry in zipFile)
 					{
 						var name = GetValidName(entry.Name);
@@ -351,8 +374,17 @@ namespace Files.App.Services
 						string entryFileName = validName;
 
 						// A number is added when the new name is already the name of another entry
-						for (var i = 2; entryFileName != zipEntry.Name && !usedPaths.Add(GetPath(entryFileName)); i++)
+						var basePath = GetPath(validName);
+						var i = nextSuffixes.GetValueOrDefault(basePath, 2);
+						for (; entryFileName != zipEntry.Name && !usedPaths.Add(GetPath(entryFileName)) && !statusCard.CancellationToken.IsCancellationRequested; i++)
 							entryFileName = $"{validName[..^Path.GetExtension(validName).Length]} ({i}){Path.GetExtension(validName)}";
+
+						nextSuffixes[basePath] = i;
+						if (statusCard.CancellationToken.IsCancellationRequested)
+						{
+							isSuccess = false;
+							break;
+						}
 
 						string fullZipToPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, entryFileName);
 						string? directoryName = Path.GetDirectoryName(fullZipToPath);
