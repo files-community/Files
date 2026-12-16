@@ -637,7 +637,8 @@ namespace Files.App.Utils.Storage
 
 			source = source.Where(x => !string.IsNullOrEmpty(x.Path));
 
-			var dest = source.Select(x => Path.Combine(destination, FilesystemHelpers.GetShortcutNamingPreference(x.Name)));
+			var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			var dest = source.Select(x => GetAvailablePath(Path.Combine(destination, FilesystemHelpers.GetShortcutNamingPreference(x.Name)), reservedPaths));
 			source = await source.ToListAsync();
 			dest = await dest.ToListAsync();
 
@@ -926,6 +927,23 @@ namespace Files.App.Utils.Storage
 			return false;
 		}
 
+
+		/// <summary>
+		/// Gets the path, or the first "name (n).ext" variant of it, that isn't used by an existing item or by <paramref name="reservedPaths"/>.
+		/// </summary>
+		public static string GetAvailablePath(string path, ISet<string>? reservedPaths = null)
+		{
+			var directory = Path.GetDirectoryName(path) ?? string.Empty;
+			var name = Path.GetFileNameWithoutExtension(path);
+			var extension = Path.GetExtension(path);
+			var candidate = path;
+
+			for (var attempt = 2; Path.Exists(candidate) || reservedPaths?.Contains(candidate) is true; attempt++)
+				candidate = Path.Combine(directory, $"{name} ({attempt}){extension}");
+
+			reservedPaths?.Add(candidate);
+			return candidate;
+		}
 
 		/// <summary>
 		/// Gets the shortcut naming template from File Explorer
