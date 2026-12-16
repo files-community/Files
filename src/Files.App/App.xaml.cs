@@ -263,12 +263,30 @@ namespace Files.App
 			}
 
 			// Running file operations are never cut off; the user chooses to keep the window or to close when they finish
-			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations && !await DynamicDialogFactory.ShowFor_FileOperationsStillRunning())
+			if (Ioc.Default.GetRequiredService<StatusCenterViewModel>().HasPendingOperations)
 			{
-				_isWindowClosing = false;
-				PInvoke.ShutdownBlockReasonDestroy(new(MainWindow.Instance.WindowHandle));
-				CancelServerQuit();
-				return;
+				var closeDecision = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+				var prompt = DynamicDialogFactory.ShowFor_FileOperationsStillRunning();
+				UIHelpers.CloseDecision = closeDecision.Task;
+
+				try
+				{
+					if (!await prompt)
+					{
+						_isWindowClosing = false;
+						PInvoke.ShutdownBlockReasonDestroy(new(MainWindow.Instance.WindowHandle));
+						CancelServerQuit();
+						return;
+					}
+
+					UIHelpers.IsClosingWhenOperationsFinish = true;
+					AppModel.IsMainWindowClosed = true;
+				}
+				finally
+				{
+					UIHelpers.CloseDecision = null;
+					closeDecision.TrySetResult();
+				}
 			}
 
 			AppModel.IsMainWindowClosed = true;

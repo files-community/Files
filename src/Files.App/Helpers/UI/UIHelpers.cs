@@ -87,6 +87,16 @@ namespace Files.App.Helpers
 
 		private static ContentDialog? openingDialog;
 
+		/// <summary>
+		/// Gets or sets the task that completes once the user has answered the prompt shown when closing with running operations.
+		/// </summary>
+		public static Task? CloseDecision { get; set; }
+
+		/// <summary>
+		/// Gets or sets whether the window is closed but waits for running operations, which can still ask the user.
+		/// </summary>
+		public static bool IsClosingWhenOperationsFinish { get; set; }
+
 		private static bool canShowDialog = true;
 		public static bool CanShowDialog
 		{
@@ -130,13 +140,21 @@ namespace Files.App.Helpers
 
 		public static async Task<ContentDialogResult> TryShowAsync(this ContentDialog dialog)
 		{
-			if (!canShowDialog || App.AppModel.IsMainWindowClosed)
+			// A prompt of a running operation is shown once the user has chosen whether to close
+			while (CloseDecision is { } closeDecision)
+				await closeDecision;
+
+			if (!canShowDialog || (App.AppModel.IsMainWindowClosed && !IsClosingWhenOperationsFinish))
 				return ContentDialogResult.None;
 
 			try
 			{
 				CanShowDialog = false;
 				openingDialog = dialog;
+
+				if (App.AppModel.IsMainWindowClosed)
+					MainWindow.Instance.AppWindow.Show();
+
 				return await SetContentDialogRoot(dialog).ShowAsync();
 			}
 			catch // A content dialog is already open
@@ -147,6 +165,9 @@ namespace Files.App.Helpers
 			{
 				openingDialog = null;
 				CanShowDialog = true;
+
+				if (App.AppModel.IsMainWindowClosed)
+					MainWindow.Instance.AppWindow.Hide();
 			}
 		}
 
