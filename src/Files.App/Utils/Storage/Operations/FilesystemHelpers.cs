@@ -835,6 +835,12 @@ namespace Files.App.Utils.Storage
 						return (itemsList, false);
 
 					var descriptors = ShellDataObject.GetFileDescriptors(dataObject);
+					if (descriptors is null)
+					{
+						isComplete = false;
+						descriptors = [];
+					}
+
 					for (var ii = 0; ii < descriptors.Count; ii++)
 					{
 						var descriptor = descriptors[ii];
@@ -864,7 +870,11 @@ namespace Files.App.Utils.Storage
 			{
 				var fileDropData = await SafetyExtensions.IgnoreExceptions(
 					() => packageView.GetDataAsync("FileDrop").AsTask());
-				if (fileDropData is IRandomAccessStream stream)
+				if (fileDropData is not IRandomAccessStream stream)
+				{
+					isComplete = false;
+				}
+				else
 				{
 					stream.Seek(0);
 
@@ -879,7 +889,11 @@ namespace Files.App.Utils.Storage
 					{
 					}
 
-					if (bytesRead > 0)
+					if (bytesRead <= 0)
+					{
+						isComplete = false;
+					}
+					else
 					{
 						IntPtr dropStructPointer = Marshal.AllocHGlobal(dropBytes!.Length);
 
@@ -918,8 +932,10 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path, StringComparer.OrdinalIgnoreCase).ToList();
-			return (itemsList, isComplete);
+			// Items without a path, such as virtual files, can share a name and are kept
+			var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || paths.Add(x.Path)).ToList();
+			return (itemsList, isComplete && itemsList.Count > 0);
 		}
 
 		public static string FilterRestrictedCharacters(string input)

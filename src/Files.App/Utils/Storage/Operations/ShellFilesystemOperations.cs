@@ -547,11 +547,17 @@ namespace Files.App.Utils.Storage
 
 			// Every requested item has to be reported as moved, apart from the ones retried by another operation
 			bool AreOtherItemsTransferred(IEnumerable<ShellOperationItemResult> retried)
-				=> !collisions.Contains(FileNameConflictResolveOptionType.Skip) &&
-					!cancellationToken.IsCancellationRequested &&
-					sourceNoSkip.All(item =>
-						retried.Any(x => item.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase)) ||
-						moveResult.Final.Any(x => item.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase) && x.Succeeded && x.HResult is not (CopyEngineResult.COPYENGINE_S_USER_IGNORED or CopyEngineResult.COPYENGINE_S_PENDING)));
+			{
+				if (!sourceNoSkip.Any() || collisions.Contains(FileNameConflictResolveOptionType.Skip) || cancellationToken.IsCancellationRequested)
+					return false;
+
+				var transferred = new HashSet<string?>(retried.Select(x => x.Source), StringComparer.OrdinalIgnoreCase);
+				transferred.UnionWith(moveResult.Final
+					.Where(x => x.Succeeded && x.HResult is not (CopyEngineResult.COPYENGINE_S_USER_IGNORED or CopyEngineResult.COPYENGINE_S_PENDING))
+					.Select(x => x.Source));
+
+				return sourceNoSkip.All(item => transferred.Contains(item.Path));
+			}
 
 			if (result)
 			{

@@ -338,9 +338,9 @@ namespace Files.App.Utils.Storage
 		}
 
 		public async Task<IStorageHistory?> MoveAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
-			=> (await MoveItemAsync(source, destination, collision, progress, cancellationToken)).Result;
+			=> (await MoveItemAsync(source, destination, collision, progress, cancellationToken)).Result.Result;
 
-		private async Task<FilesystemResult<IStorageHistory>> MoveItemAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
+		private async Task<(FilesystemResult<IStorageHistory> Result, bool IsMoved)> MoveItemAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
 		{
 			StatusCenterItemProgressModel fsProgress = new(
 				progress,
@@ -349,8 +349,8 @@ namespace Files.App.Utils.Storage
 
 			fsProgress.Report();
 
-			FilesystemResult<IStorageHistory> Result(IStorageHistory? history)
-				=> new(history, fsProgress.Status ?? FileSystemStatusCode.Generic);
+			(FilesystemResult<IStorageHistory> Result, bool IsMoved) Result(IStorageHistory? history, bool isMoved = false)
+				=> (new(history, fsProgress.Status ?? FileSystemStatusCode.Generic), isMoved && fsProgress.Status == FileSystemStatusCode.Success);
 
 			if (source.Path == destination)
 			{
@@ -364,7 +364,7 @@ namespace Files.App.Utils.Storage
 				// Cannot move (only copy) files from MTP devices because:
 				// StorageItems returned in DataPackageView are read-only
 				// The item.Path property will be empty and there's no way of retrieving a new StorageItem with R/W access
-				return await CopyItemAsync(source, destination, collision, progress, cancellationToken);
+				return (await CopyItemAsync(source, destination, collision, progress, cancellationToken), false);
 			}
 
 			if (destination.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal))
@@ -380,6 +380,7 @@ namespace Files.App.Utils.Storage
 			}
 
 			IStorageItem? movedItem = null;
+			var isCopiedInstead = false;
 
 			if (source.ItemType == FilesystemItemType.Directory)
 			{
@@ -437,7 +438,11 @@ namespace Files.App.Utils.Storage
 								//var fsResultMove = await FilesystemTasks.Wrap(() => MoveDirectoryAsync((BaseStorageFolder)fsSourceFolder, (BaseStorageFolder)fsDestinationFolder, fsSourceFolder.Result.Name, collision.Convert(), true));
 
 								if (await DialogDisplayHelper.ShowDialogAsync(Strings.ErrorDialogThisActionCannotBeDone.GetLocalizedResource(), Strings.ErrorDialogUnsupportedMoveOperation.GetLocalizedResource(), "OK", Strings.Cancel.GetLocalizedResource()))
+								{
+									// The source folder is kept
+									isCopiedInstead = true;
 									fsResultMove = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
+								}
 							}
 
 							if (sourceFolder is IPasswordProtectedItem ppiu)
@@ -529,7 +534,7 @@ namespace Files.App.Utils.Storage
 			if (collision == NameCollisionOption.ReplaceExisting)
 			{
 				// Cannot undo overwrite operation
-				return Result(null);
+				return Result(null, !isCopiedInstead);
 			}
 
 			bool sourceInCurrentFolder = PathNormalization.TrimPath(ShellViewModel.CurrentFolder?.ItemPath) == PathNormalization.GetParentDir(source.Path);
@@ -541,7 +546,7 @@ namespace Files.App.Utils.Storage
 
 			var pathWithType = movedItem.FromStorageItem(destination, source.ItemType);
 
-			return Result(fsProgress.Status == FileSystemStatusCode.Success ? new StorageHistory(FileOperationType.Move, source, pathWithType) : null);
+			return Result(fsProgress.Status == FileSystemStatusCode.Success ? new StorageHistory(FileOperationType.Move, source, pathWithType) : null, !isCopiedInstead);
 		}
 
 		public Task<IStorageHistory?> DeleteAsync(IStorageItem source, IProgress<StatusCenterItemProgressModel>? progress, bool permanently, CancellationToken cancellationToken)
@@ -1007,7 +1012,7 @@ namespace Files.App.Utils.Storage
 
 				if (collisions[i] != FileNameConflictResolveOptionType.Skip)
 				{
-					var result = await MoveItemAsync(
+					var (result, isMoved) = await MoveItemAsync(
 						source[i],
 						destination[i],
 						collisions[i].Convert(),
@@ -1017,7 +1022,8 @@ namespace Files.App.Utils.Storage
 					// An item moved onto itself stays at the source
 					if (result && source[i].Path != destination[i])
 						rawStorageHistory.Add(result.Result);
-					else
+
+					if (!isMoved)
 						allItemsTransferred = false;
 				}
 				else
