@@ -326,6 +326,25 @@ namespace Files.App.Views.Layouts
 		protected static bool ShouldShowExtensionInRename(ListedItem item) =>
 			(!item.IsFolder || item.IsArchive) && !item.IsShortcut && item is not AlternateStreamItem;
 
+		/// <summary>
+		/// Gets whether the rows are shorter than the default rename text box
+		/// </summary>
+		protected virtual bool IsRenameTextBoxCompact => false;
+
+		protected void SetRenameTextBoxSize(TextBox textBox)
+		{
+			if (IsRenameTextBoxCompact)
+			{
+				textBox.MinHeight = 20;
+				textBox.Padding = new Thickness(10, 0, 6, 0);
+			}
+			else
+			{
+				textBox.ClearValue(FrameworkElement.MinHeightProperty);
+				textBox.ClearValue(Control.PaddingProperty);
+			}
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
@@ -350,6 +369,7 @@ namespace Files.App.Views.Layouts
 			string editText = ShouldShowExtensionInRename(renamingItem) ? renamingItem.ItemNameRaw! : textBlock.Text;
 			textBox.Text = editText;
 			OldItemName = editText;
+			SetRenameTextBoxSize(textBox);
 			textBlock.Visibility = Visibility.Collapsed;
 			textBox.Visibility = Visibility.Visible;
 
