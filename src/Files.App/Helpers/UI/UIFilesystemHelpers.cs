@@ -50,6 +50,10 @@ namespace Files.App.Helpers
 
 		public static async Task<bool> RenameFileItemAsync(ListedItem item, string newName, IShellPage associatedInstance, bool showExtensionDialog = true, bool nameIsComplete = false)
 		{
+			// An empty name would keep only the hidden extension, e.g. ".lnk"
+			if (string.IsNullOrWhiteSpace(newName))
+				return true;
+
 			if (item is AlternateStreamItem ads) // For alternate streams Name is not a substring ItemNameRaw
 			{
 				var itemNameRaw = item.ItemNameRaw
