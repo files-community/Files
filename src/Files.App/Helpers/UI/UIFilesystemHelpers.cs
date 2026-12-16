@@ -279,7 +279,7 @@ namespace Files.App.Helpers
 			var isFtp = FtpHelpers.IsFtpPath(path);
 
 			// A password is only requested again after the entered one was wrong
-			var credentialDialogViewModel = new CredentialDialogViewModel() { CanBeAnonymous = isFtp, PasswordOnly = !isFtp, IsWrongPassword = !isFtp && !string.IsNullOrEmpty(sender.Credentials?.Password) };
+			var credentialDialogViewModel = new CredentialDialogViewModel() { CanBeAnonymous = isFtp, PasswordOnly = !isFtp, IsWrongPassword = !isFtp && sender.Credentials?.HasPassword is true };
 
 			if (sender is ZipStorageFolder zipFolder)
 			{
