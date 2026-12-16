@@ -60,10 +60,13 @@ namespace Files.App.Helpers
 					?? throw new InvalidOperationException("The alternate stream does not have a name.");
 				var itemName = item.Name
 					?? throw new InvalidOperationException("The alternate stream does not have a display name.");
-				newName = itemNameRaw.Replace(
-					itemName.Substring(itemName.LastIndexOf(':') + 1),
-					newName.Substring(newName.LastIndexOf(':') + 1),
-					StringComparison.Ordinal);
+				var oldStreamName = itemName.Substring(itemName.LastIndexOf(':') + 1);
+				var newStreamName = newName.Substring(newName.LastIndexOf(':') + 1);
+
+				// Only the name before the hidden extension is replaced, the extension itself may contain the same text
+				newName = itemNameRaw.StartsWith(oldStreamName, StringComparison.Ordinal)
+					? string.Concat(newStreamName, itemNameRaw.AsSpan(oldStreamName.Length))
+					: itemNameRaw.Replace(oldStreamName, newStreamName, StringComparison.Ordinal);
 				newName = $"{ads.MainStreamName}:{newName}";
 			}
 			else if (!nameIsComplete)
