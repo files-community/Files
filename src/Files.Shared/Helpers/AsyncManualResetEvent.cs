@@ -15,7 +15,7 @@ public sealed class AsyncManualResetEvent
 		var tcs = m_tcs;
 		var cancelTcs = new TaskCompletionSource<bool>();
 
-		cancellationToken.Register(
+		using var registration = cancellationToken.Register(
 			s => ((TaskCompletionSource<bool>)s!).TrySetCanceled(), cancelTcs);
 
 		await await Task.WhenAny(tcs.Task, cancelTcs.Task);
@@ -32,7 +32,7 @@ public sealed class AsyncManualResetEvent
 		var tcs = m_tcs;
 		var cancelTcs = new TaskCompletionSource<bool>();
 
-		cancellationToken.Register(
+		using var registration = cancellationToken.Register(
 			s => ((TaskCompletionSource<bool>)s!).TrySetCanceled(), cancelTcs);
 
 		return await await Task.WhenAny(tcs.Task, cancelTcs.Task, Delay(milliseconds));
