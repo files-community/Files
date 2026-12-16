@@ -77,8 +77,8 @@ namespace Files.App.Helpers
 					if (nameCompare != 0)
 						return nameCompare;
 
-					// If names match, compare extensions
-					return x.Slice(xExtPos).CompareTo(y.Slice(yExtPos), stringComparison);
+					// If names match, compare extensions naturally so "ch.2" comes before "ch.10"
+					return CompareWithoutExtension(x.Slice(xExtPos), y.Slice(yExtPos), stringComparison);
 				}
 
 				// Original comparison logic for non-extension cases

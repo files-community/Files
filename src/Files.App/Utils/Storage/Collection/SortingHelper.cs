@@ -67,7 +67,7 @@ namespace Files.App.Utils.Storage
 			{
 				ordered = directorySortOption switch
 				{
-					SortOption.Name => sortDirectoriesAlongsideFiles
+					SortOption.Name or SortOption.FileType => sortDirectoriesAlongsideFiles
 						? filesAndFolders.OrderBy(orderFunc, naturalStringComparer)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders).ThenBy(orderFunc, naturalStringComparer),
 
@@ -86,7 +86,7 @@ namespace Files.App.Utils.Storage
 			{
 				ordered = directorySortOption switch
 				{
-					SortOption.Name => sortDirectoriesAlongsideFiles
+					SortOption.Name or SortOption.FileType => sortDirectoriesAlongsideFiles
 						? filesAndFolders.OrderByDescending(orderFunc, naturalStringComparer)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
 							.ThenByDescending(orderFunc, naturalStringComparer),
@@ -111,6 +111,11 @@ namespace Files.App.Utils.Storage
 					? ordered.ThenBy(OrderByNameFunc, naturalStringComparer)
 					: ordered.ThenByDescending(OrderByNameFunc, naturalStringComparer);
 			}
+
+			// Displayed names can match when extensions are hidden, so the full names decide the order
+			ordered = directorySortDirection == SortDirection.Ascending
+				? ordered.ThenBy(item => (object?)item.ItemNameRaw, naturalStringComparer)
+				: ordered.ThenByDescending(item => (object?)item.ItemNameRaw, naturalStringComparer);
 
 			return ordered;
 		}
