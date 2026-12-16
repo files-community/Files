@@ -845,6 +845,13 @@ namespace Files.App.Views.Layouts
 			return checkbox;
 		}
 
+		// A recycled container measures as an empty placeholder, and the panel takes the size of every cell from the first item
+		private void FileList_ChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
+		{
+			if (args.ItemIndex == 0 && args.ItemContainer is not null)
+				args.ItemContainer = new GridViewItem();
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

@@ -558,7 +558,8 @@ namespace Files.App.ViewModels.UserControls
 			// Copy be default when dragging from zip
 			else if (storageItems.Any(x =>
 					x.Item is ZipStorageFile ||
-					x.Item is ZipStorageFolder) ||
+					x.Item is ZipStorageFolder ||
+					ZipStorageFolder.IsZipPath(x.Path, false)) ||
 					ZipStorageFolder.IsZipPath(pathBoxItem.Path))
 			{
 				e.DragUIOverride.Caption = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), pathBoxItem.Title);

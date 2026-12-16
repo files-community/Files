@@ -991,7 +991,6 @@
 
 			<!--  Main View  -->
 			<SemanticZoom.ZoomedInView>
-				<!--  Placeholders are measured much smaller than the items, which makes the panel create every item at once  -->
 				<GridView
 					x:Name="FileList"
 					Padding="8"
@@ -1001,6 +1000,7 @@
 					x:FieldModifier="public"
 					AllowDrop="{x:Bind InstanceViewModel.IsPageTypeSearchResults, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
 					CanDragItems="{x:Bind AllowItemDrag, Mode=OneWay}"
+					ChoosingItemContainer="FileList_ChoosingItemContainer"
 					ContainerContentChanging="FileList_ContainerContentChanging"
 					DoubleTapped="FileList_DoubleTapped"
 					DragEnter="ItemsLayout_DragEnter"
@@ -1020,7 +1020,7 @@
 					ScrollViewer.IsHorizontalScrollChainingEnabled="False"
 					SelectionChanged="FileList_SelectionChanged"
 					SelectionMode="Extended"
-					ShowsScrollingPlaceholders="False"
+					ShowsScrollingPlaceholders="True"
 					Tapped="FileList_ItemTapped">
 
 					<GridView.GroupStyle>
