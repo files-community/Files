@@ -78,7 +78,7 @@ namespace Files.App.Services
 
 		private static async Task<IEnumerable<IFolder>> GetLocationsAsync(bool shortcuts, bool refresh = true)
 		{
-			var locations = await SafetyExtensions.IgnoreExceptions(async () => await Server.LocationService.GetNetworkLocationsAsync(shortcuts, refresh), App.Logger);
+			var locations = await SafetyExtensions.IgnoreExceptions(async () => (await Server.LocationService.GetNetworkLocationsAsync(shortcuts, refresh)).ToArray(), App.Logger);
 			if (locations is null)
 				return [];
 

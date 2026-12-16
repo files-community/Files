@@ -164,7 +164,7 @@ namespace Files.App.Services
 
 		private async Task<bool> UpdateRecentItemsAsync(bool folders, bool refresh = true)
 		{
-			var entries = await SafetyExtensions.IgnoreExceptions(async () => await Server.LocationService.GetRecentItemsAsync(folders, refresh), App.Logger);
+			var entries = await SafetyExtensions.IgnoreExceptions(async () => (await Server.LocationService.GetRecentItemsAsync(folders, refresh)).ToArray(), App.Logger);
 			if (entries is null)
 				return false;
 
