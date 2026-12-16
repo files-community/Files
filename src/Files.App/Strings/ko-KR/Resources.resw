@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>계산되지 않음</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>폴더 크기 계산</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calculate the size of all folders in the current folder</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>크기 보기</value>
   </data>
@@ -1845,7 +1851,7 @@
     <value>파일 태그</value>
   </data>
   <data name="OpenFilesWithOneClick" xml:space="preserve">
-    <value>Open files with a single click</value>
+    <value>한 번 클릭해서 열기</value>
   </data>
   <data name="FolderPath" xml:space="preserve">
     <value>폴더 경로</value>
@@ -2167,7 +2173,7 @@
     <value>Open folders with a single click in Columns View</value>
   </data>
   <data name="SingleClickToOpen" xml:space="preserve">
-    <value>Open items with a single click</value>
+    <value>한 번 클릭해서 열기</value>
   </data>
   <data name="SingleClickFoldersInColumnsViewHeader" xml:space="preserve">
     <value>Folders in Columns View</value>
@@ -2800,7 +2806,7 @@
     <value>만든 날짜 순으로 정렬</value>
   </data>
   <data name="SortBySizeDescription" xml:space="preserve">
-    <value>크키로 정렬</value>
+    <value>크기로 정렬</value>
   </data>
   <data name="SortByTypeDescription" xml:space="preserve">
     <value>파일 유형으로 정렬</value>
@@ -4065,6 +4071,9 @@
   <data name="Quit" xml:space="preserve">
     <value>나가기</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Close app</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>항목 공유에 실패했습니다</value>
   </data>
@@ -4358,10 +4367,10 @@
     <value>패널 정렬</value>
   </data>
   <data name="DualPaneSplitDirection" xml:space="preserve">
-    <value>Default dual pane split direction</value>
+    <value>기본 분할 창 나누기 방향</value>
   </data>
   <data name="DualPane" xml:space="preserve">
-    <value>Dual pane mode</value>
+    <value>분할 창 모드</value>
   </data>
   <data name="Horizontal" xml:space="preserve">
     <value>수평</value>
@@ -4533,10 +4542,10 @@
     <value>크기 형식</value>
   </data>
   <data name="Binary" xml:space="preserve">
-    <value>Binary</value>
+    <value>2진법</value>
   </data>
   <data name="Decimal" xml:space="preserve">
-    <value>Decimal</value>
+    <value>10진법</value>
   </data>
   <data name="SectionsHiddenMessage" xml:space="preserve">
     <value>You can add sections to the sidebar by right-clicking and selecting the sections you want to add</value>
@@ -4646,10 +4655,10 @@
     <value>New {0}</value>
   </data>
   <data name="EnableSmoothScrolling" xml:space="preserve">
-    <value>Enable smooth scrolling</value>
+    <value>부드러운 스크롤 사용</value>
   </data>
   <data name="Scrolling" xml:space="preserve">
-    <value>Scrolling</value>
+    <value>스크롤</value>
   </data>
   <data name="ShowPinToSideBar" xml:space="preserve">
     <value>'사이드바에 고정' 옵션 표시</value>
@@ -4959,5 +4968,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Other</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Some settings are invalid</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Reset all settings or open the settings file to fix them.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Reset all tags or open the tags file to fix them.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Open settings file</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Reset all settings</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Reset all tags</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Open tags file</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (line {1})</value>
   </data>
 </root>

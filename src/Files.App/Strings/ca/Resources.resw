@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>No calculat</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calcula la mida de les carpetes</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calcula la mida de totes les carpetes de la carpeta actual</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Mostra la mida</value>
   </data>
@@ -4065,6 +4071,9 @@
   <data name="Quit" xml:space="preserve">
     <value>Tanca</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Tanca l'aplicació</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>No s'han pogut compartir els elements</value>
   </data>
@@ -4959,5 +4968,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Altres</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Alguns paràmetres no són vàlids</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Restabliu tota la configuració o obriu el fitxer de configuració per corregir-la.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Restabliu totes les etiquetes o obriu el fitxer d'etiquetes per corregir-les.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Obre el fitxer de configuració</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Restableix totes les configuracions</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Restableix totes les etiquetes</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Obre el fitxer d'etiquetes</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (línia {1})</value>
   </data>
 </root>

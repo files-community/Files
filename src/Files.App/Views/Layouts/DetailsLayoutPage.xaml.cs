@@ -906,6 +906,9 @@ namespace Files.App.Views.Layouts
 		private void FileListItems_VectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs e)
 		{
 			AutoFitColumnsIfEnabled();
+
+			// The number of items can change while the selection stays the same
+			UpdateSelectAllCheckboxState();
 		}
 
 		protected override async Task CommitRenameAsync(TextBox textBox)
@@ -1802,21 +1805,8 @@ namespace Files.App.Views.Layouts
 			if (sender is not FrameworkElement { DataContext: ListedItem item })
 				return;
 
-			item.IsCalculatingSize = true;
-			var sizeProvider = Ioc.Default.GetRequiredService<Services.SizeProvider.ISizeProvider>();
-			var updateTask = Task.Run(() => sizeProvider.UpdateAsync(item.ItemPath!, default));
-
-			try
-			{
-				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
-					item.ShowCalculatingText = true;
-				await updateTask;
-			}
-			finally
-			{
-				item.ShowCalculatingText = false;
-				item.IsCalculatingSize = false;
-			}
+			if (ParentShellPageInstance?.ShellViewModel is { } viewModel)
+				await viewModel.CalculateFolderSizeAsync(item);
 		}
 
 		private void FileList_LosingFocus(UIElement sender, LosingFocusEventArgs args)

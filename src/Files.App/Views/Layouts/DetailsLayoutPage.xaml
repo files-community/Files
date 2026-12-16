@@ -469,8 +469,8 @@
 											HorizontalAlignment="Left"
 											VerticalAlignment="Center"
 											BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
-											PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 											IsSpellCheckEnabled="False"
+											PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 											Visibility="Collapsed">
 											<TextBox.Resources>
 												<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />

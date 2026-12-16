@@ -1,23 +1,22 @@
 ﻿// Copyright (c) Files Community
 // SPDX-License-Identifier: MPL-2.0
 
+using Files.Shared.Helpers;
+
 namespace Files.Storage
 {
 	public static partial class WindowsStorableHelpers
 	{
 		public static async Task<bool> TrySetShortcutIconOnPowerShellAsElevatedAsync(this IWindowsStorable storable, IWindowsStorable iconFile, int index)
 		{
-			static string ToPowerShellStringLiteral(string value)
-				=> $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
-
 			var filePath = storable.ToString();
 			var iconPath = iconFile.ToString();
 			if (string.IsNullOrEmpty(filePath) || string.IsNullOrEmpty(iconPath))
 				return false;
 
 			string psScript =
-				$@"$FilePath = {ToPowerShellStringLiteral(filePath)}
-					$IconFile = {ToPowerShellStringLiteral(iconPath)}
+				$@"$FilePath = {PowerShellHelpers.ToStringLiteral(filePath)}
+					$IconFile = {PowerShellHelpers.ToStringLiteral(iconPath)}
 					$IconIndex = '{index}'
 
 					$Shell = New-Object -ComObject WScript.Shell

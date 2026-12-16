@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Не е изчислено</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Изчисляване на големините на папката</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calculate the size of all folders in the current folder</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>View size</value>
   </data>
@@ -4065,6 +4071,9 @@
   <data name="Quit" xml:space="preserve">
     <value>Напускане</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Close app</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>Неуспешно споделяне на елементи</value>
   </data>
@@ -4959,5 +4968,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Other</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Some settings are invalid</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Reset all settings or open the settings file to fix them.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Reset all tags or open the tags file to fix them.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Open settings file</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Reset all settings</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Reset all tags</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Open tags file</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (line {1})</value>
   </data>
 </root>
