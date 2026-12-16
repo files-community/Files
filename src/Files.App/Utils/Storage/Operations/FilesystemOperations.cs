@@ -1007,6 +1007,9 @@ namespace Files.App.Utils.Storage
 
 			}
 
+			if (archivePasswordCanceled.Value.Value)
+				throw new OperationCanceledException();
+
 			if (rawStorageHistory.Count > 0 && rawStorageHistory.All(item => item is not null))
 			{
 				var storageHistory = rawStorageHistory.WhereNotNull().ToList();
