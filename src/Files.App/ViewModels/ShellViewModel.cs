@@ -3396,8 +3396,12 @@ namespace Files.App.ViewModels
 										break;
 
 									case FILE_ACTION_LOST_CHANGES:
+										// The watcher of a folder that was left can still queue this
+										if (!string.Equals(operation.FileName.TrimPath(), CurrentFolder?.ItemPath.TrimPath(), StringComparison.OrdinalIgnoreCase))
+											break;
+
 										var (addedPaths, removedPaths) = GetLostChanges(operation.FileName);
-										if (cancellationToken.IsCancellationRequested)
+										if (cancellationToken.IsCancellationRequested || !string.Equals(operation.FileName.TrimPath(), CurrentFolder?.ItemPath.TrimPath(), StringComparison.OrdinalIgnoreCase))
 											break;
 
 										foreach (var addedPath in addedPaths)
