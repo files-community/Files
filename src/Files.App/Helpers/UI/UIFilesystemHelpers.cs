@@ -67,9 +67,15 @@ namespace Files.App.Helpers
 				if (string.IsNullOrEmpty(item.Name))
 					newName = string.Concat(newName, item.FileExtension);
 				else
-					newName = (item.ItemNameRaw
-						?? throw new InvalidOperationException("The item does not have a name."))
-						.Replace(item.Name, newName, StringComparison.Ordinal);
+				{
+					var itemNameRaw = item.ItemNameRaw
+						?? throw new InvalidOperationException("The item does not have a name.");
+
+					// Only the name before the hidden extension is replaced, the extension itself may contain the same text
+					newName = itemNameRaw.StartsWith(item.Name, StringComparison.Ordinal)
+						? string.Concat(newName, itemNameRaw.AsSpan(item.Name.Length))
+						: itemNameRaw.Replace(item.Name, newName, StringComparison.Ordinal);
+				}
 			}
 
 			if (item.ItemNameRaw == newName || string.IsNullOrEmpty(newName))
