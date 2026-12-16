@@ -55,7 +55,7 @@ namespace Files.Shared.Helpers
 
 			// Don't check folder paths to avoid issues
 			// https://github.com/files-community/Files/issues/17094
-			if (Directory.Exists(filePathToCheck))
+			if (Path.IsPathRooted(filePathToCheck) && Directory.Exists(filePathToCheck))
 				return false;
 
 			string pathExtension = Path.GetExtension(filePathToCheck);
