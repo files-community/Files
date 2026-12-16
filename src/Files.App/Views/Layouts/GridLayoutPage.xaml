@@ -511,16 +511,13 @@
 							Height="{Binding ElementName=PageRoot, Path=CardsViewDetailsBoxHeight, Mode=OneWay}"
 							Padding="12,4,12,4">
 							<Grid.RowDefinitions>
+								<RowDefinition Height="Auto" />
 								<RowDefinition Height="*" />
-								<RowDefinition Height="*" />
-								<RowDefinition Height="*" />
-								<RowDefinition Height="*" />
-								<RowDefinition Height="*" />
+								<RowDefinition Height="Auto" />
 							</Grid.RowDefinitions>
 
 							<StackPanel
 								Grid.Row="0"
-								Grid.RowSpan="2"
 								Orientation="Vertical"
 								Spacing="4">
 
@@ -548,7 +545,7 @@
 							<TextBox
 								x:Name="TileViewTextBoxItemName"
 								Grid.Row="0"
-								Grid.RowSpan="5"
+								Grid.RowSpan="3"
 								Margin="-2,0,-2,0"
 								HorizontalAlignment="Stretch"
 								BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
@@ -577,7 +574,6 @@
 
 							<StackPanel
 								Grid.Row="2"
-								Grid.RowSpan="3"
 								VerticalAlignment="Bottom"
 								Orientation="Vertical"
 								Spacing="4">
