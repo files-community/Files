@@ -1835,13 +1835,19 @@ namespace Files.App.ViewModels
 							{
 								token.ThrowIfCancellationRequested();
 
-								// A network share is never a cloud placeholder root, so skip that round-trip
-								var syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFile);
-								var fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFile);
+								// A network share is never a cloud placeholder root and its extended properties load in the background
+								var syncStatus = CloudDriveSyncStatus.Unknown;
+								ulong? fileFRN;
+								IDictionary<string, object>? properties = null;
+								if (isItemNetwork || matchingStorageFile.Properties is null)
+									fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFile);
+								else
+								{
+									properties = await matchingStorageFile.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus", "System.FileFRN", "System.Image.Dimensions", "System.Media.Duration", "System.FileVersion"]);
+									syncStatus = ToCloudDriveSyncStatus((int?)(uint?)properties["System.FilePlaceholderStatus"]);
+									fileFRN = (ulong?)properties["System.FileFRN"];
+								}
 								var fileTag = await Task.Run(() => FileTagsHelper.ReadFileTag(item.GetRequiredPath()));
-
-								// Extended properties open each file; load them in the background on a share
-								var extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFile);
 
 								var syncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(syncStatus);
 								var isElevationRequired = !syncStatusUI.LoadSyncStatus && await Task.Run(() => CheckElevationRights(item));
@@ -1850,10 +1856,6 @@ namespace Files.App.ViewModels
 
 								await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 								{
-									var properties = extraProperties?.Result;
-									if (extraProperties is not null && properties is null)
-										throw new InvalidOperationException("A file-property lookup did not return properties.");
-
 									item.FolderRelativeId = matchingStorageFile.FolderRelativeId;
 									item.SyncStatusUI = syncStatusUI;
 									item.FileFRN = fileFRN;
@@ -2921,6 +2923,11 @@ namespace Files.App.ViewModels
 				}
 			}
 
+			return ToCloudDriveSyncStatus(syncStatus);
+		}
+
+		private static CloudDriveSyncStatus ToCloudDriveSyncStatus(int? syncStatus)
+		{
 			if (syncStatus is null || !Enum.IsDefined(typeof(CloudDriveSyncStatus), syncStatus))
 				return CloudDriveSyncStatus.Unknown;
 
