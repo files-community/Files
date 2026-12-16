@@ -482,7 +482,8 @@ namespace Files.App.Utils.Storage
 
 			itemManipulationModel?.ClearSelection();
 
-			IStorageHistory? history = await filesystemOperations.MoveItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
+			var moveResult = await filesystemOperations.MoveItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
+			var history = moveResult.History;
 
 			if (returnStatus == ReturnResult.InProgress || returnStatus == ReturnResult.Success)
 				banner.Progress.ReportStatus(FileSystemStatusCode.Success);
@@ -523,13 +524,7 @@ namespace Files.App.Utils.Storage
 				destination,
 				itemsCount);
 
-			// An item without a path can't be checked at the source, so it only counts as moved when the history has every item
-			var isCompleted = returnStatus <= ReturnResult.Success &&
-				!token.IsCancellationRequested &&
-				!collisions.Contains(FileNameConflictResolveOptionType.Skip) &&
-				(history?.Source.Count == source.Count() || source.All(item => !string.IsNullOrEmpty(item.Path)));
-
-			return (returnStatus, isCompleted);
+			return (returnStatus, moveResult.AllItemsTransferred && !token.IsCancellationRequested);
 		}
 
 		public Task<ReturnResult> MoveItemAsync(IStorageItemWithPath source, string destination, bool showDialog, bool registerHistory)
@@ -546,7 +541,7 @@ namespace Files.App.Utils.Storage
 				return (ReturnResult.BadArgumentException, false);
 			}
 
-			var source = await GetDraggedStorageItems(packageView);
+			var (source, isSourceComplete) = await GetDraggedStorageItemsAsync(packageView);
 
 			var destinations = new List<string>();
 			List<ShellFileItem>? binItems = null;
@@ -569,8 +564,7 @@ namespace Files.App.Utils.Storage
 
 			var (returnStatus, isCompleted) = await MoveItemsWithCompletionAsync(source, destinations, showDialog, registerHistory);
 
-			// Skipped and cancelled items are still at the source
-			return (returnStatus, isCompleted && !source.Any(item => !string.IsNullOrEmpty(item.Path) && StorageHelpers.Exists(item.Path)));
+			return (returnStatus, isCompleted && isSourceComplete);
 		}
 
 		public Task<ReturnResult> RenameAsync(IStorageItem source, string newName, NameCollisionOption collision, bool registerHistory, bool showExtensionDialog = true)
@@ -801,9 +795,13 @@ namespace Files.App.Utils.Storage
 		}
 
 		public static async Task<IEnumerable<IStorageItemWithPath>> GetDraggedStorageItems(DataPackageView packageView)
+			=> (await GetDraggedStorageItemsAsync(packageView)).Items;
+
+		private static async Task<(IEnumerable<IStorageItemWithPath> Items, bool IsComplete)> GetDraggedStorageItemsAsync(DataPackageView packageView)
 		{
 			var itemsList = new List<IStorageItemWithPath>();
 			var hasVirtualItems = false;
+			var isComplete = true;
 
 			if (packageView.Contains(StandardDataFormats.StorageItems))
 			{
@@ -820,9 +818,12 @@ namespace Files.App.Utils.Storage
 				catch (Exception ex)
 				{
 					App.Logger.LogWarning(ex, ex.Message);
-					return itemsList;
+					return (itemsList, false);
 				}
 			}
+
+			if (hasVirtualItems && !packageView.Contains("FileContents"))
+				isComplete = false;
 
 			// workaround for pasting folders from remote desktop (#12318)
 			try
@@ -831,7 +832,7 @@ namespace Files.App.Utils.Storage
 				{
 					var dataObject = ShellDataObject.GetClipboard();
 					if (dataObject is null)
-						return itemsList;
+						return (itemsList, false);
 
 					var descriptors = ShellDataObject.GetFileDescriptors(dataObject);
 					for (var ii = 0; ii < descriptors.Count; ii++)
@@ -844,12 +845,17 @@ namespace Files.App.Utils.Storage
 							var streamContent = new ComStreamWrapper(stream!, medium);
 							itemsList.Add(new VirtualStorageFile(streamContent, descriptor.Name).FromStorageItem()!);
 						}
+						else
+						{
+							isComplete = false;
+						}
 					}
 				}
 			}
 			catch (Exception ex)
 			{
 				App.Logger.LogWarning(ex, ex.Message);
+				isComplete = false;
 			}
 
 			// workaround for GetStorageItemsAsync() bug that only yields 16 items at most
@@ -913,7 +919,7 @@ namespace Files.App.Utils.Storage
 			}
 
 			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path, StringComparer.OrdinalIgnoreCase).ToList();
-			return itemsList;
+			return (itemsList, isComplete);
 		}
 
 		public static string FilterRestrictedCharacters(string input)
