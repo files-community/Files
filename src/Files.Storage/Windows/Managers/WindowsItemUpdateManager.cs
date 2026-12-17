@@ -7,17 +7,17 @@ using Windows.Win32.UI.Shell;
 namespace Files.Storage
 {
 	/// <summary>
-	/// Raises <see cref="FolderUpdated"/> when the shell reports that a folder was updated, e.g. when its custom icon changed in any app.
+	/// Raises <see cref="ItemUpdated"/> when the shell reports that an item was updated, e.g. when a folder's custom icon changed in any app.
 	/// </summary>
-	public sealed class WindowsFolderUpdateManager : IDisposable
+	public sealed class WindowsItemUpdateManager : IDisposable
 	{
 		private readonly WindowsFolderChangeWatcher _folderChangeWatcher;
 
-		public event EventHandler<string>? FolderUpdated;
+		public event EventHandler<string>? ItemUpdated;
 
-		public static WindowsFolderUpdateManager Default { get; } = new();
+		public static WindowsItemUpdateManager Default { get; } = new();
 
-		private WindowsFolderUpdateManager()
+		private WindowsItemUpdateManager()
 		{
 			_folderChangeWatcher = new(PInvoke.FOLDERID_Desktop, SHCNE_ID.SHCNE_UPDATEITEM, recursive: true);
 			_folderChangeWatcher.FolderChanged += FolderChangeWatcher_FolderChanged;
@@ -29,11 +29,8 @@ namespace Files.Storage
 
 		private void FolderChangeWatcher_FolderChanged(object? sender, WindowsFolderChangeEventArgs e)
 		{
-			// Network paths are skipped since checking them can block
-			if (string.IsNullOrEmpty(e.Path) || e.Path.StartsWith(@"\\", StringComparison.Ordinal) || !SystemIO.Directory.Exists(e.Path))
-				return;
-
-			FolderUpdated?.Invoke(this, e.Path);
+			if (!string.IsNullOrEmpty(e.Path))
+				ItemUpdated?.Invoke(this, e.Path);
 		}
 
 		public void Dispose()
