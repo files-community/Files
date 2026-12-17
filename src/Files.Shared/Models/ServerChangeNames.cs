@@ -14,4 +14,8 @@ public static class ServerChangeNames
 	public const string Updates = "Updates";
 
 	public static string Settings(string fileName) => $"Settings:{fileName}";
+
+	public const string FolderUpdatedPrefix = "FolderUpdated:";
+
+	public static string FolderUpdated(string path) => $"{FolderUpdatedPrefix}{path}";
 }

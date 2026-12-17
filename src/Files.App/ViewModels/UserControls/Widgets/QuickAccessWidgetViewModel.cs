@@ -70,6 +70,16 @@ namespace Files.App.ViewModels.UserControls.Widgets
 		{
 			if (!isDisposed && name == ServerChangeNames.PinnedFolders)
 				await SafetyExtensions.IgnoreExceptions(RefreshWidgetAsync, App.Logger, typeof(COMException));
+			else if (!isDisposed && name.StartsWith(ServerChangeNames.FolderUpdatedPrefix, StringComparison.Ordinal))
+			{
+				// A folder's custom icon may have changed
+				var path = name[ServerChangeNames.FolderUpdatedPrefix.Length..];
+				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+				{
+					if (Items.FirstOrDefault(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)) is { } item)
+						await ReloadThumbnailAsync(item, path);
+				});
+			}
 		}
 
 		public Task RefreshWidgetAsync()
@@ -266,7 +276,12 @@ namespace Files.App.ViewModels.UserControls.Widgets
 			if (recycleBinItem?.Path is not { } path)
 				return;
 
-			// Request the icon by path like the sidebar does, so it reflects the current state even when another app changed the bin
+			await ReloadThumbnailAsync(recycleBinItem, path);
+		}
+
+		private async Task ReloadThumbnailAsync(WidgetFolderCardItem item, string path)
+		{
+			// Request the icon by path like the sidebar does, so it reflects the current state even when another app changed it
 			await SafetyExtensions.IgnoreExceptions(async () =>
 			{
 				var iconData = await FileThumbnailHelper.GetIconAsync(path, Constants.ShellIconSizes.Large, true, IconOptions.ReturnIconOnly | IconOptions.SkipSizeSnapping);
@@ -278,7 +293,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 				{
 					var thumbnail = await iconData.ToBitmapAsync();
 					if (thumbnail is not null && !isDisposed)
-						recycleBinItem.Thumbnail = thumbnail;
+						item.Thumbnail = thumbnail;
 				});
 			}, App.Logger);
 		}

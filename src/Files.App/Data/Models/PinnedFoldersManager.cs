@@ -296,6 +296,23 @@ namespace Files.App.Data.Models
 				await LoadIconForLocationItemAsync(recycleBinItem, path);
 		}
 
+		/// <summary>
+		/// Reloads the icon of a pinned folder, e.g. after its custom icon was changed.
+		/// </summary>
+		public async Task ReloadIconAsync(string path)
+		{
+			LocationItem[] items;
+			lock (_PinnedFolderItems)
+			{
+				items = _PinnedFolderItems.OfType<LocationItem>()
+					.Where(item => item is not RecycleBinLocationItem && string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase))
+					.ToArray();
+			}
+
+			foreach (var item in items)
+				await LoadIconForLocationItemAsync(item, path);
+		}
+
 		private async Task LoadIconForLocationItemAsync(LocationItem locationItem, string path, bool isFolder = true)
 		{
 			try

@@ -10,6 +10,7 @@ internal static class StartupServices
 	internal static async Task InitializeAsync()
 	{
 		CatalogWatchers.Initialize();
+		_ = SafetyExtensions.IgnoreExceptions(FolderUpdateCatalog.StartAsync, Program.Logger);
 		_ = SafetyExtensions.IgnoreExceptions(UpdateCatalog.InitializeAsync, Program.Logger);
 		_ = menuInitialization.Value;
 		await Task.WhenAll(
@@ -35,5 +36,6 @@ internal static class StartupServices
 		SettingsStore.Stop();
 		CatalogWatchers.Dispose();
 		DriveCatalog.Stop();
+		FolderUpdateCatalog.Stop();
 	}
 }
