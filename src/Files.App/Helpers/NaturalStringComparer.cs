@@ -1,6 +1,8 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Globalization;
+
 namespace Files.App.Helpers
 {
 	// Credit: https://github.com/GihanSoft/NaturalStringComparer
@@ -63,96 +65,111 @@ namespace Files.App.Helpers
 
 			public static int Compare(ReadOnlySpan<char> x, ReadOnlySpan<char> y, StringComparison stringComparison)
 			{
-				// Handle file extensions specially
-				int xExtPos = GetExtensionPosition(x);
-				int yExtPos = GetExtensionPosition(y);
+				// The whole name is compared, so "ch.1.5" comes before "ch.10" and "v1.9.1" before "v1.10"
+				var compareInfo = CultureInfo.CurrentCulture.CompareInfo;
+				var xIndex = 0;
+				var yIndex = 0;
 
-				// If both have extensions, compare the names first
-				if (xExtPos >= 0 && yExtPos >= 0)
+				while (true)
 				{
-					var xName = x.Slice(0, xExtPos);
-					var yName = y.Slice(0, yExtPos);
+					// Hyphens and apostrophes are ignored at first, so "1.txt" comes before "1-1.txt" and "coop" before "co-op"
+					while (xIndex < x.Length && IsIgnorable(x[xIndex]))
+						xIndex++;
+					while (yIndex < y.Length && IsIgnorable(y[yIndex]))
+						yIndex++;
 
-					int nameCompare = CompareWithoutExtension(xName, yName, stringComparison);
-					if (nameCompare != 0)
-						return nameCompare;
+					if (xIndex >= x.Length || yIndex >= y.Length)
+						break;
 
-					// If names match, compare extensions
-					return x.Slice(xExtPos).CompareTo(y.Slice(yExtPos), stringComparison);
-				}
+					var xChar = x[xIndex];
+					var yChar = y[yIndex];
 
-				// Original comparison logic for non-extension cases
-				return CompareWithoutExtension(x, y, stringComparison);
-			}
-
-			private static int CompareWithoutExtension(ReadOnlySpan<char> x, ReadOnlySpan<char> y, StringComparison stringComparison)
-			{
-				var length = Math.Min(x.Length, y.Length);
-
-				for (var i = 0; i < length; i++)
-				{
-					while (i < x.Length && i < y.Length && IsIgnorableSeparator(x, i) && IsIgnorableSeparator(y, i))
-						i++;
-
-					if (i >= x.Length || i >= y.Length) break;
-
-					if (char.IsDigit(x[i]) && char.IsDigit(y[i]))
+					if (char.IsDigit(xChar) && char.IsDigit(yChar))
 					{
-						var xOut = GetNumber(x.Slice(i), out var xNumAsSpan);
-						var yOut = GetNumber(y.Slice(i), out var yNumAsSpan);
+						GetNumber(x.Slice(xIndex), out var xNumber);
+						GetNumber(y.Slice(yIndex), out var yNumber);
 
-						var compareResult = CompareNumValues(xNumAsSpan, yNumAsSpan);
-
+						var compareResult = CompareNumValues(xNumber, yNumber);
 						if (compareResult != 0) return compareResult;
 
-						i = -1;
-						length = Math.Min(xOut.Length, yOut.Length);
-
-						x = xOut;
-						y = yOut;
+						xIndex += xNumber.Length;
+						yIndex += yNumber.Length;
 						continue;
 					}
 
 					// Identical characters always compare equal, skip the expensive culture-aware comparison
-					if (x[i] == y[i])
-						continue;
+					if (xChar != yChar)
+					{
+						var charCompareResult = CompareChars(x.Slice(xIndex, 1), y.Slice(yIndex, 1), compareInfo);
+						if (charCompareResult != 0) return charCompareResult;
+					}
 
-					// Some cultures order CJK before Latin, unlike File Explorer
-					if (IsCjk(x[i]) != IsCjk(y[i]))
-						return IsCjk(x[i]) ? 1 : -1;
-
-					var charCompareResult = x.Slice(i, 1).CompareTo(y.Slice(i, 1), stringComparison);
-					if (charCompareResult != 0) return charCompareResult;
+					xIndex++;
+					yIndex++;
 				}
 
-				return x.Length.CompareTo(y.Length);
+				// The name that ends first comes first, e.g. "ch" before "ch.1"
+				var remainingCompare = (x.Length - xIndex).CompareTo(y.Length - yIndex);
+				if (remainingCompare != 0) return remainingCompare;
+
+				// Names that only differ by ignored characters, e.g. "ab" before "a-b"
+				var lengthCompare = x.Length.CompareTo(y.Length);
+				if (lengthCompare != 0) return lengthCompare;
+
+				// Names that only differ by accents, e.g. "ecole" before "École"
+				return compareInfo.Compare(x, y, CompareOptions.IgnoreCase);
 			}
+
+			private static int CompareChars(ReadOnlySpan<char> x, ReadOnlySpan<char> y, CompareInfo compareInfo)
+			{
+				// Symbols come first, then digits, then letters
+				var xKind = GetCharKind(x[0]);
+				var yKind = GetCharKind(y[0]);
+				if (xKind != yKind) return xKind.CompareTo(yKind);
+
+				if (xKind == CharKind.Symbol)
+				{
+					var symbolCompare = GetSymbolRank(x[0]).CompareTo(GetSymbolRank(y[0]));
+					if (symbolCompare != 0) return symbolCompare;
+				}
+
+				// Some cultures order CJK before Latin, unlike File Explorer
+				if (IsCjk(x[0]) != IsCjk(y[0]))
+					return IsCjk(x[0]) ? 1 : -1;
+
+				// Accents and case only decide between names that are otherwise equal
+				return compareInfo.Compare(x, y, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
+			}
+
+			// Symbols are ordered like in Windows: punctuation, currency signs, math signs, then the others
+			private const string PunctuationOrder = " !\"#$%&()*,./:;?@[\\]^_`{|}~";
+			private const string MathOrder = "+<=>";
+
+			private static int GetSymbolRank(char c)
+			{
+				var index = PunctuationOrder.IndexOf(c);
+				if (index >= 0) return index;
+
+				if (char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol)
+					return PunctuationOrder.Length;
+
+				index = MathOrder.IndexOf(c);
+				if (index >= 0) return PunctuationOrder.Length + 1 + index;
+
+				// Other math signs such as "±" come right after them
+				return PunctuationOrder.Length + 1 + MathOrder.Length + (char.GetUnicodeCategory(c) == UnicodeCategory.MathSymbol ? 0 : 1);
+			}
+
+			private enum CharKind { Symbol, Digit, Letter }
+
+			private static CharKind GetCharKind(char c)
+				=> char.IsDigit(c) ? CharKind.Digit : char.IsLetter(c) ? CharKind.Letter : CharKind.Symbol;
+
+			private static bool IsIgnorable(char c)
+				=> c is '-' or '\'';
 
 			private static bool IsCjk(char c)
 				=> c is (>= '\u3040' and <= '\u312F') or (>= '\u3400' and <= '\u9FFF') or (>= '\uAC00' and <= '\uD7A3');
-
-			private static int GetExtensionPosition(ReadOnlySpan<char> text)
-			{
-				// Find the last period that's not at the beginning
-				for (int i = text.Length - 1; i > 0; i--)
-				{
-					if (text[i] == '.')
-						return i;
-				}
-				return -1;
-			}
-
-			private static bool IsIgnorableSeparator(ReadOnlySpan<char> span, int index)
-			{
-				if (span[index] != '-' && span[index] != '_') return false;
-
-				// Check bounds before accessing span[index + 1] or span[index - 1]
-				if (index == 0) return span.Length > 1 && char.IsLetterOrDigit(span[index + 1]);
-				if (index == span.Length - 1) return span.Length > 1 && char.IsLetterOrDigit(span[index - 1]);
-
-				return char.IsLetterOrDigit(span[index - 1]) && char.IsLetterOrDigit(span[index + 1]);
-			}
-
 
 			private static ReadOnlySpan<char> GetNumber(ReadOnlySpan<char> span, out ReadOnlySpan<char> number)
 			{
