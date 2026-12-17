@@ -3139,9 +3139,24 @@ namespace Files.App.ViewModels
 			operationEvent.Set();
 		}
 
+		// The watcher of a folder that was left can still queue changes
+		private bool IsShownFolder(string path)
+		{
+			var currentPath = CurrentFolder?.ItemPath;
+			if (string.Equals(path.TrimPath(), currentPath.TrimPath(), StringComparison.OrdinalIgnoreCase))
+				return true;
+
+			return App.LibraryManager.TryGetLibrary(currentPath, out var library) &&
+				library.Folders.Any(x => string.Equals(x.TrimPath(), path.TrimPath(), StringComparison.OrdinalIgnoreCase));
+		}
+
 		private (List<string> AddedPaths, List<string> RemovedPaths) GetLostChanges(string path)
 		{
-			var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			// A library also lists the items of its other folders
+			var loadedPaths = filesAndFolders.ToList()
+				.Select(x => x.GetRequiredPath())
+				.Where(x => string.Equals(Path.GetDirectoryName(x).TrimPath(), path.TrimPath(), StringComparison.OrdinalIgnoreCase))
+				.ToHashSet(StringComparer.OrdinalIgnoreCase);
 			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
 			var currentPaths = new DirectoryInfo(path)
@@ -3396,16 +3411,15 @@ namespace Files.App.ViewModels
 										break;
 
 									case FILE_ACTION_LOST_CHANGES:
-										// The watcher of a folder that was left can still queue this
-										if (!string.Equals(operation.FileName.TrimPath(), CurrentFolder?.ItemPath.TrimPath(), StringComparison.OrdinalIgnoreCase))
+										if (!IsShownFolder(operation.FileName))
 											break;
 
 										var (addedPaths, removedPaths) = GetLostChanges(operation.FileName);
-										if (cancellationToken.IsCancellationRequested || !string.Equals(operation.FileName.TrimPath(), CurrentFolder?.ItemPath.TrimPath(), StringComparison.OrdinalIgnoreCase))
-											break;
-
 										foreach (var addedPath in addedPaths)
 										{
+											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
+												break;
+
 											if (await AddFileOrFolderAsync(addedPath) is { } itemAdded)
 											{
 												lastItemAdded = itemAdded;
@@ -3414,7 +3428,12 @@ namespace Files.App.ViewModels
 										}
 
 										foreach (var removedPath in removedPaths)
+										{
+											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
+												break;
+
 											anyEdits |= await RemoveFileOrFolderAsync(removedPath) is not null;
+										}
 										break;
 
 									case FILE_ACTION_ADDED_STREAM:
