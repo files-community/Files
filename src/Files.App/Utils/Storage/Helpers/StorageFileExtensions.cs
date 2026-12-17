@@ -355,6 +355,10 @@ namespace Files.App.Utils.Storage
 			{
 				title = Strings.Network.GetLocalizedResource();
 			}
+			else if (component.StartsWith(Constants.UserEnvironmentPaths.LibrariesFolderPath, StringComparison.Ordinal))
+			{
+				title = Strings.SidebarLibraries.GetLocalizedResource();
+			}
 			else if (component.EndsWith(':'))
 			{
 				var drivesViewModel = Ioc.Default.GetRequiredService<DrivesViewModel>();
