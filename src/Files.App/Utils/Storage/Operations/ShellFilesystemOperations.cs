@@ -611,7 +611,7 @@ namespace Files.App.Utils.Storage
 								await sourceMatch.Select(x => x.dest).ToListAsync(),
 								await sourceMatch.Select(x => x.coll).ToListAsync(), progress, cancellationToken);
 
-							return new(retryResult.History, retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources));
+							return retryResult with { AllItemsTransferred = retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources) };
 					}
 				}
 				else if (moveResult.Items.Any(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NameTooLong))
@@ -626,7 +626,7 @@ namespace Files.App.Utils.Storage
 						await sourceMatch.Select(x => x.dest).ToListAsync(),
 						await sourceMatch.Select(x => x.coll).ToListAsync(), progress, cancellationToken);
 
-					return new(retryResult.History, retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources));
+					return retryResult with { AllItemsTransferred = retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources) };
 				}
 				else if (moveResult.Items.Any(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NotFound))
 				{
@@ -666,7 +666,7 @@ namespace Files.App.Utils.Storage
 						await sourceMatch.Select(x => x.dest).ToListAsync(),
 						await sourceMatch.Select(x => x.coll).ToListAsync(), progress, cancellationToken);
 
-					return new(retryResult.History, retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources));
+					return retryResult with { AllItemsTransferred = retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources) };
 				}
 
 				return new(null, false);

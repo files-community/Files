@@ -380,30 +380,11 @@ namespace Files.App.Utils.Storage
 
 			if (!source.IsEmpty())
 			{
-				ReturnResult returnStatus = ReturnResult.InProgress;
+				var destinations = await GetPasteDestinationsAsync(source, destination);
+				if (destinations is null)
+					return ReturnResult.Failed;
 
-				var destinations = new List<string>();
-				List<ShellFileItem>? binItems = null;
-				foreach (var item in source)
-				{
-					if (StorageTrashBinService.IsUnderTrashBin(item.Path))
-					{
-						binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-						if (!binItems.IsEmpty()) // Might still be null because we're deserializing the list from Json
-						{
-							var matchingItem = binItems.FirstOrDefault(x => x.RecyclePath == item.Path); // Get original file name
-							destinations.Add(PathNormalization.Combine(destination, matchingItem?.FileName ?? item.Name));
-						}
-					}
-					else
-					{
-						destinations.Add(PathNormalization.Combine(destination, item.Name));
-					}
-				}
-
-				returnStatus = await CopyItemsAsync(source, destinations, showDialog, registerHistory);
-
-				return returnStatus;
+				return await CopyItemsAsync(source, destinations, showDialog, registerHistory);
 			}
 
 			if (packageView.Contains(StandardDataFormats.Bitmap))
@@ -485,7 +466,12 @@ namespace Files.App.Utils.Storage
 			var moveResult = await filesystemOperations.MoveItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
 			var history = moveResult.History;
 
-			if (returnStatus == ReturnResult.InProgress || returnStatus == ReturnResult.Success)
+			if (moveResult.FailureStatus is { } failureStatus)
+			{
+				returnStatus = failureStatus.ToStatus();
+				banner.Progress.ReportStatus(failureStatus);
+			}
+			else if (returnStatus == ReturnResult.InProgress || returnStatus == ReturnResult.Success)
 				banner.Progress.ReportStatus(FileSystemStatusCode.Success);
 
 			await Task.Yield();
@@ -543,28 +529,38 @@ namespace Files.App.Utils.Storage
 
 			var (source, isSourceComplete) = await GetDraggedStorageItemsAsync(packageView);
 
-			var destinations = new List<string>();
-			List<ShellFileItem>? binItems = null;
-			foreach (var item in source)
-			{
-				if (StorageTrashBinService.IsUnderTrashBin(item.Path))
-				{
-					binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-					if (!binItems.IsEmpty()) // Might still be null because we're deserializing the list from Json
-					{
-						var matchingItem = binItems.FirstOrDefault(x => x.RecyclePath == item.Path); // Get original file name
-						destinations.Add(PathNormalization.Combine(destination, matchingItem?.FileName ?? item.Name));
-					}
-				}
-				else
-				{
-					destinations.Add(PathNormalization.Combine(destination, item.Name));
-				}
-			}
+			var destinations = await GetPasteDestinationsAsync(source, destination);
+			if (destinations is null)
+				return (ReturnResult.Failed, false);
 
 			var (returnStatus, isCompleted) = await MoveItemsWithCompletionAsync(source, destinations, showDialog, registerHistory);
 
 			return (returnStatus, isCompleted && isSourceComplete);
+		}
+
+		/// <summary>
+		/// Gets the destination of each pasted item, or null when the name of a Recycle Bin item can't be found.
+		/// </summary>
+		private async Task<List<string>?> GetPasteDestinationsAsync(IEnumerable<IStorageItemWithPath> source, string destination)
+		{
+			var destinations = new List<string>();
+			List<ShellFileItem>? binItems = null;
+			foreach (var item in source)
+			{
+				var name = item.Name;
+				if (StorageTrashBinService.IsUnderTrashBin(item.Path))
+				{
+					binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
+					if (binItems.IsEmpty())
+						return null;
+
+					name = binItems.FirstOrDefault(x => string.Equals(x.RecyclePath, item.Path, StringComparison.OrdinalIgnoreCase))?.FileName ?? item.Name;
+				}
+
+				destinations.Add(PathNormalization.Combine(destination, name));
+			}
+
+			return destinations;
 		}
 
 		public Task<ReturnResult> RenameAsync(IStorageItem source, string newName, NameCollisionOption collision, bool registerHistory, bool showExtensionDialog = true)

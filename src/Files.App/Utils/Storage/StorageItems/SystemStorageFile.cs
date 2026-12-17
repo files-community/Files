@@ -155,7 +155,8 @@ namespace Files.App.Utils.Storage
 					await File.MoveAsync(sysFolder.Folder, desiredNewName, option);
 					return;
 				}
-				await CopyAsync(destinationFolder, desiredNewName, option);
+				_ = await CopyAsync(destinationFolder, desiredNewName, option)
+					?? throw new IOException($"Failed to copy '{Name}' to '{desiredNewName}'.");
 				// Move unsupported, copy but do not delete original
 			});
 		}

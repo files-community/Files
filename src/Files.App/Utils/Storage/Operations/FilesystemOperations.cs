@@ -1001,6 +1001,7 @@ namespace Files.App.Utils.Storage
 
 			var rawStorageHistory = new List<IStorageHistory?>();
 			var allItemsTransferred = true;
+			FileSystemStatusCode? failureStatus = null;
 
 			for (int i = 0; i < source.Count; i++)
 			{
@@ -1025,6 +1026,9 @@ namespace Files.App.Utils.Storage
 
 					if (!isMoved)
 						allItemsTransferred = false;
+
+					if (!result)
+						failureStatus ??= result.ErrorCode;
 				}
 				else
 				{
@@ -1041,9 +1045,9 @@ namespace Files.App.Utils.Storage
 				return new(new StorageHistory(
 					storageHistory[0].OperationType,
 					await storageHistory.SelectMany(item => item.Source).ToListAsync(),
-					await storageHistory.SelectMany(item => item.Destination!).ToListAsync()), allItemsTransferred);
+					await storageHistory.SelectMany(item => item.Destination!).ToListAsync()), allItemsTransferred, failureStatus);
 			}
-			return new(null, allItemsTransferred);
+			return new(null, allItemsTransferred, failureStatus);
 		}
 
 		public async Task<IStorageHistory?> DeleteItemsAsync(IList<IStorageItem> source, IProgress<StatusCenterItemProgressModel>? progress, bool permanently, CancellationToken cancellationToken)
