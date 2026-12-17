@@ -127,8 +127,9 @@ namespace Files.App.Views.Settings
 			var textBox = (TextBox)sender;
 			if (editingTag is not { } tag || !ReferenceEquals(textBox.DataContext, tag))
 				return;
-			var text = textBox.Text;
-			var isNullOrEmpty = string.IsNullOrEmpty(text);
+			var isNullOrEmpty = string.IsNullOrEmpty(textBox.Text);
+			// Names are trimmed when saved, so "Work " must be checked as "Work"
+			var text = textBox.Text.Trim();
 			tag.IsNameValid = isNullOrEmpty || (IsNameValid(text) && !ViewModel.Tags.Any(item => item.Tag.Name == text && tag.Tag.Name != text));
 			tag.CanCommit = !isNullOrEmpty && tag.IsNameValid && (
 				text != tag.Tag.Name ||
@@ -151,8 +152,9 @@ namespace Files.App.Views.Settings
 		private void NewTagTextBox_TextChanged(object sender, TextChangedEventArgs e)
 		{
 			var text = ((TextBox)sender).Text;
+			var name = text.Trim();
 			ViewModel.NewTag.Name = text;
-			ViewModel.NewTag.IsNameValid = string.IsNullOrEmpty(text) || (IsNameValid(text) && !ViewModel.Tags.Any(tag => text == tag.Tag.Name));
+			ViewModel.NewTag.IsNameValid = string.IsNullOrEmpty(text) || (IsNameValid(name) && !ViewModel.Tags.Any(tag => name == tag.Tag.Name));
 		}
 
 		private void KeyboardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
