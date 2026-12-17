@@ -270,7 +270,7 @@ namespace Files.App.Helpers
 			if (!result)
 				return false;
 
-			var shortcutPath = Path.Combine(Constants.UserEnvironmentPaths.DesktopPath, shortcutName);
+			var shortcutPath = FilesystemHelpers.GetAvailablePath(Path.Combine(Constants.UserEnvironmentPaths.DesktopPath, shortcutName));
 
 			return await FileOperationsHelpers.CreateOrUpdateLinkAsync(shortcutPath, destinationPath, arguments);
 		}
