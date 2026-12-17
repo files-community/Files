@@ -493,8 +493,8 @@ namespace Files.App.Utils
 		public bool IsArchive => this is ZipItem;
 		public bool IsAlternateStream => this is AlternateStreamItem;
 		public bool IsGitItem => this is IGitItem;
-		public virtual bool IsExecutable => !IsFolder && FileExtensionHelpers.IsExecutableFile(ItemPath);
-		public virtual bool IsScriptFile => FileExtensionHelpers.IsScriptFile(ItemPath);
+		public virtual bool IsExecutable => !IsFolder && FileExtensionHelpers.IsExecutableFile(Path.GetExtension(ItemPath));
+		public virtual bool IsScriptFile => !IsFolder && FileExtensionHelpers.IsScriptFile(Path.GetExtension(ItemPath));
 		public bool IsPinned => App.QuickAccessManager.Model.PinnedFolders.Contains(this.GetRequiredPath());
 		public bool IsDriveRoot => ItemPath == PathNormalization.GetPathRoot(ItemPath);
 		public bool IsElevationRequired { get; set; }
