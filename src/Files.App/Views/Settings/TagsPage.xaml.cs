@@ -128,7 +128,6 @@ namespace Files.App.Views.Settings
 			if (editingTag is not { } tag || !ReferenceEquals(textBox.DataContext, tag))
 				return;
 			var isNullOrEmpty = string.IsNullOrEmpty(textBox.Text);
-			// Names are trimmed when saved, so "Work " must be checked as "Work", and tags are looked up by name ignoring case
 			var text = textBox.Text.Trim();
 			tag.IsNameValid = isNullOrEmpty || (IsNameValid(text) && !ViewModel.Tags.Any(item => item != tag && string.Equals(item.Tag.Name, text, StringComparison.OrdinalIgnoreCase)));
 			tag.CanCommit = !isNullOrEmpty && tag.IsNameValid && (
