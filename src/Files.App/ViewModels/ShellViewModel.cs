@@ -3423,7 +3423,7 @@ namespace Files.App.ViewModels
 											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
 												break;
 
-											if (await AddFileOrFolderAsync(addedPath) is { } itemAdded)
+											if (await AddFileOrFolderAsync(addedPath, cancellationToken) is { } itemAdded)
 											{
 												lastItemAdded = itemAdded;
 												anyEdits = true;
@@ -3508,7 +3508,7 @@ namespace Files.App.ViewModels
 				UniversalStorageEnumerator.AddFileAsync(ShellStorageFile.FromShellItem(item), currentStorageFolder, addFilesCTS.Token);
 		}
 
-		private async Task AddFileOrFolderAsync(ListedItem? item)
+		private async Task AddFileOrFolderAsync(ListedItem? item, CancellationToken cancellationToken = default)
 		{
 			if (item is null)
 				return;
@@ -3519,6 +3519,13 @@ namespace Files.App.ViewModels
 			}
 			catch (OperationCanceledException)
 			{
+				return;
+			}
+
+			// The folder may have been left while waiting
+			if (cancellationToken.IsCancellationRequested)
+			{
+				enumFolderSemaphore.Release();
 				return;
 			}
 
@@ -3540,7 +3547,7 @@ namespace Files.App.ViewModels
 			enumFolderSemaphore.Release();
 		}
 
-		private async Task<ListedItem?> AddFileOrFolderAsync(string fileOrFolderPath)
+		private async Task<ListedItem?> AddFileOrFolderAsync(string fileOrFolderPath, CancellationToken cancellationToken = default)
 		{
 			FINDEX_INFO_LEVELS findInfoLevel = FINDEX_INFO_LEVELS.FindExInfoBasic;
 			var additionalFlags = FIND_FIRST_EX_CASE_SENSITIVE;
@@ -3581,9 +3588,9 @@ namespace Files.App.ViewModels
 			if (listedItem is null)
 				return null;
 
-			await AddFileOrFolderAsync(listedItem);
+			await AddFileOrFolderAsync(listedItem, cancellationToken);
 
-			return listedItem;
+			return cancellationToken.IsCancellationRequested ? null : listedItem;
 		}
 
 		private async Task<(ListedItem Item, CloudDriveSyncStatus? SyncStatus, long? Size, DateTimeOffset Created, DateTimeOffset Modified)?> GetFileOrFolderUpdateInfoAsync(ListedItem item, bool hasSyncStatus)
