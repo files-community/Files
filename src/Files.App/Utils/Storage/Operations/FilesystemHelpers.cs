@@ -588,7 +588,7 @@ namespace Files.App.Utils.Storage
 					if
 					(
 						showExtensionDialog &&
-						Path.GetExtension(source.Path) != Path.GetExtension(newName) &&
+						!Path.GetExtension(source.Path).Equals(Path.GetExtension(newName), StringComparison.OrdinalIgnoreCase) &&
 						UserSettingsService.FoldersSettingsService.ShowFileExtensionWarning
 					)
 					{
