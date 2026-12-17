@@ -145,7 +145,7 @@ namespace Files.App.Utils.Storage
 
 		public override IAsyncOperation<BaseBasicProperties> GetBasicPropertiesAsync()
 		{
-			return Task.FromResult(new BaseBasicProperties()).AsAsyncOperation();
+			return Task.FromResult<BaseBasicProperties>(new NativeFileBasicProperties(Path, DateCreated)).AsAsyncOperation();
 		}
 
 		public override IAsyncOperation<BaseStorageFolder?> GetParentAsync()
@@ -301,5 +301,27 @@ namespace Files.App.Utils.Storage
 
 		public override IAsyncOperation<StorageFile> ToStorageFileAsync()
 			=> throw new NotSupportedException();
+
+		private sealed partial class NativeFileBasicProperties : BaseBasicProperties
+		{
+			public override ulong Size { get; }
+			public override DateTimeOffset DateCreated { get; }
+			public override DateTimeOffset DateModified { get; }
+
+			public NativeFileBasicProperties(string path, DateTimeOffset dateCreated)
+			{
+				DateCreated = dateCreated;
+				DateModified = DateTimeOffset.Now;
+
+				// Read the values of the file itself, not of a shortcut target
+				var fileInfo = SafetyExtensions.IgnoreExceptions(() => new FileInfo(path) is { Exists: true } info ? info : null);
+				if (fileInfo is null)
+					return;
+
+				Size = (ulong)fileInfo.Length;
+				DateCreated = fileInfo.CreationTime;
+				DateModified = fileInfo.LastWriteTime;
+			}
+		}
 	}
 }
