@@ -706,7 +706,7 @@ namespace Files.App.Utils.Storage
 		{
 			var nonConflictingItems = new List<BaseFileSystemDialogItemViewModel>();
 			var conflictingItems = new List<BaseFileSystemDialogItemViewModel>();
-			var collisions = new Dictionary<string, FileNameConflictResolveOptionType>();
+			var sourceItems = new List<FileSystemDialogConflictItemViewModel>();
 
 			foreach (var (src, dest) in source.Zip(destination))
 			{
@@ -719,12 +719,7 @@ namespace Files.App.Utils.Storage
 					DestinationDisplayName = Path.GetFileName(dest)
 				};
 
-				if (!collisions.TryAdd(itemPathOrName, FileNameConflictResolveOptionType.GenerateNewName))
-				{
-					// Something strange happened, log
-					App.Logger.LogWarning($"Duplicate key when resolving conflicts: {LogPathHelper.RedactPath(itemPathOrName)}, {LogPathHelper.RedactPath(src.Name)}\n" +
-						$"Source: {string.Join(", ", source.Select(x => LogPathHelper.RedactPath(string.IsNullOrEmpty(x.Path) ? x.Name : x.Path)))}");
-				}
+				sourceItems.Add(incomingItem);
 
 				// Assume GenerateNewName when source and destination are the same
 				if (string.IsNullOrEmpty(src.Path) || src.Path != dest)
@@ -766,25 +761,11 @@ namespace Files.App.Utils.Storage
 						return ([], true, itemsResult);
 					}
 				}
-
-				collisions.Clear();
-				foreach (var item in itemsResult)
-				{
-					if (!string.IsNullOrEmpty(item.SourcePath))
-						collisions.TryAdd(item.SourcePath, item.ConflictResolveOption);
-				}
 			}
 
-			// Since collisions are scrambled, we need to sort them PATH--PATH
-			var newCollisions = new List<FileNameConflictResolveOptionType>();
-
-			foreach (var src in source)
-			{
-				var itemPathOrName = string.IsNullOrEmpty(src.Path) ? src.Name : src.Path;
-				bool found = collisions.TryGetValue(itemPathOrName, out var match);
-				var fileNameConflictResolveOptionType = found ? match : FileNameConflictResolveOptionType.Skip;
-				newCollisions.Add(fileNameConflictResolveOptionType);
-			}
+			var newCollisions = itemsResult is null
+				? sourceItems.Select(_ => FileNameConflictResolveOptionType.GenerateNewName).ToList()
+				: sourceItems.Select(x => x.ConflictResolveOption).ToList();
 
 			return (newCollisions, false, itemsResult ?? new List<IFileSystemDialogConflictItemViewModel>());
 		}
@@ -883,9 +864,10 @@ namespace Files.App.Utils.Storage
 					try
 					{
 						dropBytes = new byte[stream.Size];
-						bytesRead = await stream.AsStreamForRead().ReadAsync(dropBytes);
+						await stream.AsStreamForRead().ReadExactlyAsync(dropBytes);
+						bytesRead = dropBytes.Length;
 					}
-					catch (COMException)
+					catch (Exception ex) when (ex is COMException or EndOfStreamException)
 					{
 					}
 
