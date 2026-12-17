@@ -104,6 +104,37 @@ namespace Files.App.ViewModels.Dialogs
 
 		public DisposableArray? Password { get; private set; }
 
+		private bool isWrongPassword;
+		public bool IsWrongPassword
+		{
+			get => isWrongPassword;
+			set => SetProperty(ref isWrongPassword, value);
+		}
+
+		private bool isCheckingPassword;
+		public bool IsCheckingPassword
+		{
+			get => isCheckingPassword;
+			set => SetProperty(ref isCheckingPassword, value);
+		}
+
+		private bool isPasswordCheckIndeterminate = true;
+		public bool IsPasswordCheckIndeterminate
+		{
+			get => isPasswordCheckIndeterminate;
+			set => SetProperty(ref isPasswordCheckIndeterminate, value);
+		}
+
+		private double passwordCheckProgress;
+		public double PasswordCheckProgress
+		{
+			get => passwordCheckProgress;
+			set => SetProperty(ref passwordCheckProgress, value);
+		}
+
+		public Task<bool> IsPasswordCorrectAsync(DisposableArray password, CancellationToken cancellationToken, IProgress<double>? progress = null)
+			=> Ioc.Default.GetRequiredService<IStorageArchiveService>().IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password), cancellationToken, progress);
+
 		public EncodingItem[] EncodingOptions { get; set; } = EncodingItem.Defaults;
 
 		public EncodingItem SelectedEncoding { get; set; }

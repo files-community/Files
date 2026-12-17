@@ -435,6 +435,56 @@ namespace Files.App.Services
 			return zipFile.ArchiveFileData.Any(file => file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"));
 		}
 
+		private static readonly string[] FailFastMethods = ["LZMA", "Deflate", "BZip2", "PPMd"];
+
+		/// <inheritdoc/>
+		public async Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, CancellationToken cancellationToken = default, IProgress<double>? progress = null)
+		{
+			PasswordCheckStream? stream = null;
+			try
+			{
+				// An archive with encrypted names can't be opened with a wrong password
+				using var zipFile = string.IsNullOrEmpty(password) ? new SevenZipExtractor(archiveFilePath) : new SevenZipExtractor(archiveFilePath, password);
+
+				// Otherwise the password is only needed for the content, so the cheapest encrypted file to read is read (the first one in a solid archive, as later files need the ones before them)
+				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"))).ToList();
+				if (encryptedFiles.Count == 0)
+					return true;
+
+				// An empty file is only read when all the encrypted files are empty
+				if (encryptedFiles.Any(file => file.Size > 0))
+					encryptedFiles.RemoveAll(file => file.Size == 0);
+
+				// A wrong password fails at the first bytes only with a password check (zip AES) or a compression method that rejects bad data, otherwise the file is read to its end
+				static bool IsReadToEnd(ArchiveFileInfo file) => !file.Method.Contains("AES-") && (file.Method.Contains("Copy") || file.Method.Contains("Store") || !FailFastMethods.Any(method => file.Method.Contains(method, StringComparison.OrdinalIgnoreCase)));
+
+				const long ProbeLimit = 1024 * 1024;
+				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.OrderBy(file => IsReadToEnd(file) ? file.Size : Math.Min(file.Size, ProbeLimit)).ThenBy(file => file.Size).First();
+				var readToEnd = IsReadToEnd(encryptedFile);
+				stream = new(cancellationToken, readToEnd ? long.MaxValue : ProbeLimit, readToEnd && encryptedFile.Size > ProbeLimit ? progress : null, (long)encryptedFile.Size);
+
+				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
+				return true;
+			}
+			catch (Exception) when (stream is { IsLimitReached: true })
+			{
+				return true;
+			}
+			catch (SevenZipOpenFailedException ex)
+			{
+				return ex.Result is not OperationResult.WrongPassword;
+			}
+			catch (ExtractionFailedException ex)
+			{
+				return ex.Result is not (OperationResult.WrongPassword or OperationResult.DataError or OperationResult.CrcError);
+			}
+			catch (Exception)
+			{
+				// An archive that can't be read for another reason is left to the extraction to report
+				return true;
+			}
+		}
+
 		/// <inheritdoc/>
 		public async Task<bool> IsEncodingUndeterminedAsync(string archiveFilePath)
 		{
@@ -505,9 +555,45 @@ namespace Files.App.Services
 					? new SevenZipExtractor(archive.Path)
 					: new SevenZipExtractor(archive.Path, password);
 
-				// Force to load archive (1665013614u)
-				return extractor.ArchiveFileData is null ? null : extractor;
+				try
+				{
+					// Force to load archive (1665013614u)
+					return extractor.ArchiveFileData is null ? null : extractor;
+				}
+				catch
+				{
+					// An archive that can't be opened would stay locked
+					extractor.Dispose();
+					throw;
+				}
 			});
+		}
+	}
+
+	// Discards what is written and stops the extraction at the limit or when it is canceled
+	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken, long limit, IProgress<double>? progress = null, long totalLength = 0) : MemoryStream
+	{
+		private long length;
+		private long reportedPercent;
+
+		public bool IsLimitReached { get; private set; }
+
+		public override void Write(byte[] buffer, int offset, int count)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			if (progress is not null && totalLength > 0)
+			{
+				var percent = Math.Min((length + count) * 100 / totalLength, 100);
+				if (percent > reportedPercent)
+					progress.Report(reportedPercent = percent);
+			}
+
+			if ((length += count) >= limit)
+			{
+				IsLimitReached = true;
+				throw new OperationCanceledException();
+			}
 		}
 	}
 }

@@ -82,6 +82,21 @@
 					VerticalAlignment="Stretch"
 					PlaceholderText="{helpers:ResourceString Name=Password}" />
 
+				<ProgressBar
+					x:Name="PasswordCheckProgressBar"
+					HorizontalAlignment="Stretch"
+					IsIndeterminate="{x:Bind ViewModel.IsPasswordCheckIndeterminate, Mode=OneWay}"
+					Maximum="100"
+					Value="{x:Bind ViewModel.PasswordCheckProgress, Mode=OneWay}"
+					Visibility="{x:Bind ViewModel.IsCheckingPassword, Mode=OneWay}" />
+
+				<TextBlock
+					x:Name="WrongPasswordMessage"
+					Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+					Text="{helpers:ResourceString Name=CredentialDialogIncorrectPassword}"
+					TextWrapping="Wrap"
+					Visibility="{x:Bind ViewModel.IsWrongPassword, Mode=OneWay}" />
+
 			</StackPanel>
 
 			<!--  Encoding  -->
