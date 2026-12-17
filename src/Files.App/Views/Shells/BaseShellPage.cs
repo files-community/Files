@@ -521,7 +521,15 @@ namespace Files.App.Views.Shells
 
 				cts = new CancellationTokenSource();
 
-				var components = await StorageFileExtensions.GetDirectoryPathComponentsWithDisplayNameAsync(newWorkingDir);
+				// Components already shown keep their display name instead of being looked up again
+				var knownTitles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+				foreach (var component in ToolbarViewModel.PathComponents)
+				{
+					if (component.Path is not null && component.Title is not null)
+						knownTitles.TryAdd(component.Path, component.Title);
+				}
+
+				var components = await StorageFileExtensions.GetDirectoryPathComponentsWithDisplayNameAsync(newWorkingDir, knownTitles);
 
 				// Cancel if overrided by single item
 				if (cts.IsCancellationRequested)

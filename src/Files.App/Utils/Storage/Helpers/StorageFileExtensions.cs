@@ -176,7 +176,7 @@ namespace Files.App.Utils.Storage
 			return pathBoxItems;
 		}
 
-		public static async Task<List<PathBoxItem>> GetDirectoryPathComponentsWithDisplayNameAsync(string value)
+		public static async Task<List<PathBoxItem>> GetDirectoryPathComponentsWithDisplayNameAsync(string value, IReadOnlyDictionary<string, string>? knownTitles = null)
 		{
 			var pathBoxItems = GetDirectoryPathComponents(value);
 
@@ -188,6 +188,8 @@ namespace Files.App.Utils.Storage
 					item.Title = Strings.ReleaseNotes.GetLocalizedResource();
 				else if (item.Path == "Settings")
 					item.Title = Strings.Settings.GetLocalizedResource();
+				else if (knownTitles?.TryGetValue(item.Path!, out var knownTitle) is true)
+					item.Title = knownTitle;
 				else
 				{
 					var path = item.Path!;
