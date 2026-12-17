@@ -8,13 +8,13 @@ namespace Files.App.Utils.Storage
 	public static class SortingHelper
 	{
 		private static object? OrderByNameFunc(ListedItem item)
-			=> item.Name;
+			=> item.ItemNameRaw;
 
 		public static Func<ListedItem, object?> GetSortFunc(SortOption directorySortOption)
 		{
 			return directorySortOption switch
 			{
-				SortOption.Name => item => item.Name,
+				SortOption.Name => item => item.ItemNameRaw,
 				SortOption.DateModified => item => item.ItemDateModifiedReal,
 				SortOption.DateCreated => item => item.ItemDateCreatedReal,
 				SortOption.FileType => item => item.ItemType,
@@ -111,11 +111,6 @@ namespace Files.App.Utils.Storage
 					? ordered.ThenBy(OrderByNameFunc, naturalStringComparer)
 					: ordered.ThenByDescending(OrderByNameFunc, naturalStringComparer);
 			}
-
-			// Displayed names can match when extensions are hidden, so the full names decide the order
-			ordered = directorySortDirection == SortDirection.Ascending
-				? ordered.ThenBy(item => (object?)item.ItemNameRaw, naturalStringComparer)
-				: ordered.ThenByDescending(item => (object?)item.ItemNameRaw, naturalStringComparer);
 
 			return ordered;
 		}
