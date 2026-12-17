@@ -3377,6 +3377,10 @@ namespace Files.App.ViewModels
 										break;
 
 									case FILE_ACTION_REMOVED:
+										// Changing only the case of a name is reported as a deletion before the rename, while the item still exists
+										if (Path.Exists(operation.FileName))
+											break;
+
 										var itemRemoved = await RemoveFileOrFolderAsync(operation.FileName);
 										if (itemRemoved is not null)
 											anyEdits = true;
