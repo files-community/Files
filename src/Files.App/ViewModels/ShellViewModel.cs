@@ -2708,6 +2708,9 @@ namespace Files.App.ViewModels
 				}
 				else
 				{
+					// Resolved while the folder is listed
+					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
+
 					await Task.Run(async () =>
 					{
 						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), intermediateAction: async (intermediateList) =>
@@ -2733,7 +2736,7 @@ namespace Files.App.ViewModels
 					});
 
 					// Cache the resolved folder so the post-enum switch reuses it.
-					currentStorageFolder ??= await FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
+					currentStorageFolder ??= await storageFolderTask;
 					rootFolder ??= currentStorageFolder?.Item;
 					if (rootFolder is not null)
 					{
