@@ -327,7 +327,15 @@ namespace Files.App.Utils.Storage
 
 			itemManipulationModel?.ClearSelection();
 
-			IStorageHistory? history = await filesystemOperations.CopyItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
+			IStorageHistory? history = null;
+			try
+			{
+				history = await filesystemOperations.CopyItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
+			}
+			catch (OperationCanceledException)
+			{
+				returnStatus = ReturnResult.Cancelled;
+			}
 
 			if (returnStatus == ReturnResult.InProgress || returnStatus == ReturnResult.Success)
 				banner.Progress.ReportStatus(FileSystemStatusCode.Success);
