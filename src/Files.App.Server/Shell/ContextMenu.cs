@@ -34,6 +34,32 @@ namespace Files.App.Server
 			this.packagedVerbs = packagedVerbs ?? [];
 		}
 
+		public static async Task<bool> HasVerbAsync(string verb, string path, uint flags = PInvoke.CMF_OPTIMIZEFORINVOKE)
+		{
+			if (string.IsNullOrEmpty(verb) || string.IsNullOrEmpty(path))
+				return false;
+
+			var worker = ContextMenuWorkerPool.Rent();
+			try
+			{
+				return await worker.Thread.PostMethod(() => OpenShellItems([path], shellItems =>
+				{
+					try
+					{
+						return ClassicContextMenuBackend.HasVerb(ShellItemArray.Create(shellItems), verb, flags);
+					}
+					catch (COMException)
+					{
+						return false;
+					}
+				}));
+			}
+			finally
+			{
+				ContextMenuWorkerPool.Return(worker);
+			}
+		}
+
 		public static async Task<bool> InvokeVerb(string verb, params string?[] filePaths)
 		{
 			using var contextMenu = await GetContextMenuForFiles(filePaths, PInvoke.CMF_DEFAULTONLY);
@@ -184,7 +210,7 @@ namespace Files.App.Server
 			return null;
 		}
 
-		private static T? OpenShellItems<T>(string[] paths, Func<ShellItem[], T?> create) where T : class
+		private static T? OpenShellItems<T>(string[] paths, Func<ShellItem[], T?> create)
 		{
 			var shellItems = new List<ShellItem>();
 			try
@@ -195,7 +221,7 @@ namespace Files.App.Server
 			}
 			catch
 			{
-				return null;
+				return default;
 			}
 			finally
 			{
