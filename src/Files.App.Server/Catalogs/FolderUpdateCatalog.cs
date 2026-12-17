@@ -8,19 +8,18 @@ namespace Files.App.Server;
 internal static class FolderUpdateCatalog
 {
 	// The shell notifications are delivered to a window, so they are received on the server dispatcher
-	internal static Task StartAsync() => ServerHost.InvokeAsync(() =>
+	private static readonly Lazy<Task> initialization = new(() => ServerHost.InvokeAsync(() =>
 	{
 		WindowsItemUpdateManager.Default.ItemUpdated += OnItemUpdated;
 		WindowsItemUpdateManager.Default.Start();
-	});
+	}));
+
+	internal static Task StartAsync() => initialization.Value;
 
 	// Lets every Files window reload a folder's icon, e.g. after its custom icon was changed in File Explorer
 	private static void OnItemUpdated(object? sender, string path)
 	{
-		// Network paths are skipped and folders are checked off the dispatcher, since a drive can be slow to answer
-		if (path.StartsWith(@"\\", StringComparison.Ordinal))
-			return;
-
+		// Folders are checked off the dispatcher, since a drive can be slow to answer
 		_ = Task.Run(() =>
 		{
 			if (Directory.Exists(path))
