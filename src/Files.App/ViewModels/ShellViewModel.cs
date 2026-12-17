@@ -2708,6 +2708,9 @@ namespace Files.App.ViewModels
 				}
 				else
 				{
+					// SetWorkingDirectoryAsync already checked the working directory
+					bool? isGitRepository = library is null ? IsValidGitDirectory : null;
+
 					await Task.Run(async () =>
 					{
 						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), intermediateAction: async (intermediateList) =>
@@ -2719,7 +2722,7 @@ namespace Files.App.ViewModels
 								await OrderFilesAndFoldersAsync();
 
 							await ApplyFilesAndFoldersChangesAsync();
-						});
+						}, isGitRepository: isGitRepository);
 
 						filesAndFolders.AddRange(fileList);
 
