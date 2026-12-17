@@ -145,7 +145,7 @@ namespace Files.App.Utils.Storage
 		/// <summary>
 		/// Moves <paramref name="source"/> to <paramref name="destination"/> fullPath
 		/// </summary>
-		Task<IStorageHistory?> MoveItemsAsync(
+		Task<MoveResult> MoveItemsAsync(
 			IList<IStorageItem> source,
 			IList<string> destination,
 			IList<FileNameConflictResolveOptionType> collisions,
@@ -155,7 +155,7 @@ namespace Files.App.Utils.Storage
 		/// <summary>
 		/// Moves <paramref name="source"/> to <paramref name="destination"/> fullPath
 		/// </summary>
-		Task<IStorageHistory?> MoveItemsAsync(
+		Task<MoveResult> MoveItemsAsync(
 			IList<IStorageItemWithPath> source,
 			IList<string> destination,
 			IList<FileNameConflictResolveOptionType> collisions,

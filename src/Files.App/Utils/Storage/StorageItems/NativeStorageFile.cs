@@ -232,7 +232,8 @@ namespace Files.App.Utils.Storage
 				}
 				else
 				{
-					await CopyAsync(destinationFolder, desiredNewName, option);
+					_ = await CopyAsync(destinationFolder, desiredNewName, option)
+						?? throw new IOException($"Failed to copy '{Name}' to '{desiredNewName}'.");
 					await DeleteAsync();
 				}
 			});
