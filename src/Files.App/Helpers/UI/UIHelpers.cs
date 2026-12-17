@@ -85,6 +85,8 @@ namespace Files.App.Helpers
 			}
 		}
 
+		private static ContentDialog? openingDialog;
+
 		private static bool canShowDialog = true;
 		public static bool CanShowDialog
 		{
@@ -128,12 +130,13 @@ namespace Files.App.Helpers
 
 		public static async Task<ContentDialogResult> TryShowAsync(this ContentDialog dialog)
 		{
-			if (!canShowDialog)
+			if (!canShowDialog || App.AppModel.IsMainWindowClosed)
 				return ContentDialogResult.None;
 
 			try
 			{
 				CanShowDialog = false;
+				openingDialog = dialog;
 				return await SetContentDialogRoot(dialog).ShowAsync();
 			}
 			catch // A content dialog is already open
@@ -142,6 +145,7 @@ namespace Files.App.Helpers
 			}
 			finally
 			{
+				openingDialog = null;
 				CanShowDialog = true;
 			}
 		}
@@ -166,6 +170,9 @@ namespace Files.App.Helpers
 		[DynamicWindowsRuntimeCast(typeof(ContentDialog))]
 		public static void CloseAllDialogs()
 		{
+			// A dialog that is still opening isn't among the open popups yet
+			openingDialog?.Hide();
+
 			if (MainWindow.Instance?.Content?.XamlRoot == null)
 				return;
 
