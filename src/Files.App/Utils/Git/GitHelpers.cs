@@ -831,7 +831,9 @@ namespace Files.App.Utils.Git
 		{
 			try
 			{
-				foreach (var file in System.IO.Directory.EnumerateFiles(path, "*", System.IO.SearchOption.AllDirectories))
+				// Links created by the checkout must not lead outside the clone
+				var options = new System.IO.EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = System.IO.FileAttributes.ReparsePoint };
+				foreach (var file in System.IO.Directory.EnumerateFiles(path, "*", options))
 					System.IO.File.SetAttributes(file, System.IO.FileAttributes.Normal);
 
 				System.IO.Directory.Delete(path, true);
