@@ -3159,11 +3159,14 @@ namespace Files.App.ViewModels
 				.ToHashSet(StringComparer.OrdinalIgnoreCase);
 			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
-			var currentPaths = new DirectoryInfo(path)
-				.EnumerateFileSystemInfos()
-				.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
-				.Select(x => Path.Combine(path, x.Name))
-				.ToHashSet(StringComparer.OrdinalIgnoreCase);
+			// The items of a folder that was deleted are all gone
+			var directory = new DirectoryInfo(path);
+			var currentPaths = directory.Exists
+				? directory.EnumerateFileSystemInfos()
+					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
+					.Select(x => Path.Combine(path, x.Name))
+					.ToHashSet(StringComparer.OrdinalIgnoreCase)
+				: new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 			// Alternate streams are listed as items but aren't directory entries
 			return (currentPaths.Except(loadedPaths).ToList(), loadedPaths.Except(currentPaths).Where(x => !Path.Exists(x)).ToList());
