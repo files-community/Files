@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.App.ViewModels.Properties;
@@ -333,21 +333,21 @@ namespace Files.App.Utils
 		private string? itemDateModified;
 		public string? ItemDateModified
 		{
-			get => itemDateModified;
+			get => itemDateModified ??= dateTimeFormatter.ToShortLabel(itemDateModifiedReal);
 			private set => SetProperty(ref itemDateModified, value);
 		}
 
 		private string? itemDateCreated;
 		public string? ItemDateCreated
 		{
-			get => itemDateCreated;
+			get => itemDateCreated ??= dateTimeFormatter.ToShortLabel(itemDateCreatedReal);
 			private set => SetProperty(ref itemDateCreated, value);
 		}
 
 		private string? itemDateAccessed;
 		public string? ItemDateAccessed
 		{
-			get => itemDateAccessed;
+			get => itemDateAccessed ??= dateTimeFormatter.ToShortLabel(itemDateAccessedReal);
 			private set => SetProperty(ref itemDateAccessed, value);
 		}
 
@@ -357,8 +357,8 @@ namespace Files.App.Utils
 			get => itemDateModifiedReal;
 			set
 			{
-				ItemDateModified = dateTimeFormatter.ToShortLabel(value);
 				itemDateModifiedReal = value;
+				ItemDateModified = null;
 			}
 		}
 
@@ -368,8 +368,8 @@ namespace Files.App.Utils
 			get => itemDateCreatedReal;
 			set
 			{
-				ItemDateCreated = dateTimeFormatter.ToShortLabel(value);
 				itemDateCreatedReal = value;
+				ItemDateCreated = null;
 			}
 		}
 
@@ -379,8 +379,8 @@ namespace Files.App.Utils
 			get => itemDateAccessedReal;
 			set
 			{
-				ItemDateAccessed = dateTimeFormatter.ToShortLabel(value);
 				itemDateAccessedReal = value;
+				ItemDateAccessed = null;
 			}
 		}
 
@@ -513,15 +513,18 @@ namespace Files.App.Utils
 
 		public string? Key { get; set; }
 
-		public virtual bool IsRealChanges =>  ItemDateAccessed != dateTimeFormatter.ToShortLabel(ItemDateAccessedReal)
-			|| ItemDateCreated != dateTimeFormatter.ToShortLabel(ItemDateCreatedReal)
-			|| ItemDateModified != dateTimeFormatter.ToShortLabel(ItemDateModifiedReal);
+		public virtual bool IsRealChanges => (itemDateAccessed is not null && itemDateAccessed != dateTimeFormatter.ToShortLabel(ItemDateAccessedReal))
+			|| (itemDateCreated is not null && itemDateCreated != dateTimeFormatter.ToShortLabel(ItemDateCreatedReal))
+			|| (itemDateModified is not null && itemDateModified != dateTimeFormatter.ToShortLabel(ItemDateModifiedReal));
 
 		public virtual void UpdateReal()
 		{
-			ItemDateAccessed = dateTimeFormatter.ToShortLabel(ItemDateAccessedReal);
-			ItemDateCreated = dateTimeFormatter.ToShortLabel(ItemDateCreatedReal);
-			ItemDateModified = dateTimeFormatter.ToShortLabel(ItemDateModifiedReal);
+			if (itemDateAccessed is not null)
+				ItemDateAccessed = dateTimeFormatter.ToShortLabel(ItemDateAccessedReal);
+			if (itemDateCreated is not null)
+				ItemDateCreated = dateTimeFormatter.ToShortLabel(ItemDateCreatedReal);
+			if (itemDateModified is not null)
+				ItemDateModified = dateTimeFormatter.ToShortLabel(ItemDateModifiedReal);
 		}
 
 		/// <summary>
