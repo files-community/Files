@@ -34,10 +34,11 @@ namespace Files.App.Helpers
 			if (content.Contains(StandardDataFormats.StorageItems))
 			{
 				var items = await content.GetStorageItemsAsync();
+				var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				await Task.WhenAll(items.Select(async item =>
 				{
-					var fileName = FilesystemHelpers.GetShortcutNamingPreference(item.Name);
-					var filePath = Path.Combine(destinationPath ?? string.Empty, fileName);
+					var filePath = FilesystemHelpers.GetAvailablePath(Path.Combine(destinationPath ?? string.Empty, FilesystemHelpers.GetShortcutNamingPreference(item.Name)), reservedPaths);
+					var fileName = Path.GetFileName(filePath);
 
 					if (!await FileOperationsHelpers.CreateOrUpdateLinkAsync(filePath, item.Path))
 						await HandleShortcutCannotBeCreated(fileName, item.Path);
@@ -219,10 +220,11 @@ namespace Files.App.Helpers
 			if (App.LibraryManager.TryGetLibrary(currentPath ?? string.Empty, out var library) && !library.IsEmpty)
 				currentPath = library.DefaultSaveFolder!;
 
+			var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			foreach (ListedItem selectedItem in selectedItems)
 			{
-				var fileName = FilesystemHelpers.GetShortcutNamingPreference(selectedItem.Name);
-				var filePath = Path.Combine(currentPath ?? string.Empty, fileName);
+				var filePath = FilesystemHelpers.GetAvailablePath(Path.Combine(currentPath ?? string.Empty, FilesystemHelpers.GetShortcutNamingPreference(selectedItem.Name)), reservedPaths);
+				var fileName = Path.GetFileName(filePath);
 
 				if (!await FileOperationsHelpers.CreateOrUpdateLinkAsync(filePath, selectedItem.ItemPath))
 					await HandleShortcutCannotBeCreated(fileName, selectedItem.ItemPath);
