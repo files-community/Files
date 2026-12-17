@@ -135,6 +135,9 @@ namespace Files.App.Utils.Storage.Operations
 
 		public void ForceComputeFileSize(string path)
 		{
+			if (_computedFiles.ContainsKey(path))
+				return;
+
 			if (!Win32Helper.HasFileAttribute(path, FileAttributes.Directory))
 				ComputeFileSize(path);
 		}
