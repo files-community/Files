@@ -882,6 +882,12 @@ namespace Files.App.Utils.Storage
 								}
 							}
 
+							// An item that was already read can be listed here with different casing, so each one is matched to a single path
+							itemPaths = itemPaths.Distinct().ToList();
+							var readPaths = itemsList.Select(x => x.Path).ToHashSet();
+							var otherCasing = readPaths.Except(itemPaths).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.Count(), StringComparer.OrdinalIgnoreCase);
+							itemPaths.RemoveAll(path => readPaths.Contains(path) || (otherCasing.ContainsKey(path) && otherCasing[path]-- > 0));
+
 							foreach (var path in itemPaths)
 							{
 								var isDirectory = Win32Helper.HasFileAttribute(path, FileAttributes.Directory);
@@ -896,7 +902,7 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path, StringComparer.OrdinalIgnoreCase).ToList();
+			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path).ToList();
 			return itemsList;
 		}
 
