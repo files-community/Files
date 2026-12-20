@@ -4,6 +4,7 @@
 using Files.Shared.Helpers;
 using Microsoft.UI.Xaml.Controls;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Windows.Foundation.Metadata;
 using Windows.Storage;
@@ -17,6 +18,12 @@ namespace Files.App.Utils.Storage
 	public sealed partial class FilesystemOperations : IFilesystemOperations
 	{
 		private readonly IStorageTrashBinService StorageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
+
+		// The credentials shared by the archive items of one copy, so the password is requested once
+		private static readonly AsyncLocal<StorageCredential?> archiveCredentials = new();
+
+		// Set when the password request of one copy is canceled, so the copy stops
+		private static readonly AsyncLocal<StrongBox<bool>?> archivePasswordCanceled = new();
 
 		private IShellPage? _associatedInstance;
 		private IShellPage AssociatedInstance
@@ -196,7 +203,10 @@ namespace Files.App.Utils.Storage
 						fsDestinationFolder.Result is BaseStorageFolder destinationFolder)
 					{
 						if (sourceFolder is IPasswordProtectedItem ppis)
-							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+						{
+							ppis.PasswordRequestedCallback = RequestArchivePasswordAsync;
+							ShareArchiveCredentials(ppis);
+						}
 
 						var fsCopyResult = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
 
@@ -259,7 +269,10 @@ namespace Files.App.Utils.Storage
 						destinationResult.Result is { } destinationFolder)
 					{
 						if (file is IPasswordProtectedItem ppis)
-							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+						{
+							ppis.PasswordRequestedCallback = RequestArchivePasswordAsync;
+							ShareArchiveCredentials(ppis);
+						}
 
 						var fsResultCopy = new FilesystemResult<BaseStorageFile>(null, FileSystemStatusCode.Generic);
 						if (string.IsNullOrEmpty(file.Path) && collision == NameCollisionOption.GenerateUniqueName)
@@ -942,6 +955,35 @@ namespace Files.App.Utils.Storage
 			return createdRoot;
 		}
 
+		private static void ShareArchiveCredentials(IPasswordProtectedItem item)
+		{
+			if (item is not (ZipStorageFile or ZipStorageFolder) || archiveCredentials.Value is not { } shared)
+				return;
+
+			// Keeps a password already entered for the item, e.g. while browsing the archive
+			if (!shared.HasPassword && item.Credentials?.HasPassword is true)
+				(shared.UserName, shared.Password) = (item.Credentials.UserName, item.Credentials.Password);
+
+			item.Credentials = shared;
+		}
+
+		private static async Task<StorageCredential> RequestArchivePasswordAsync(IPasswordProtectedItem item)
+		{
+			var canceled = archivePasswordCanceled.Value;
+			if (canceled?.Value is true)
+				throw new OperationCanceledException();
+
+			try
+			{
+				return await UIFilesystemHelpers.RequestPassword(item);
+			}
+			catch (OperationCanceledException) when (canceled is not null)
+			{
+				canceled.Value = true;
+				throw;
+			}
+		}
+
 		public async Task<IStorageHistory?> CopyItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
 		{
 			return await CopyItemsAsync(await source.Select(item => item.FromStorageItem()
@@ -953,11 +995,13 @@ namespace Files.App.Utils.Storage
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
 
+			archiveCredentials.Value = new();
+			archivePasswordCanceled.Value = new();
 			var rawStorageHistory = new List<IStorageHistory?>();
 
 			for (int i = 0; i < source.Count; i++)
 			{
-				if (token.IsCancellationRequested)
+				if (token.IsCancellationRequested || archivePasswordCanceled.Value.Value)
 				{
 					break;
 				}
@@ -976,6 +1020,9 @@ namespace Files.App.Utils.Storage
 				fsProgress.Report();
 
 			}
+
+			if (archivePasswordCanceled.Value.Value)
+				throw new OperationCanceledException();
 
 			if (rawStorageHistory.Count > 0 && rawStorageHistory.All(item => item is not null))
 			{
