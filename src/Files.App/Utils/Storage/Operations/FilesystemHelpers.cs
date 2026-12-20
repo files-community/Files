@@ -236,6 +236,8 @@ namespace Files.App.Utils.Storage
 			bool isTargetExecutable = false,
 			bool isTargetScriptFile = false)
 		{
+			var isMoveCompleted = false;
+
 			try
 			{
 				if (destination is null)
@@ -248,7 +250,8 @@ namespace Files.App.Utils.Storage
 				}
 				else if (operation.HasFlag(DataPackageOperation.Move))
 				{
-					return await MoveItemsFromClipboard(packageView, destination, showDialog, registerHistory);
+					(var moveResult, isMoveCompleted) = await MoveItemsFromClipboardAsync(packageView, destination, showDialog, registerHistory);
+					return moveResult;
 				}
 				else if (operation.HasFlag(DataPackageOperation.Copy))
 				{
@@ -281,7 +284,9 @@ namespace Files.App.Utils.Storage
 			{
 				try
 				{
-					packageView.ReportOperationCompleted(packageView.RequestedOperation);
+					// File Explorer deletes whatever is left of cut items when a move is reported, including skipped ones
+					var requestedOperation = packageView.RequestedOperation;
+					packageView.ReportOperationCompleted(requestedOperation.HasFlag(DataPackageOperation.Move) && !isMoveCompleted ? DataPackageOperation.None : requestedOperation);
 				}
 				// The source app owns the data object behind packageView; RequestedOperation and
 				// ReportOperationCompleted throw COMException if it revoked the data object or
@@ -375,30 +380,11 @@ namespace Files.App.Utils.Storage
 
 			if (!source.IsEmpty())
 			{
-				ReturnResult returnStatus = ReturnResult.InProgress;
+				var destinations = await GetPasteDestinationsAsync(source, destination);
+				if (destinations is null)
+					return ReturnResult.Failed;
 
-				var destinations = new List<string>();
-				List<ShellFileItem>? binItems = null;
-				foreach (var item in source)
-				{
-					if (StorageTrashBinService.IsUnderTrashBin(item.Path))
-					{
-						binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-						if (!binItems.IsEmpty()) // Might still be null because we're deserializing the list from Json
-						{
-							var matchingItem = binItems.FirstOrDefault(x => x.RecyclePath == item.Path); // Get original file name
-							destinations.Add(PathNormalization.Combine(destination, matchingItem?.FileName ?? item.Name));
-						}
-					}
-					else
-					{
-						destinations.Add(PathNormalization.Combine(destination, item.Name));
-					}
-				}
-
-				returnStatus = await CopyItemsAsync(source, destinations, showDialog, registerHistory);
-
-				return returnStatus;
+				return await CopyItemsAsync(source, destinations, showDialog, registerHistory);
 			}
 
 			if (packageView.Contains(StandardDataFormats.Bitmap))
@@ -444,6 +430,9 @@ namespace Files.App.Utils.Storage
 				?? throw new InvalidOperationException("The storage item could not be converted for moving."), destination, showDialog, registerHistory);
 
 		public async Task<ReturnResult> MoveItemsAsync(IEnumerable<IStorageItemWithPath> source, IEnumerable<string> destination, bool showDialog, bool registerHistory)
+			=> (await MoveItemsWithCompletionAsync(source, destination, showDialog, registerHistory)).Result;
+
+		private async Task<(ReturnResult Result, bool IsCompleted)> MoveItemsWithCompletionAsync(IEnumerable<IStorageItemWithPath> source, IEnumerable<string> destination, bool showDialog, bool registerHistory)
 		{
 			source = await source.ToListAsync();
 			destination = await destination.ToListAsync();
@@ -469,14 +458,20 @@ namespace Files.App.Utils.Storage
 			{
 				_statusCenterViewModel.RemoveItem(banner);
 
-				return ReturnResult.Cancelled;
+				return (ReturnResult.Cancelled, false);
 			}
 
 			itemManipulationModel?.ClearSelection();
 
-			IStorageHistory? history = await filesystemOperations.MoveItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
+			var moveResult = await filesystemOperations.MoveItemsAsync((IList<IStorageItemWithPath>)source, (IList<string>)destination, collisions, banner.ProgressEventSource, token);
+			var history = moveResult.History;
 
-			if (returnStatus == ReturnResult.InProgress || returnStatus == ReturnResult.Success)
+			if (moveResult.FailureStatus is { } failureStatus)
+			{
+				returnStatus = failureStatus.ToStatus();
+				banner.Progress.ReportStatus(failureStatus);
+			}
+			else if (returnStatus == ReturnResult.InProgress || returnStatus == ReturnResult.Success)
 				banner.Progress.ReportStatus(FileSystemStatusCode.Success);
 
 			await Task.Yield();
@@ -515,46 +510,57 @@ namespace Files.App.Utils.Storage
 				destination,
 				itemsCount);
 
-			return returnStatus;
+			return (returnStatus, moveResult.AllItemsTransferred && !token.IsCancellationRequested);
 		}
 
 		public Task<ReturnResult> MoveItemAsync(IStorageItemWithPath source, string destination, bool showDialog, bool registerHistory)
 			=> MoveItemsAsync(source.CreateEnumerable(), destination.CreateEnumerable(), showDialog, registerHistory);
 
 		public async Task<ReturnResult> MoveItemsFromClipboard(DataPackageView packageView, string destination, bool showDialog, bool registerHistory)
+			=> (await MoveItemsFromClipboardAsync(packageView, destination, showDialog, registerHistory)).Result;
+
+		private async Task<(ReturnResult Result, bool IsCompleted)> MoveItemsFromClipboardAsync(DataPackageView packageView, string destination, bool showDialog, bool registerHistory)
 		{
 			if (!HasDraggedStorageItems(packageView))
 			{
 				// Happens if you copy some text and then you Ctrl+V in Files
-				return ReturnResult.BadArgumentException;
+				return (ReturnResult.BadArgumentException, false);
 			}
 
-			var source = await GetDraggedStorageItems(packageView);
+			var (source, isSourceComplete) = await GetDraggedStorageItemsAsync(packageView);
 
-			ReturnResult returnStatus = ReturnResult.InProgress;
+			var destinations = await GetPasteDestinationsAsync(source, destination);
+			if (destinations is null)
+				return (ReturnResult.Failed, false);
 
+			var (returnStatus, isCompleted) = await MoveItemsWithCompletionAsync(source, destinations, showDialog, registerHistory);
+
+			return (returnStatus, isCompleted && isSourceComplete);
+		}
+
+		/// <summary>
+		/// Gets the destination of each pasted item, or null when the name of a Recycle Bin item can't be found.
+		/// </summary>
+		private async Task<List<string>?> GetPasteDestinationsAsync(IEnumerable<IStorageItemWithPath> source, string destination)
+		{
 			var destinations = new List<string>();
 			List<ShellFileItem>? binItems = null;
 			foreach (var item in source)
 			{
+				var name = item.Name;
 				if (StorageTrashBinService.IsUnderTrashBin(item.Path))
 				{
 					binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-					if (!binItems.IsEmpty()) // Might still be null because we're deserializing the list from Json
-					{
-						var matchingItem = binItems.FirstOrDefault(x => x.RecyclePath == item.Path); // Get original file name
-						destinations.Add(PathNormalization.Combine(destination, matchingItem?.FileName ?? item.Name));
-					}
+					if (binItems.IsEmpty())
+						return null;
+
+					name = binItems.FirstOrDefault(x => string.Equals(x.RecyclePath, item.Path, StringComparison.OrdinalIgnoreCase))?.FileName ?? item.Name;
 				}
-				else
-				{
-					destinations.Add(PathNormalization.Combine(destination, item.Name));
-				}
+
+				destinations.Add(PathNormalization.Combine(destination, name));
 			}
 
-			returnStatus = await MoveItemsAsync(source, destinations, showDialog, registerHistory);
-
-			return returnStatus;
+			return destinations;
 		}
 
 		public Task<ReturnResult> RenameAsync(IStorageItem source, string newName, NameCollisionOption collision, bool registerHistory, bool showExtensionDialog = true)
@@ -697,7 +703,7 @@ namespace Files.App.Utils.Storage
 		{
 			var nonConflictingItems = new List<BaseFileSystemDialogItemViewModel>();
 			var conflictingItems = new List<BaseFileSystemDialogItemViewModel>();
-			var collisions = new Dictionary<string, FileNameConflictResolveOptionType>();
+			var sourceItems = new List<FileSystemDialogConflictItemViewModel>();
 
 			foreach (var (src, dest) in source.Zip(destination))
 			{
@@ -710,12 +716,7 @@ namespace Files.App.Utils.Storage
 					DestinationDisplayName = Path.GetFileName(dest)
 				};
 
-				if (!collisions.TryAdd(itemPathOrName, FileNameConflictResolveOptionType.GenerateNewName))
-				{
-					// Something strange happened, log
-					App.Logger.LogWarning($"Duplicate key when resolving conflicts: {LogPathHelper.RedactPath(itemPathOrName)}, {LogPathHelper.RedactPath(src.Name)}\n" +
-						$"Source: {string.Join(", ", source.Select(x => LogPathHelper.RedactPath(string.IsNullOrEmpty(x.Path) ? x.Name : x.Path)))}");
-				}
+				sourceItems.Add(incomingItem);
 
 				// Assume GenerateNewName when source and destination are the same
 				if (string.IsNullOrEmpty(src.Path) || src.Path != dest)
@@ -757,25 +758,11 @@ namespace Files.App.Utils.Storage
 						return ([], true, itemsResult);
 					}
 				}
-
-				collisions.Clear();
-				foreach (var item in itemsResult)
-				{
-					if (!string.IsNullOrEmpty(item.SourcePath))
-						collisions.TryAdd(item.SourcePath, item.ConflictResolveOption);
-				}
 			}
 
-			// Since collisions are scrambled, we need to sort them PATH--PATH
-			var newCollisions = new List<FileNameConflictResolveOptionType>();
-
-			foreach (var src in source)
-			{
-				var itemPathOrName = string.IsNullOrEmpty(src.Path) ? src.Name : src.Path;
-				bool found = collisions.TryGetValue(itemPathOrName, out var match);
-				var fileNameConflictResolveOptionType = found ? match : FileNameConflictResolveOptionType.Skip;
-				newCollisions.Add(fileNameConflictResolveOptionType);
-			}
+			var newCollisions = itemsResult is null
+				? sourceItems.Select(_ => FileNameConflictResolveOptionType.GenerateNewName).ToList()
+				: sourceItems.Select(x => x.ConflictResolveOption).ToList();
 
 			return (newCollisions, false, itemsResult ?? new List<IFileSystemDialogConflictItemViewModel>());
 		}
@@ -786,9 +773,13 @@ namespace Files.App.Utils.Storage
 		}
 
 		public static async Task<IEnumerable<IStorageItemWithPath>> GetDraggedStorageItems(DataPackageView packageView)
+			=> (await GetDraggedStorageItemsAsync(packageView)).Items;
+
+		private static async Task<(IEnumerable<IStorageItemWithPath> Items, bool IsComplete)> GetDraggedStorageItemsAsync(DataPackageView packageView)
 		{
 			var itemsList = new List<IStorageItemWithPath>();
 			var hasVirtualItems = false;
+			var isComplete = true;
 
 			if (packageView.Contains(StandardDataFormats.StorageItems))
 			{
@@ -805,9 +796,12 @@ namespace Files.App.Utils.Storage
 				catch (Exception ex)
 				{
 					App.Logger.LogWarning(ex, ex.Message);
-					return itemsList;
+					return (itemsList, false);
 				}
 			}
+
+			if (hasVirtualItems && !packageView.Contains("FileContents"))
+				isComplete = false;
 
 			// workaround for pasting folders from remote desktop (#12318)
 			try
@@ -816,9 +810,15 @@ namespace Files.App.Utils.Storage
 				{
 					var dataObject = ShellDataObject.GetClipboard();
 					if (dataObject is null)
-						return itemsList;
+						return (itemsList, false);
 
 					var descriptors = ShellDataObject.GetFileDescriptors(dataObject);
+					if (descriptors is null)
+					{
+						isComplete = false;
+						descriptors = [];
+					}
+
 					for (var ii = 0; ii < descriptors.Count; ii++)
 					{
 						var descriptor = descriptors[ii];
@@ -829,12 +829,17 @@ namespace Files.App.Utils.Storage
 							var streamContent = new ComStreamWrapper(stream!, medium);
 							itemsList.Add(new VirtualStorageFile(streamContent, descriptor.Name).FromStorageItem()!);
 						}
+						else
+						{
+							isComplete = false;
+						}
 					}
 				}
 			}
 			catch (Exception ex)
 			{
 				App.Logger.LogWarning(ex, ex.Message);
+				isComplete = false;
 			}
 
 			// workaround for GetStorageItemsAsync() bug that only yields 16 items at most
@@ -843,7 +848,11 @@ namespace Files.App.Utils.Storage
 			{
 				var fileDropData = await SafetyExtensions.IgnoreExceptions(
 					() => packageView.GetDataAsync("FileDrop").AsTask());
-				if (fileDropData is IRandomAccessStream stream)
+				if (fileDropData is not IRandomAccessStream stream)
+				{
+					isComplete = false;
+				}
+				else
 				{
 					stream.Seek(0);
 
@@ -852,13 +861,18 @@ namespace Files.App.Utils.Storage
 					try
 					{
 						dropBytes = new byte[stream.Size];
-						bytesRead = await stream.AsStreamForRead().ReadAsync(dropBytes);
+						await stream.AsStreamForRead().ReadExactlyAsync(dropBytes);
+						bytesRead = dropBytes.Length;
 					}
-					catch (COMException)
+					catch (Exception ex) when (ex is COMException or EndOfStreamException)
 					{
 					}
 
-					if (bytesRead > 0)
+					if (bytesRead <= 0)
+					{
+						isComplete = false;
+					}
+					else
 					{
 						IntPtr dropStructPointer = Marshal.AllocHGlobal(dropBytes!.Length);
 
@@ -881,6 +895,10 @@ namespace Files.App.Utils.Storage
 									string path = new(buffer, 0, (int)charsCopied);
 									itemPaths.Add(Path.GetFullPath(path));
 								}
+								else
+								{
+									isComplete = false;
+								}
 							}
 
 							foreach (var path in itemPaths)
@@ -897,8 +915,10 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			itemsList = itemsList.DistinctBy(x => string.IsNullOrEmpty(x.Path) ? x.Name : x.Path, StringComparer.OrdinalIgnoreCase).ToList();
-			return itemsList;
+			// Items without a path, such as virtual files, can share a name and are kept
+			var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || paths.Add(x.Path)).ToList();
+			return (itemsList, isComplete && itemsList.Count > 0);
 		}
 
 		public static string FilterRestrictedCharacters(string input)
