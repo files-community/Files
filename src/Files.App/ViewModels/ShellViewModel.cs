@@ -3156,20 +3156,29 @@ namespace Files.App.ViewModels
 			var loadedPaths = filesAndFolders.ToList()
 				.Select(x => x.GetRequiredPath())
 				.Where(x => string.Equals(Path.GetDirectoryName(x).TrimPath(), path.TrimPath(), StringComparison.OrdinalIgnoreCase))
-				.ToHashSet(StringComparer.OrdinalIgnoreCase);
+				.ToList();
+			var loadedNames = loadedPaths.Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
 			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
 			// The items of a folder that was deleted are all gone
 			var directory = new DirectoryInfo(path);
-			var currentPaths = directory.Exists
+			var currentNames = directory.Exists
 				? directory.EnumerateFileSystemInfos()
 					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
-					.Select(x => Path.Combine(path, x.Name))
-					.ToHashSet(StringComparer.OrdinalIgnoreCase)
-				: new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+					.Select(x => x.Name)
+					.ToHashSet(StringComparer.Ordinal)
+				: new HashSet<string>(StringComparer.Ordinal);
+
+			// Names are compared with their case so that a change of case is seen as a rename
+			var currentNamesIgnoringCase = currentNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+			var addedPaths = currentNames.Where(x => !loadedNames.Contains(x)).Select(x => Path.Combine(path, x)).ToList();
 
 			// Alternate streams are listed as items but aren't directory entries
-			return (currentPaths.Except(loadedPaths).ToList(), loadedPaths.Except(currentPaths).Where(x => !Path.Exists(x)).ToList());
+			var removedPaths = loadedPaths
+				.Where(x => !currentNames.Contains(Path.GetFileName(x)) && (currentNamesIgnoringCase.Contains(Path.GetFileName(x)) || !Path.Exists(x)))
+				.ToList();
+
+			return (addedPaths, removedPaths);
 		}
 
 		private void WatchForGitChanges()
@@ -3320,7 +3329,30 @@ namespace Files.App.ViewModels
 			// Call when any edits have occurred
 			async Task HandleChangesOccurredAsync()
 			{
-				await OrderFilesAndFoldersAsync();
+				anyEdits = false;
+
+				// Sorting replaces the item list, so it must not overlap loading another folder
+				try
+				{
+					await enumFolderSemaphore.WaitAsync(semaphoreCTS.Token);
+				}
+				catch (OperationCanceledException)
+				{
+					return;
+				}
+
+				try
+				{
+					if (cancellationToken.IsCancellationRequested)
+						return;
+
+					await OrderFilesAndFoldersAsync();
+				}
+				finally
+				{
+					enumFolderSemaphore.Release();
+				}
+
 				await ApplyFilesAndFoldersChangesAsync();
 
 				if (lastItemAdded is not null)
@@ -3328,8 +3360,6 @@ namespace Files.App.ViewModels
 					await RequestSelectionAsync([lastItemAdded]);
 					lastItemAdded = null;
 				}
-
-				anyEdits = false;
 			}
 
 			try
@@ -3351,7 +3381,7 @@ namespace Files.App.ViewModels
 								{
 									case FILE_ACTION_ADDED:
 									case FILE_ACTION_RENAMED_NEW_NAME:
-										lastItemAdded = await AddFileOrFolderAsync(operation.FileName);
+										lastItemAdded = await AddFileOrFolderAsync(operation.FileName, cancellationToken);
 										if (lastItemAdded is not null)
 											anyEdits = true;
 										break;
@@ -3378,6 +3408,14 @@ namespace Files.App.ViewModels
 											operationQueue.TryDequeue(out _);
 											var newPath = nextOp.FileName;
 											var oldPath = operation.FileName;
+
+											// A rescan can already list the new name
+											if (filesAndFolders.ToList().Any(x => x != renamed && x.GetRequiredPath().Equals(newPath, StringComparison.OrdinalIgnoreCase)))
+											{
+												anyEdits |= await RemoveFileOrFolderAsync(oldPath) is not null;
+												break;
+											}
+
 											var newExtension = Path.GetExtension(newPath);
 											var isFile = renamed.PrimaryItemAttribute == StorageItemTypes.File || renamed.IsArchive;
 											var isExtensionChanged = isFile && !newExtension.Equals(Path.GetExtension(oldPath), StringComparison.OrdinalIgnoreCase);
@@ -3418,6 +3456,14 @@ namespace Files.App.ViewModels
 											break;
 
 										var (addedPaths, removedPaths) = GetLostChanges(operation.FileName);
+										foreach (var removedPath in removedPaths)
+										{
+											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
+												break;
+
+											anyEdits |= await RemoveFileOrFolderAsync(removedPath) is not null;
+										}
+
 										foreach (var addedPath in addedPaths)
 										{
 											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
@@ -3428,14 +3474,6 @@ namespace Files.App.ViewModels
 												lastItemAdded = itemAdded;
 												anyEdits = true;
 											}
-										}
-
-										foreach (var removedPath in removedPaths)
-										{
-											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
-												break;
-
-											anyEdits |= await RemoveFileOrFolderAsync(removedPath) is not null;
 										}
 										break;
 
@@ -3508,7 +3546,7 @@ namespace Files.App.ViewModels
 				UniversalStorageEnumerator.AddFileAsync(ShellStorageFile.FromShellItem(item), currentStorageFolder, addFilesCTS.Token);
 		}
 
-		private async Task AddFileOrFolderAsync(ListedItem? item, CancellationToken cancellationToken = default)
+		private async Task AddFileOrFolderAsync(ListedItem? item, CancellationToken cancellationToken = default, string? parentPath = null)
 		{
 			if (item is null)
 				return;
@@ -3523,7 +3561,7 @@ namespace Files.App.ViewModels
 			}
 
 			// The folder may have been left while waiting
-			if (cancellationToken.IsCancellationRequested)
+			if (cancellationToken.IsCancellationRequested || (parentPath is not null && !IsShownFolder(parentPath)))
 			{
 				enumFolderSemaphore.Release();
 				return;
@@ -3588,9 +3626,9 @@ namespace Files.App.ViewModels
 			if (listedItem is null)
 				return null;
 
-			await AddFileOrFolderAsync(listedItem, cancellationToken);
+			await AddFileOrFolderAsync(listedItem, cancellationToken, parentPath);
 
-			return cancellationToken.IsCancellationRequested ? null : listedItem;
+			return cancellationToken.IsCancellationRequested || !IsShownFolder(parentPath) ? null : listedItem;
 		}
 
 		private async Task<(ListedItem Item, CloudDriveSyncStatus? SyncStatus, long? Size, DateTimeOffset Created, DateTimeOffset Modified)?> GetFileOrFolderUpdateInfoAsync(ListedItem item, bool hasSyncStatus)
