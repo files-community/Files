@@ -909,12 +909,6 @@ namespace Files.App.Utils.Storage
 								}
 							}
 
-							// An item that was already read can be listed here with different casing, so each one is matched to a single path
-							itemPaths = itemPaths.Distinct().ToList();
-							var readPaths = itemsList.Select(x => x.Path).ToHashSet();
-							var otherCasing = readPaths.Except(itemPaths).GroupBy(x => x, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.Count(), StringComparer.OrdinalIgnoreCase);
-							itemPaths.RemoveAll(path => readPaths.Contains(path) || (otherCasing.ContainsKey(path) && otherCasing[path]-- > 0));
-
 							foreach (var path in itemPaths)
 							{
 								var isDirectory = Win32Helper.HasFileAttribute(path, FileAttributes.Directory);
@@ -930,9 +924,25 @@ namespace Files.App.Utils.Storage
 			}
 
 			// Items without a path, such as virtual files, can share a name and are kept
-			var paths = new HashSet<string>();
-			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || paths.Add(x.Path)).ToList();
+			var paths = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || IsNewItem(x.Path)).ToList();
 			return (itemsList, isComplete && itemsList.Count > 0);
+
+			// Paths that differ only in letter case are the same item, unless they are separate files in a case-sensitive folder
+			bool IsNewItem(string path)
+			{
+				if (!paths.TryGetValue(path, out var listedPaths))
+				{
+					paths[path] = [path];
+					return true;
+				}
+
+				if (listedPaths.Contains(path) || Win32Helper.GetFileFRN(path) is not { } id || listedPaths.Any(x => Win32Helper.GetFileFRN(x) is not { } otherId || otherId == id))
+					return false;
+
+				listedPaths.Add(path);
+				return true;
+			}
 		}
 
 		public static string FilterRestrictedCharacters(string input)
