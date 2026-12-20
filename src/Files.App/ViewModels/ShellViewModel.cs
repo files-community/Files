@@ -3064,6 +3064,7 @@ namespace Files.App.ViewModels
 				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
 				overlapped.EventHandle = eventHandle.DangerousGetHandle();
 				const uint INFINITE = 0xFFFFFFFF;
+				var isFirstRead = true;
 
 				while (x.Status != AsyncStatus.Canceled)
 				{
@@ -3089,6 +3090,11 @@ namespace Files.App.ViewModels
 								break;
 							}
 
+							// Changes made while the folder was loading raised no notification
+							if (isFirstRead)
+								QueueLostChanges(path);
+							isFirstRead = false;
+
 							Debug.WriteLine("waiting: {0}", rand);
 							if (x.Status == AsyncStatus.Canceled)
 								break;
@@ -3100,6 +3106,13 @@ namespace Files.App.ViewModels
 							ref var notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
 							if (x.Status == AsyncStatus.Canceled)
 								break;
+
+							// Nothing is returned when more changes occurred than the buffer can hold
+							if (overlapped.InternalHigh == IntPtr.Zero)
+							{
+								QueueLostChanges(path);
+								continue;
+							}
 
 							do
 							{
@@ -3151,40 +3164,62 @@ namespace Files.App.ViewModels
 				CancelIoEx(hWatchDir, IntPtr.Zero);
 				CloseHandle(hWatchDir);
 			});
-
-			var cancellationToken = watcherCTS.Token;
-			_ = Task.Run(() => QueueItemsAddedWhileLoading(path, cancellationToken));
 		}
 
-		// The watcher starts after the enumeration, so items added in between raise no notification
-		private void QueueItemsAddedWhileLoading(string path, CancellationToken cancellationToken)
-		{
-			const uint FILE_ACTION_ADDED = 0x00000001;
+		// Not a system action, queued by the watcher for the changes it had no notification for
+		private const uint FILE_ACTION_LOST_CHANGES = 0xFFFFFFFE;
 
+		// Changes made while the folder was loading or that overflowed the watcher's buffer raise no notification
+		private void QueueLostChanges(string path)
+		{
 			// A slow share shouldn't be listed a second time
 			if (DriveHelpers.IsNetworkPath(path))
 				return;
 
-			SafetyExtensions.IgnoreExceptions(() =>
-			{
-				var loadedPaths = filesAndFolders.ToList().Select(x => x.GetRequiredPath()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-				var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
+			operationQueue.Enqueue((FILE_ACTION_LOST_CHANGES, path));
+			operationEvent.Set();
+		}
 
-				var addedPaths = new DirectoryInfo(path)
-					.EnumerateFileSystemInfos()
+		// The watcher of a folder that was left can still queue changes
+		private bool IsShownFolder(string path)
+		{
+			var currentPath = CurrentFolder?.ItemPath;
+			if (string.Equals(path.TrimPath(), currentPath.TrimPath(), StringComparison.OrdinalIgnoreCase))
+				return true;
+
+			return App.LibraryManager.TryGetLibrary(currentPath, out var library) &&
+				library.Folders.Any(x => string.Equals(x.TrimPath(), path.TrimPath(), StringComparison.OrdinalIgnoreCase));
+		}
+
+		private (List<string> AddedPaths, List<string> RemovedPaths) GetLostChanges(string path)
+		{
+			// A library also lists the items of its other folders
+			var loadedPaths = filesAndFolders.ToList()
+				.Select(x => x.GetRequiredPath())
+				.Where(x => string.Equals(Path.GetDirectoryName(x).TrimPath(), path.TrimPath(), StringComparison.OrdinalIgnoreCase))
+				.ToList();
+			var loadedNames = loadedPaths.Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
+			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
+
+			// The items of a folder that was deleted are all gone
+			var directory = new DirectoryInfo(path);
+			var currentNames = directory.Exists
+				? directory.EnumerateFileSystemInfos()
 					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
-					.Select(x => Path.Combine(path, x.Name))
-					.Where(x => !loadedPaths.Contains(x))
-					.ToList();
+					.Select(x => x.Name)
+					.ToHashSet(StringComparer.Ordinal)
+				: new HashSet<string>(StringComparer.Ordinal);
 
-				if (addedPaths.Count == 0 || cancellationToken.IsCancellationRequested)
-					return;
+			// Names are compared with their case so that a change of case is seen as a rename
+			var currentNamesIgnoringCase = currentNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+			var addedPaths = currentNames.Where(x => !loadedNames.Contains(x)).Select(x => Path.Combine(path, x)).ToList();
 
-				foreach (var addedPath in addedPaths)
-					operationQueue.Enqueue((FILE_ACTION_ADDED, addedPath));
+			// Alternate streams are listed as items but aren't directory entries
+			var removedPaths = loadedPaths
+				.Where(x => !currentNames.Contains(Path.GetFileName(x)) && (currentNamesIgnoringCase.Contains(Path.GetFileName(x)) || !Path.Exists(x)))
+				.ToList();
 
-				operationEvent.Set();
-			}, App.Logger);
+			return (addedPaths, removedPaths);
 		}
 
 		private void WatchForGitChanges()
@@ -3335,7 +3370,30 @@ namespace Files.App.ViewModels
 			// Call when any edits have occurred
 			async Task HandleChangesOccurredAsync()
 			{
-				await OrderFilesAndFoldersAsync();
+				anyEdits = false;
+
+				// Sorting replaces the item list, so it must not overlap loading another folder
+				try
+				{
+					await enumFolderSemaphore.WaitAsync(semaphoreCTS.Token);
+				}
+				catch (OperationCanceledException)
+				{
+					return;
+				}
+
+				try
+				{
+					if (cancellationToken.IsCancellationRequested)
+						return;
+
+					await OrderFilesAndFoldersAsync();
+				}
+				finally
+				{
+					enumFolderSemaphore.Release();
+				}
+
 				await ApplyFilesAndFoldersChangesAsync();
 
 				if (lastItemAdded is not null)
@@ -3343,8 +3401,6 @@ namespace Files.App.ViewModels
 					await RequestSelectionAsync([lastItemAdded]);
 					lastItemAdded = null;
 				}
-
-				anyEdits = false;
 			}
 
 			try
@@ -3366,7 +3422,7 @@ namespace Files.App.ViewModels
 								{
 									case FILE_ACTION_ADDED:
 									case FILE_ACTION_RENAMED_NEW_NAME:
-										lastItemAdded = await AddFileOrFolderAsync(operation.FileName);
+										lastItemAdded = await AddFileOrFolderAsync(operation.FileName, cancellationToken);
 										if (lastItemAdded is not null)
 											anyEdits = true;
 										break;
@@ -3397,6 +3453,14 @@ namespace Files.App.ViewModels
 											operationQueue.TryDequeue(out _);
 											var newPath = nextOp.FileName;
 											var oldPath = operation.FileName;
+
+											// A rescan can already list the new name
+											if (filesAndFolders.ToList().Any(x => x != renamed && x.GetRequiredPath().Equals(newPath, StringComparison.OrdinalIgnoreCase)))
+											{
+												anyEdits |= await RemoveFileOrFolderAsync(oldPath) is not null;
+												break;
+											}
+
 											var newExtension = Path.GetExtension(newPath);
 											var isFile = renamed.PrimaryItemAttribute == StorageItemTypes.File || renamed.IsArchive;
 											var isExtensionChanged = isFile && !newExtension.Equals(Path.GetExtension(oldPath), StringComparison.OrdinalIgnoreCase);
@@ -3429,6 +3493,32 @@ namespace Files.App.ViewModels
 											var itemRenamedOld = await RemoveFileOrFolderAsync(operation.FileName);
 											if (itemRenamedOld is not null)
 												anyEdits = true;
+										}
+										break;
+
+									case FILE_ACTION_LOST_CHANGES:
+										if (!IsShownFolder(operation.FileName))
+											break;
+
+										var (addedPaths, removedPaths) = GetLostChanges(operation.FileName);
+										foreach (var removedPath in removedPaths)
+										{
+											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
+												break;
+
+											anyEdits |= await RemoveFileOrFolderAsync(removedPath) is not null;
+										}
+
+										foreach (var addedPath in addedPaths)
+										{
+											if (cancellationToken.IsCancellationRequested || !IsShownFolder(operation.FileName))
+												break;
+
+											if (await AddFileOrFolderAsync(addedPath, cancellationToken) is { } itemAdded)
+											{
+												lastItemAdded = itemAdded;
+												anyEdits = true;
+											}
 										}
 										break;
 
@@ -3501,7 +3591,7 @@ namespace Files.App.ViewModels
 				UniversalStorageEnumerator.AddFileAsync(ShellStorageFile.FromShellItem(item), currentStorageFolder, addFilesCTS.Token);
 		}
 
-		private async Task AddFileOrFolderAsync(ListedItem? item)
+		private async Task AddFileOrFolderAsync(ListedItem? item, CancellationToken cancellationToken = default, string? parentPath = null)
 		{
 			if (item is null)
 				return;
@@ -3512,6 +3602,13 @@ namespace Files.App.ViewModels
 			}
 			catch (OperationCanceledException)
 			{
+				return;
+			}
+
+			// The folder may have been left while waiting
+			if (cancellationToken.IsCancellationRequested || (parentPath is not null && !IsShownFolder(parentPath)))
+			{
+				enumFolderSemaphore.Release();
 				return;
 			}
 
@@ -3533,7 +3630,7 @@ namespace Files.App.ViewModels
 			enumFolderSemaphore.Release();
 		}
 
-		private async Task<ListedItem?> AddFileOrFolderAsync(string fileOrFolderPath)
+		private async Task<ListedItem?> AddFileOrFolderAsync(string fileOrFolderPath, CancellationToken cancellationToken = default)
 		{
 			FINDEX_INFO_LEVELS findInfoLevel = FINDEX_INFO_LEVELS.FindExInfoBasic;
 			var additionalFlags = FIND_FIRST_EX_CASE_SENSITIVE;
@@ -3574,9 +3671,9 @@ namespace Files.App.ViewModels
 			if (listedItem is null)
 				return null;
 
-			await AddFileOrFolderAsync(listedItem);
+			await AddFileOrFolderAsync(listedItem, cancellationToken, parentPath);
 
-			return listedItem;
+			return cancellationToken.IsCancellationRequested || !IsShownFolder(parentPath) ? null : listedItem;
 		}
 
 		private async Task<(ListedItem Item, CloudDriveSyncStatus? SyncStatus, long? Size, DateTimeOffset Created, DateTimeOffset Modified)?> GetFileOrFolderUpdateInfoAsync(ListedItem item, bool hasSyncStatus)
