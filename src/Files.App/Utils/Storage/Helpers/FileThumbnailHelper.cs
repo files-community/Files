@@ -71,7 +71,7 @@ namespace Files.App.Utils.Storage
 				var buffer = await Server.IconService.GetIconAsync(path ?? string.Empty, size, isFolder, options, overlay);
 				return buffer.Length == 0 ? null : buffer.ToArray();
 			}
-			catch (COMException ex)
+			catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or ArgumentNullException)
 			{
 				App.Logger.LogInformation(ex, "Could not load an icon from the server.");
 				return null;
