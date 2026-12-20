@@ -894,6 +894,10 @@ namespace Files.App.Utils.Storage
 									string path = new(buffer, 0, (int)charsCopied);
 									itemPaths.Add(Path.GetFullPath(path));
 								}
+								else
+								{
+									isComplete = false;
+								}
 							}
 
 							foreach (var path in itemPaths)
