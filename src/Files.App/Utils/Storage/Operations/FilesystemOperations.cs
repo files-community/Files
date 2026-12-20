@@ -203,9 +203,10 @@ namespace Files.App.Utils.Storage
 						fsDestinationFolder.Result is BaseStorageFolder destinationFolder)
 					{
 						if (sourceFolder is IPasswordProtectedItem ppis)
+						{
 							ppis.PasswordRequestedCallback = RequestArchivePasswordAsync;
-						if (sourceFolder is ZipStorageFolder zipFolder)
-							zipFolder.Credentials = archiveCredentials.Value ?? zipFolder.Credentials;
+							ShareArchiveCredentials(ppis);
+						}
 
 						var fsCopyResult = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
 
@@ -268,9 +269,10 @@ namespace Files.App.Utils.Storage
 						destinationResult.Result is { } destinationFolder)
 					{
 						if (file is IPasswordProtectedItem ppis)
+						{
 							ppis.PasswordRequestedCallback = RequestArchivePasswordAsync;
-						if (file is ZipStorageFile zipFile)
-							zipFile.Credentials = archiveCredentials.Value ?? zipFile.Credentials;
+							ShareArchiveCredentials(ppis);
+						}
 
 						var fsResultCopy = new FilesystemResult<BaseStorageFile>(null, FileSystemStatusCode.Generic);
 						if (string.IsNullOrEmpty(file.Path) && collision == NameCollisionOption.GenerateUniqueName)
@@ -951,6 +953,18 @@ namespace Files.App.Utils.Storage
 			}
 
 			return createdRoot;
+		}
+
+		private static void ShareArchiveCredentials(IPasswordProtectedItem item)
+		{
+			if (item is not (ZipStorageFile or ZipStorageFolder) || archiveCredentials.Value is not { } shared)
+				return;
+
+			// Keeps a password already entered for the item, e.g. while browsing the archive
+			if (!shared.HasPassword && item.Credentials?.HasPassword is true)
+				(shared.UserName, shared.Password) = (item.Credentials.UserName, item.Credentials.Password);
+
+			item.Credentials = shared;
 		}
 
 		private static async Task<StorageCredential> RequestArchivePasswordAsync(IPasswordProtectedItem item)
