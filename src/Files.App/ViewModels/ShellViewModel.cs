@@ -3336,12 +3336,12 @@ namespace Files.App.ViewModels
 						gitChangedEvent.Reset();
 						while (gitChangesQueue.TryDequeue(out var _))
 							++changes;
+					}
 
-						if (changes != 0 && sampler.CheckNow())
-						{
-							await dispatcherQueue.EnqueueOrInvokeAsync(() => GitDirectoryUpdated?.Invoke(null, null!));
-							changes = 0;
-						}
+					if (changes != 0 && sampler.CheckNow())
+					{
+						await dispatcherQueue.EnqueueOrInvokeAsync(() => GitDirectoryUpdated?.Invoke(null, null!));
+						changes = 0;
 					}
 				}
 			}
