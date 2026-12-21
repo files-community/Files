@@ -425,7 +425,7 @@ namespace Files.App.Utils.Storage
 			}
 			else
 			{
-				if (ZipStorageFolder.IsZipPath(itemPath) && await ZipStorageFolder.CheckDefaultZipApp(itemPath))
+				if (FileExtensionHelpers.IsBrowsableZipFile(itemName, out _) && await ZipStorageFolder.CheckDefaultZipApp(itemPath))
 				{
 					return new ZipItem(null)
 					{
