@@ -2027,6 +2027,12 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>以 PowerShell 執行</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>The script couldn't be extracted from the archive.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>The script wasn't run because the security zone of the archive couldn't be read or saved.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>計算資料夾大小會消耗較多資源，可能會導致 CPU 使用率上升。</value>
   </data>

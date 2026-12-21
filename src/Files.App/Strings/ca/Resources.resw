@@ -2027,6 +2027,12 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Executa amb PowerShell</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>No s'ha pogut extreure l'script de l'arxiu.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>L'script no s'ha executat perquè no s'ha pogut llegir ni desar la zona de seguretat de l'arxiu.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>El càlcul de la mida de les carpetes requereix molts recursos i pot fer que l'ús de la CPU augmenti.</value>
   </data>

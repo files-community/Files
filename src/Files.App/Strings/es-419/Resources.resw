@@ -2027,6 +2027,12 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Ejecutar con PowerShell</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>No se pudo extraer el script del archivo.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>El script no se ejecutó porque no fue posible leer ni guardar la zona de seguridad del archivo.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Calcular el tamaño de las carpetas consume muchos recursos y podría provocar que aumente el uso de la CPU.</value>
   </data>
@@ -4072,7 +4078,7 @@
     <value>Salir</value>
   </data>
   <data name="CloseApp" xml:space="preserve">
-    <value>Close app</value>
+    <value>Cerrar aplicación</value>
   </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>No se pudo compartir elementos</value>
@@ -4970,27 +4976,27 @@
     <value>Otros</value>
   </data>
   <data name="InvalidSettings" xml:space="preserve">
-    <value>Some settings are invalid</value>
+    <value>Algunos ajustes no son válidos</value>
   </data>
   <data name="InvalidSettingsDescription" xml:space="preserve">
-    <value>Reset all settings or open the settings file to fix them.</value>
+    <value>Restablecer todos los ajustes o abrir el archivo de configuración para arreglarlos.</value>
   </data>
   <data name="InvalidTagsDescription" xml:space="preserve">
-    <value>Reset all tags or open the tags file to fix them.</value>
+    <value>Restablecer todas las etiquetas o abrir el archivo de etiquetas para arreglarlas.</value>
   </data>
   <data name="OpenSettingsFile" xml:space="preserve">
-    <value>Open settings file</value>
+    <value>Abrir archivo de configuración</value>
   </data>
   <data name="ResetAllSettings" xml:space="preserve">
-    <value>Reset all settings</value>
+    <value>Restablece todos los ajustes</value>
   </data>
   <data name="ResetAllTags" xml:space="preserve">
-    <value>Reset all tags</value>
+    <value>Restablecer todas las etiquetas</value>
   </data>
   <data name="OpenTagsFile" xml:space="preserve">
-    <value>Open tags file</value>
+    <value>Abrir archivo de etiquetas</value>
   </data>
   <data name="InvalidSettingLine" xml:space="preserve">
-    <value>{0} (line {1})</value>
+    <value>{0} (línea {1})</value>
   </data>
 </root>

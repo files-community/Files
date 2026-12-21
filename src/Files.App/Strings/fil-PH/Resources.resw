@@ -1287,10 +1287,10 @@
     <value>Bilang ng item</value>
   </data>
   <data name="ElevateConfirmDialog.Title" xml:space="preserve">
-    <value>Kinakailangan ang karapatan ng tagapangasiwa</value>
+    <value>Kailangan ng administrator rights and action na 'to</value>
   </data>
   <data name="ElevateConfirmDialog.Content" xml:space="preserve">
-    <value>Gusto mo bang magpatuloy bilang tagapangasiwa?</value>
+    <value>Gusto mo bang i-continue as administrator?</value>
   </data>
   <data name="ColumnsShortcutTooltip" xml:space="preserve">
     <value>Mga Hanay (Ctrl+Shift+6)</value>
@@ -2027,6 +2027,12 @@
   </data>
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>I-run gamit ang PowerShell</value>
+  </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>The script couldn't be extracted from the archive.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>The script wasn't run because the security zone of the archive couldn't be read or saved.</value>
   </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Masyadong mabigat sa resource ang pag-calculate ng mga laki ng folder at pwedeng umakyat ang paggamit nito ng CPU.</value>
@@ -4663,10 +4669,10 @@
     <value>Scrolling</value>
   </data>
   <data name="ShowPinToSideBar" xml:space="preserve">
-    <value>Ipakita option na i-Pin sa Gilid</value>
+    <value>Ipakita ang option na i-Pin sa Gilid</value>
   </data>
   <data name="ShowPinToStart" xml:space="preserve">
-    <value>Ipakita option na i-Pin sa Start Menu</value>
+    <value>Ipakita ang option na i-Pin sa Start Menu</value>
   </data>
   <data name="Toolbar" xml:space="preserve">
     <value>Toolbar</value>

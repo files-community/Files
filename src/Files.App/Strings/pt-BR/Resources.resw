@@ -2027,6 +2027,12 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Executar com o PowerShell</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>Não foi possível extrair o script do arquivo.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>O script não foi executado porque a zona de segurança do arquivo não pôde ser lida ou salva.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>O cálculo do tamanho de pastas consome muitos recursos e pode causar aumento no consumo de CPU e energia.</value>
   </data>

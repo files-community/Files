@@ -2028,6 +2028,12 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Executar com PowerShell</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>Não foi possível extrair o script do arquivo.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>Não foi possível executar o script. A zona de segurança do arquivo não pôde ser lida ou guardada.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Esta operação exige muitos recursos e pode  aumentar a utilização do CPU.</value>
   </data>
