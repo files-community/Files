@@ -32,6 +32,11 @@ namespace Files.App.ViewModels.UserControls
 			}
 		}
 
+		private int _batchCount;
+
+		public bool HasPendingOperations
+			=> _batchCount > 0 || InProgressItemCount > 0;
+
 		public bool HasAnyItemInProgress
 		{
 			get
@@ -143,9 +148,57 @@ namespace Files.App.ViewModels.UserControls
 			NotifyChanges();
 		}
 
+		/// <summary>
+		/// Keeps the operations pending between the items of a batch until the returned scope is disposed.
+		/// </summary>
+		public IDisposable BeginBatch()
+		{
+			_batchCount++;
+			return new BatchScope(this);
+		}
+
+		private sealed partial class BatchScope(StatusCenterViewModel owner) : IDisposable
+		{
+			private bool _disposed;
+
+			public void Dispose()
+			{
+				if (_disposed)
+					return;
+
+				_disposed = true;
+				owner._batchCount--;
+				owner.OnPropertyChanged(nameof(HasPendingOperations));
+			}
+		}
+
+		/// <summary>
+		/// Completes once no operation or batch of operations is pending.
+		/// </summary>
+		public Task WaitForPendingOperationsAsync()
+		{
+			if (!HasPendingOperations)
+				return Task.CompletedTask;
+
+			var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			PropertyChanged += StatusCenter_PropertyChanged;
+
+			return completion.Task;
+
+			void StatusCenter_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+			{
+				if (HasPendingOperations)
+					return;
+
+				PropertyChanged -= StatusCenter_PropertyChanged;
+				completion.TrySetResult();
+			}
+		}
+
 		public void NotifyChanges()
 		{
 			OnPropertyChanged(nameof(InProgressItemCount));
+			OnPropertyChanged(nameof(HasPendingOperations));
 			OnPropertyChanged(nameof(HasAnyItemInProgress));
 			OnPropertyChanged(nameof(HasAnyItem));
 			OnPropertyChanged(nameof(InfoBadgeState));

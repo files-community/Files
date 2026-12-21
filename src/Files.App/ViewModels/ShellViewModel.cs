@@ -3533,7 +3533,21 @@ namespace Files.App.ViewModels
 				while (!cancellationToken.IsCancellationRequested)
 				{
 					// Only pending edits or updates need a wake-up, so an unchanged folder costs no timer
-					if (await WaitForEventAsync(operationEvent, anyEdits || updateQueue.Count > 0 ? 200 : Timeout.Infinite, cancellationToken))
+					var isSignaled = await WaitForEventAsync(operationEvent, anyEdits || updateQueue.Count > 0 ? 200 : Timeout.Infinite, cancellationToken);
+
+					// The views must not be updated after the main window is closed, so the changes are dropped
+					if (App.AppModel.IsMainWindowClosed)
+					{
+						operationEvent.Reset();
+						operationQueue.Clear();
+
+						// Pending edits would otherwise wake the loop every 200 ms until the app exits
+						anyEdits = false;
+						updateQueue.Clear();
+						continue;
+					}
+
+					if (isSignaled)
 					{
 						operationEvent.Reset();
 

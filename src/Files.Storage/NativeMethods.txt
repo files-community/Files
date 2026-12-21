@@ -461,3 +461,5 @@ StrRetToBuf
 CoInternetCreateSecurityManager
 SetThreadPriority
 GetCurrentThread
+ShutdownBlockReasonCreate
+ShutdownBlockReasonDestroy

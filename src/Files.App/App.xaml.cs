@@ -263,6 +263,54 @@ namespace Files.App
 			if (PInvoke.InSendMessage())
 				await Task.Yield();
 
+			var statusCenter = Ioc.Default.GetRequiredService<StatusCenterViewModel>();
+
+			// An open dialog of a running operation is answered first, so its operation isn't cancelled
+			while (statusCenter.HasPendingOperations && !UIHelpers.CanShowDialog)
+				await WaitForDialogOrOperationsAsync();
+
+			// Running file operations are never cut off; the user chooses to keep the window or to close when they finish
+			if (statusCenter.HasPendingOperations)
+			{
+				var operationsFinished = false;
+
+				// An unanswered prompt is closed once the operations finish, so the app still exits
+				statusCenter.PropertyChanged += StatusCenter_PropertyChanged;
+				var prompt = DynamicDialogFactory.ShowFor_FileOperationsStillRunning();
+
+				void StatusCenter_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+				{
+					if (operationsFinished || statusCenter.HasPendingOperations)
+						return;
+
+					operationsFinished = true;
+					_ = MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(UIHelpers.CloseAllDialogs);
+				}
+
+				try
+				{
+					var result = await prompt;
+					if (result is DynamicDialogResult.Secondary || (result is not DynamicDialogResult.Primary && !operationsFinished))
+					{
+						_isWindowClosing = false;
+						PInvoke.ShutdownBlockReasonDestroy(new(MainWindow.Instance.WindowHandle));
+						CancelServerQuit();
+
+						// Closing the last tab closed the window, so the window that stays open gets a tab
+						if (MainPageViewModel.AppInstances.Count == 0)
+							await NavigationHelpers.AddNewTabAsync();
+
+						return;
+					}
+
+					UIHelpers.IsClosingWhenOperationsFinish = true;
+				}
+				finally
+				{
+					statusCenter.PropertyChanged -= StatusCenter_PropertyChanged;
+				}
+			}
+
 			AppModel.IsMainWindowClosed = true;
 			ClearServerWindowHandle();
 			Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey();
@@ -275,10 +323,9 @@ namespace Files.App
 
 				var settings = Ioc.Default.GetRequiredService<IUserSettingsService>();
 				var commands = Ioc.Default.GetRequiredService<ICommandManager>();
-				if (settings.GeneralSettingsService.ContinueLastSessionOnStartUp || settings.AppSettingsService.RestoreTabsOnStartup)
+				var restoresTabs = settings.GeneralSettingsService.ContinueLastSessionOnStartUp || settings.AppSettingsService.RestoreTabsOnStartup;
+				if (restoresTabs)
 					AppLifecycleHelper.SaveSessionTabs();
-				else
-					await commands.CloseAllTabs.ExecuteAsync();
 
 				if (OutputPath is not null)
 				{
@@ -292,7 +339,9 @@ namespace Files.App
 					}
 				}
 
-				MainWindow.Instance.AppWindow.Hide();
+				// The window stays visible while a dialog of a running operation is waiting for an answer
+				if (UIHelpers.CanShowDialog || !UIHelpers.IsClosingWhenOperationsFinish)
+					MainWindow.Instance.AppWindow.Hide();
 				SafetyExtensions.IgnoreExceptions(() => Ioc.Default.GetRequiredService<InfoPaneViewModel>().UnloadPreview());
 
 				if (settings.GeneralSettingsService.CloseToBackground && settings.AppSettingsService.ShowBackgroundRunningNotification)
@@ -311,7 +360,13 @@ namespace Files.App
 						Clipboard.Flush();
 				}, Logger);
 
+				// Compression, extraction and other Status Center operations aren't in the shell operations queue
+				await statusCenter.WaitForPendingOperationsAsync();
 				await Task.Run(FileOperationsHelpers.WaitForCompletion);
+
+				// A prompt of a running operation can show the window until here, so its tabs are kept
+				if (!restoresTabs)
+					await commands.CloseAllTabs.ExecuteAsync();
 			}
 			catch (Exception ex)
 			{
@@ -321,7 +376,49 @@ namespace Files.App
 			{
 				StopServerSession();
 				_isWindowTeardownCompleted = true;
+
+				// No dialog can be shown once the window is torn down
+				UIHelpers.IsClosingWhenOperationsFinish = false;
+				SafetyExtensions.IgnoreExceptions(UIHelpers.CloseAllDialogs);
+
+				// The window handlers must not run while the window is being destroyed
+				MainWindow.Instance.Dispose();
 				MainWindow.Instance.Close();
+			}
+		}
+
+		// An update closes the app, so the user chooses whether it waits for the running file operations
+		internal static async Task<bool> ConfirmUpdateAsync()
+		{
+			var statusCenter = Ioc.Default.GetRequiredService<StatusCenterViewModel>();
+			if (!statusCenter.HasPendingOperations)
+				return true;
+
+			if (await DynamicDialogFactory.ShowFor_FileOperationsStillRunning() is not DynamicDialogResult.Primary)
+				return false;
+
+			await statusCenter.WaitForPendingOperationsAsync();
+			return true;
+		}
+
+		private static Task WaitForDialogOrOperationsAsync()
+		{
+			var statusCenter = Ioc.Default.GetRequiredService<StatusCenterViewModel>();
+			var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+			UIHelpers.PropertyChanged += OnChanged;
+			statusCenter.PropertyChanged += OnChanged;
+
+			return completion.Task;
+
+			void OnChanged(object? sender, PropertyChangedEventArgs e)
+			{
+				if (!UIHelpers.CanShowDialog && statusCenter.HasPendingOperations)
+					return;
+
+				UIHelpers.PropertyChanged -= OnChanged;
+				statusCenter.PropertyChanged -= OnChanged;
+				completion.TrySetResult();
 			}
 		}
 

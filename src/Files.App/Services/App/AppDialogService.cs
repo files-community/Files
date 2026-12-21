@@ -55,7 +55,7 @@ namespace Files.App.Services
 		public Task<DialogResult> ShowDialogAsync<TViewModel>(TViewModel viewModel)
 			where TViewModel : class, INotifyPropertyChanged
 		{
-			if (App.AppModel.IsMainWindowClosed)
+			if (App.AppModel.IsMainWindowClosed && !UIHelpers.IsClosingWhenOperationsFinish)
 				return Task.FromResult(DialogResult.None);
 
 			// A dialog can only be created on the UI thread, and file operations may ask from a background thread

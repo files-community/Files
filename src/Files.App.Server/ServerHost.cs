@@ -152,6 +152,10 @@ internal static class ServerHost
 			{
 				try
 				{
+					// The tray window is the only window that is asked to close when the package is updated
+					if (settings.KeepRunning && !quitting)
+						tray ??= new SystemTrayIcon();
+
 					if (settings.ShowTrayIcon && !quitting)
 						(tray ??= new SystemTrayIcon()).Show();
 					else
@@ -204,6 +208,14 @@ internal static class ServerHost
 				PInvoke.PostMessage(window.Handle, PInvoke.WM_CLOSE, default, default);
 		}
 		ExitIfIdle();
+	}
+
+	internal static void CancelQuit()
+	{
+		// The user chose to keep a window open, so the tray icon comes back and new windows are accepted again
+		lock (gate)
+			quitting = false;
+		OnSettingsChanged();
 	}
 
 	internal static Task InvokeAsync(Action action)

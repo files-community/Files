@@ -57,7 +57,7 @@ namespace Files.App.Services
 
 		public async Task DownloadUpdatesAsync()
 		{
-			if (!HasUpdates())
+			if (!HasUpdates() || !await App.ConfirmUpdateAsync())
 				return;
 
 			OnUpdateInProgress();
@@ -100,7 +100,7 @@ namespace Files.App.Services
 			{
 				try
 				{
-					if (!await ShowDialogAsync())
+					if (!await ShowDialogAsync() || !await App.ConfirmUpdateAsync())
 						return;
 
 					App.Logger.LogInformation("STORE: Downloading updates...");

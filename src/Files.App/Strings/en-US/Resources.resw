@@ -4999,4 +4999,16 @@
   <data name="InvalidSettingLine" xml:space="preserve">
     <value>{0} (line {1})</value>
   </data>
+  <data name="FileOperationsStillRunning" xml:space="preserve">
+    <value>File operations are still running</value>
+  </data>
+  <data name="FileOperationsStillRunningDescription" xml:space="preserve">
+    <value>You can keep Files open, or close it when the operations are finished.</value>
+  </data>
+  <data name="CloseWhenFinished" xml:space="preserve">
+    <value>Close when finished</value>
+  </data>
+  <data name="KeepOpen" xml:space="preserve">
+    <value>Keep open</value>
+  </data>
 </root>

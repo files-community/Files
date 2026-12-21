@@ -86,13 +86,25 @@ namespace Files.App.Helpers
 		}
 
 		/// <summary>
-		/// Gets the main window's root element, or null once the main window is closed.
+		/// Gets the main window's root element, or null once the main window is closed and doesn't wait for running operations.
 		/// </summary>
 		public static FrameworkElement? RootAppElement
 		{
 			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-			get => App.AppModel.IsMainWindowClosed ? null : (FrameworkElement)MainWindow.Instance.Content;
+			get => App.AppModel.IsMainWindowClosed && !IsClosingWhenOperationsFinish ? null : (FrameworkElement)MainWindow.Instance.Content;
 		}
+
+		private static ContentDialog? openingDialog;
+
+		/// <summary>
+		/// Gets or sets the task that completes once the user has answered the prompt shown when closing with running operations.
+		/// </summary>
+		public static Task? CloseDecision { get; set; }
+
+		/// <summary>
+		/// Gets or sets whether the window is closed but waits for running operations, which can still ask the user.
+		/// </summary>
+		public static bool IsClosingWhenOperationsFinish { get; set; }
 
 		private static bool canShowDialog = true;
 		public static bool CanShowDialog
@@ -148,12 +160,21 @@ namespace Files.App.Helpers
 
 		public static async Task<ContentDialogResult> TryShowAsync(this ContentDialog dialog)
 		{
-			if (!canShowDialog)
+			// A prompt of a running operation is shown once the user has chosen whether to close
+			while (CloseDecision is { } closeDecision)
+				await closeDecision;
+
+			if (!canShowDialog || (App.AppModel.IsMainWindowClosed && !IsClosingWhenOperationsFinish))
 				return ContentDialogResult.None;
 
 			try
 			{
 				CanShowDialog = false;
+				openingDialog = dialog;
+
+				if (App.AppModel.IsMainWindowClosed)
+					MainWindow.Instance.AppWindow.Show();
+
 				return await SetContentDialogRoot(dialog).ShowAsync();
 			}
 			catch // A content dialog is already open
@@ -162,7 +183,12 @@ namespace Files.App.Helpers
 			}
 			finally
 			{
+				openingDialog = null;
 				CanShowDialog = true;
+
+				// The closed window was kept visible only for this dialog
+				if (App.AppModel.IsMainWindowClosed)
+					SafetyExtensions.IgnoreExceptions(MainWindow.Instance.AppWindow.Hide);
 			}
 		}
 
@@ -186,6 +212,9 @@ namespace Files.App.Helpers
 		[DynamicWindowsRuntimeCast(typeof(ContentDialog))]
 		public static void CloseAllDialogs()
 		{
+			// A dialog that is still opening isn't among the open popups yet
+			openingDialog?.Hide();
+
 			if (MainWindow.Instance?.Content?.XamlRoot == null)
 				return;
 

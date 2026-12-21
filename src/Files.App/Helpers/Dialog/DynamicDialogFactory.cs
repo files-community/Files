@@ -516,6 +516,40 @@ namespace Files.App.Helpers
 				);
 		}
 
+		public static async Task<DynamicDialogResult> ShowFor_FileOperationsStillRunning()
+		{
+			var dialog = new DynamicDialog(new DynamicDialogViewModel()
+			{
+				TitleText = Strings.FileOperationsStillRunning.GetLocalizedResource(),
+				SubtitleText = Strings.FileOperationsStillRunningDescription.GetLocalizedResource(),
+				PrimaryButtonText = Strings.CloseWhenFinished.GetLocalizedResource(),
+				SecondaryButtonText = Strings.KeepOpen.GetLocalizedResource(),
+				DynamicButtons = DynamicDialogButtons.Primary | DynamicDialogButtons.Secondary,
+			});
+
+			// Another close prompt keeps the gate until it is answered, so its gate isn't overwritten
+			while (UIHelpers.CloseDecision is { } previousDecision)
+				await previousDecision;
+
+			var shown = dialog.TryShowAsync();
+
+			// Prompts of running operations wait until this one is answered, so they aren't rejected
+			var decision = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			UIHelpers.CloseDecision = decision.Task;
+
+			try
+			{
+				await shown;
+			}
+			finally
+			{
+				UIHelpers.CloseDecision = null;
+				decision.TrySetResult();
+			}
+
+			return dialog.DynamicResult;
+		}
+
 		public static async Task ShowFor_CannotCloneRepo(string exception)
 		{
 			var dialog = new DynamicDialog(new DynamicDialogViewModel()
