@@ -455,3 +455,5 @@ SHCOLSTATE
 SHELLDETAILS
 StrRetToBuf
 CoInternetCreateSecurityManager
+ShutdownBlockReasonCreate
+ShutdownBlockReasonDestroy

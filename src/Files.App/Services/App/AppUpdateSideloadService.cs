@@ -103,7 +103,7 @@ namespace Files.App.Services
 
 		private async Task ApplyPackageUpdateAsync()
 		{
-			if (!IsUpdateAvailable)
+			if (!IsUpdateAvailable || !await App.ConfirmUpdateAsync())
 				return;
 
 			IsUpdating = true;
