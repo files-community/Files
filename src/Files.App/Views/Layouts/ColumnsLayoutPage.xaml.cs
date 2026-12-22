@@ -293,7 +293,19 @@ namespace Files.App.Views.Layouts
 				});
 			}
 
+			UpdateTabFolder();
 			ContentChanged(ActiveColumnShellPage);
+		}
+
+		/// <summary>
+		/// Shows the folder of the last column as the tab's folder.
+		/// </summary>
+		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]
+		public void UpdateTabFolder()
+		{
+			if (ParentShellPageInstance?.ShellViewModel is { } tabViewModel &&
+				(ColumnHost.ActiveBlades.LastOrDefault()?.Content as Frame)?.Content is ColumnShellPage { ShellViewModel: { } columnViewModel })
+				tabViewModel.CurrentFolder = columnViewModel.CurrentFolder;
 		}
 
 		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]

@@ -84,7 +84,7 @@ namespace Files.App.ViewModels
 		public ListedItem? CurrentFolder
 		{
 			get => currentFolder;
-			private set => SetProperty(ref currentFolder, value);
+			internal set => SetProperty(ref currentFolder, value);
 		}
 
 		private string? _SolutionFilePath;
