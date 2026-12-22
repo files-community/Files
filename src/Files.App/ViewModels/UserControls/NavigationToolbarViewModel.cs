@@ -955,6 +955,10 @@ namespace Files.App.ViewModels.UserControls
 
 		private static string NormalizePathInput(string currentInput, bool isFtp)
 		{
+			// Paths copied with "Copy as path" are wrapped in quotes
+			if (currentInput.Length > 2 && currentInput[0] == '"' && currentInput.IndexOf('"', 1) == currentInput.Length - 1)
+				currentInput = currentInput[1..^1];
+
 			if (currentInput.StartsWith(CommandLineParser.PowerShellFileSystemPrefix, StringComparison.OrdinalIgnoreCase))
 				currentInput = currentInput[CommandLineParser.PowerShellFileSystemPrefix.Length..];
 
