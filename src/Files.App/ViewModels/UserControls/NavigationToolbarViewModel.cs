@@ -748,6 +748,15 @@ namespace Files.App.ViewModels.UserControls
 								: shellViewModel.WorkingDirectory;
 						var pathText = PathText ?? path;
 
+						// A folder name typed without its path is opened from the current folder, like in File Explorer
+						var relativeFolderPath = Path.Combine(workingDir, normalizedInput);
+						if (!Path.IsPathRooted(normalizedInput) && FolderHelpers.CheckFolderAccessWithWin32(relativeFolderPath))
+						{
+							SavePathToHistory(relativeFolderPath);
+							shellPage.NavigateToPath(relativeFolderPath);
+							return true;
+						}
+
 						if (await LaunchApplicationFromPath(pathText, workingDir))
 							return true;
 
