@@ -1489,6 +1489,44 @@ namespace Files.App.ViewModels
 			set => isLoadingItems = value;
 		}
 
+		private int displayNameReorderRequested;
+		private int displayNameReorderRunning;
+
+		private async Task ReorderAfterDisplayNameChangeAsync()
+		{
+			Volatile.Write(ref displayNameReorderRequested, 1);
+
+			while (Interlocked.CompareExchange(ref displayNameReorderRunning, 1, 0) == 0)
+			{
+				try
+				{
+					while (Interlocked.Exchange(ref displayNameReorderRequested, 0) == 1)
+					{
+						if (folderSettings.DirectorySortOption != SortOption.Name || isLoadingItems)
+							continue;
+
+						try
+						{
+							await OrderFilesAndFoldersAsync();
+							await ApplyFilesAndFoldersChangesAsync();
+						}
+						catch (Exception ex) when (ex is not OperationCanceledException)
+						{
+							// Requests from other rows were coalesced into this run, so a failure must not end it or fail this row's load
+							App.Logger.LogWarning(ex, ex.Message);
+						}
+					}
+				}
+				finally
+				{
+					Volatile.Write(ref displayNameReorderRunning, 0);
+				}
+
+				if (Volatile.Read(ref displayNameReorderRequested) == 0)
+					return;
+			}
+		}
+
 		private async Task<BitmapImage?> GetShieldIcon()
 		{
 			shieldIcon ??= await UIHelpers.GetShieldIconResource();
@@ -1816,7 +1854,7 @@ namespace Files.App.ViewModels
 					BaseStorageFile? matchingStorageFile = null;
 					if (item.Key is not null && FilesAndFolders.IsGrouped && FilesAndFolders.GetExtendedGroupHeaderInfo is not null)
 					{
-						gp = FilesAndFolders.GroupedCollection?.ToList().FirstOrDefault(x => x.Model.Key == item.Key);
+						gp = FilesAndFolders.GroupedCollection?.Find(x => x.Model.Key == item.Key);
 						loadGroupHeaderInfo = gp is not null && !gp.Model.Initialized && gp.GetExtendedGroupHeaderInfo is not null;
 					}
 
@@ -1934,11 +1972,7 @@ namespace Files.App.ViewModels
 										item.ItemNameRaw = displayName;
 									});
 									await fileListCache.AddDisplayName(item.GetRequiredPath(), displayName);
-									if (folderSettings.DirectorySortOption == SortOption.Name && !isLoadingItems)
-									{
-										await OrderFilesAndFoldersAsync();
-										await ApplyFilesAndFoldersChangesAsync();
-									}
+									await ReorderAfterDisplayNameChangeAsync();
 								}
 
 								token.ThrowIfCancellationRequested();
@@ -1949,13 +1983,24 @@ namespace Files.App.ViewModels
 								(ulong Capacity, ulong FreeSpace)? driveSpace = null;
 								await Task.Run(async () =>
 								{
-									// A network share is never a cloud placeholder root, so skip that round-trip
-									syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFolder);
-									fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFolder);
-									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
+									var combinedProperties = isItemNetwork ? null : await TryRetrieveFolderRowPropertiesAsync(matchingStorageFolder);
+									if (combinedProperties is not null)
+									{
+										syncStatus = GetFolderSyncStatus(combinedProperties);
+										fileFRN = (ulong?)combinedProperties["System.FileFRN"];
+										extraProperties = new FilesystemResult<IDictionary<string, object>>(combinedProperties, FileSystemStatusCode.Success);
+									}
+									else
+									{
+										// A network share is never a cloud placeholder root, so skip that round-trip
+										syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFolder);
+										fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFolder);
 
-									// Folder extended properties only carry drive storage details, irrelevant on a network subfolder
-									extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
+										// Folder extended properties only carry drive storage details, irrelevant on a network subfolder
+										extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
+									}
+
+									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
 
 									// Drive Storage Details
 									if (extraProperties?.Result is { } properties &&
@@ -2951,19 +2996,45 @@ namespace Files.App.ViewModels
 			}
 			else if (item is BaseStorageFolder folder && folder.Properties is not null)
 			{
-				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus", "System.FileOfflineAvailabilityStatus"]).AsTask());
+				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderSyncStatusProperties).AsTask());
 				if (extraProperties)
 				{
 					var properties = extraProperties.Result
 						?? throw new InvalidOperationException("A successful folder-property lookup did not return properties.");
-					syncStatus = (int?)(uint?)properties["System.FileOfflineAvailabilityStatus"];
-
-					// If no FileOfflineAvailabilityStatus, check FilePlaceholderStatus
-					syncStatus ??= (int?)(uint?)properties["System.FilePlaceholderStatus"];
+					return GetFolderSyncStatus(properties);
 				}
 			}
 
 			return ToCloudDriveSyncStatus(syncStatus);
+		}
+
+		private static readonly string[] FolderSyncStatusProperties = ["System.FilePlaceholderStatus", "System.FileOfflineAvailabilityStatus"];
+		private static readonly string[] FolderStorageProperties = ["System.FreeSpace", "System.Capacity", "System.SFGAOFlags"];
+		private static readonly string[] FolderRowProperties = [.. FolderSyncStatusProperties, .. FolderStorageProperties, "System.FileFRN"];
+
+		private static CloudDriveSyncStatus GetFolderSyncStatus(IDictionary<string, object> properties)
+		{
+			var syncStatus = (int?)(uint?)properties["System.FileOfflineAvailabilityStatus"];
+
+			// If no FileOfflineAvailabilityStatus, check FilePlaceholderStatus
+			syncStatus ??= (int?)(uint?)properties["System.FilePlaceholderStatus"];
+
+			return ToCloudDriveSyncStatus(syncStatus);
+		}
+
+		private static async Task<IDictionary<string, object>?> TryRetrieveFolderRowPropertiesAsync(BaseStorageFolder folder)
+		{
+			if (folder.Properties is null)
+				return null;
+
+			try
+			{
+				return await folder.Properties.RetrievePropertiesAsync(FolderRowProperties);
+			}
+			catch (Exception)
+			{
+				return null;
+			}
 		}
 
 		private static CloudDriveSyncStatus ToCloudDriveSyncStatus(int? syncStatus)
@@ -2980,7 +3051,7 @@ namespace Files.App.ViewModels
 				return await FilesystemTasks.Wrap(() => file.Properties.RetrievePropertiesAsync((string[])["System.Image.Dimensions", "System.Media.Duration", "System.FileVersion"]).AsTask());
 
 			else if (matchingStorageItem is BaseStorageFolder folder && folder.Properties != null)
-				return await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync((string[])["System.FreeSpace", "System.Capacity", "System.SFGAOFlags"]).AsTask());
+				return await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderStorageProperties).AsTask());
 
 			return null;
 		}
