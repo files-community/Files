@@ -11,7 +11,6 @@ using WinRT;
 [assembly: GeneratedWinRTExposedExternalType(typeof(ReadOnlyCollection<LibraryInfo>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(string[]))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ReadOnlyCollection<MenuEntryInfo>))]
-[assembly: GeneratedWinRTExposedExternalType(typeof(ReadOnlyCollection<TaggedFileInfo>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ReadOnlyCollection<Windows.Services.Store.StorePackageUpdate>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ReadOnlyCollection<ShellLocationInfo>))]
 
@@ -28,6 +27,5 @@ using WinRT;
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<CloudProviderInfo>>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<LibraryInfo>>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<MenuEntryInfo>>))]
-[assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<TaggedFileInfo>>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<Windows.Services.Store.StorePackageUpdate>>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<ShellLocationInfo>>))]

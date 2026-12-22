@@ -36,6 +36,7 @@ class Program
 	static async Task Main()
 	{
 		AppDomain.CurrentDomain.FirstChanceException += OnFirstChanceException;
+		AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
 
 		RoRevokeActivationFactoriesSafeHandle? cookie = null;
 
@@ -101,6 +102,12 @@ class Program
 			await ServerHost.ShutdownAsync();
 			logProvider.Dispose();
 		}
+	}
+
+	private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+	{
+		Logger.LogCritical(e.ExceptionObject as Exception, "Unhandled server exception");
+		logProvider.TryCompleteAndFlush(TimeSpan.FromSeconds(2));
 	}
 
 	private static void OnFirstChanceException(object? sender, FirstChanceExceptionEventArgs e)

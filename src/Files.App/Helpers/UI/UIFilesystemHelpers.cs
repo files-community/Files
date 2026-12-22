@@ -34,10 +34,11 @@ namespace Files.App.Helpers
 			if (content.Contains(StandardDataFormats.StorageItems))
 			{
 				var items = await content.GetStorageItemsAsync();
+				var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				await Task.WhenAll(items.Select(async item =>
 				{
-					var fileName = FilesystemHelpers.GetShortcutNamingPreference(item.Name);
-					var filePath = Path.Combine(destinationPath ?? string.Empty, fileName);
+					var filePath = FilesystemHelpers.GetAvailablePath(Path.Combine(destinationPath ?? string.Empty, FilesystemHelpers.GetShortcutNamingPreference(item.Name)), reservedPaths);
+					var fileName = Path.GetFileName(filePath);
 
 					if (!await FileOperationsHelpers.CreateOrUpdateLinkAsync(filePath, item.Path))
 						await HandleShortcutCannotBeCreated(fileName, item.Path);
@@ -50,16 +51,23 @@ namespace Files.App.Helpers
 
 		public static async Task<bool> RenameFileItemAsync(ListedItem item, string newName, IShellPage associatedInstance, bool showExtensionDialog = true, bool nameIsComplete = false)
 		{
+			// An empty name would keep only the hidden extension, e.g. ".lnk"
+			if (string.IsNullOrWhiteSpace(newName))
+				return true;
+
 			if (item is AlternateStreamItem ads) // For alternate streams Name is not a substring ItemNameRaw
 			{
 				var itemNameRaw = item.ItemNameRaw
 					?? throw new InvalidOperationException("The alternate stream does not have a name.");
 				var itemName = item.Name
 					?? throw new InvalidOperationException("The alternate stream does not have a display name.");
-				newName = itemNameRaw.Replace(
-					itemName.Substring(itemName.LastIndexOf(':') + 1),
-					newName.Substring(newName.LastIndexOf(':') + 1),
-					StringComparison.Ordinal);
+				var oldStreamName = itemName.Substring(itemName.LastIndexOf(':') + 1);
+				var newStreamName = newName.Substring(newName.LastIndexOf(':') + 1);
+
+				// Only the name before the hidden extension is replaced, the extension itself may contain the same text
+				newName = itemNameRaw.StartsWith(oldStreamName, StringComparison.Ordinal)
+					? string.Concat(newStreamName, itemNameRaw.AsSpan(oldStreamName.Length))
+					: itemNameRaw.Replace(oldStreamName, newStreamName, StringComparison.Ordinal);
 				newName = $"{ads.MainStreamName}:{newName}";
 			}
 			else if (!nameIsComplete)
@@ -67,9 +75,15 @@ namespace Files.App.Helpers
 				if (string.IsNullOrEmpty(item.Name))
 					newName = string.Concat(newName, item.FileExtension);
 				else
-					newName = (item.ItemNameRaw
-						?? throw new InvalidOperationException("The item does not have a name."))
-						.Replace(item.Name, newName, StringComparison.Ordinal);
+				{
+					var itemNameRaw = item.ItemNameRaw
+						?? throw new InvalidOperationException("The item does not have a name.");
+
+					// Only the name before the hidden extension is replaced, the extension itself may contain the same text
+					newName = itemNameRaw.StartsWith(item.Name, StringComparison.Ordinal)
+						? string.Concat(newName, itemNameRaw.AsSpan(item.Name.Length))
+						: itemNameRaw.Replace(item.Name, newName, StringComparison.Ordinal);
+				}
 			}
 
 			if (item.ItemNameRaw == newName || string.IsNullOrEmpty(newName))
@@ -206,10 +220,11 @@ namespace Files.App.Helpers
 			if (App.LibraryManager.TryGetLibrary(currentPath ?? string.Empty, out var library) && !library.IsEmpty)
 				currentPath = library.DefaultSaveFolder!;
 
+			var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			foreach (ListedItem selectedItem in selectedItems)
 			{
-				var fileName = FilesystemHelpers.GetShortcutNamingPreference(selectedItem.Name);
-				var filePath = Path.Combine(currentPath ?? string.Empty, fileName);
+				var filePath = FilesystemHelpers.GetAvailablePath(Path.Combine(currentPath ?? string.Empty, FilesystemHelpers.GetShortcutNamingPreference(selectedItem.Name)), reservedPaths);
+				var fileName = Path.GetFileName(filePath);
 
 				if (!await FileOperationsHelpers.CreateOrUpdateLinkAsync(filePath, selectedItem.ItemPath))
 					await HandleShortcutCannotBeCreated(fileName, selectedItem.ItemPath);
@@ -255,7 +270,7 @@ namespace Files.App.Helpers
 			if (!result)
 				return false;
 
-			var shortcutPath = Path.Combine(Constants.UserEnvironmentPaths.DesktopPath, shortcutName);
+			var shortcutPath = FilesystemHelpers.GetAvailablePath(Path.Combine(Constants.UserEnvironmentPaths.DesktopPath, shortcutName));
 
 			return await FileOperationsHelpers.CreateOrUpdateLinkAsync(shortcutPath, destinationPath, arguments);
 		}
@@ -278,13 +293,15 @@ namespace Files.App.Helpers
 			var path = ((IStorageItem)sender).Path;
 			var isFtp = FtpHelpers.IsFtpPath(path);
 
-			var credentialDialogViewModel = new CredentialDialogViewModel() { CanBeAnonymous = isFtp, PasswordOnly = !isFtp };
+			// A password is only requested again after the entered one was wrong
+			var credentialDialogViewModel = new CredentialDialogViewModel() { CanBeAnonymous = isFtp, PasswordOnly = !isFtp, IsWrongPassword = !isFtp && sender.Credentials?.HasPassword is true };
 
 			if (sender is ZipStorageFolder zipFolder)
 			{
 				credentialDialogViewModel.PasswordValidator = async (password) =>
 				{
-					zipFolder.Credentials = new StorageCredential(null, Encoding.UTF8.GetString(password.Bytes));
+					// The credentials can be shared with other items of the archive, so the instance is kept
+					(zipFolder.Credentials ??= new()).Password = Encoding.UTF8.GetString(password.Bytes);
 					return await Task.Run(zipFolder.ValidateCredentialsAsync);
 				};
 			}

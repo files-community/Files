@@ -27,6 +27,7 @@ namespace Files.App.Data.Items
 
 		private bool _isInitialized;
 		private bool _isClosing;
+		private bool _isDestroyed;
 		private bool _isRestoringPlacement;
 		private WINDOWPLACEMENT _lastOverlappedPlacement;
 		private bool _hasOverlappedPlacement;
@@ -305,6 +306,9 @@ namespace Files.App.Data.Items
 
 		private LRESULT NewWindowProc(HWND param0, uint param1, WPARAM param2, LPARAM param3)
 		{
+			if (param1 is 0x0002 /*WM_DESTROY*/)
+				_isDestroyed = true;
+
 			LRESULT overrideResult = default;
 			if (OnWindowMessageReceived(param1, param2, param3, ref overrideResult))
 				return overrideResult;
@@ -373,6 +377,9 @@ namespace Files.App.Data.Items
 
 		private void WindowEx_Activated(object sender, WindowActivatedEventArgs args)
 		{
+			if (_isDestroyed)
+				return;
+
 			if (args.WindowActivationState is not WindowActivationState.Deactivated)
 				_isClosing = false;
 

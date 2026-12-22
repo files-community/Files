@@ -63,6 +63,8 @@ namespace Files.App.Views.Layouts
 
 		protected NavigationArguments? navigationArguments;
 
+		private bool isTabListEmpty;
+
 		private CancellationTokenSource? shellContextMenuItemCancellationToken;
 		private CancellationTokenSource? groupingCancellationToken;
 
@@ -477,7 +479,7 @@ namespace Files.App.Views.Layouts
 						IsSearchResultPage = args.IsSearchResultPage,
 						SearchPathParam = args.SearchPathParam,
 						SearchQuery = args.SearchQuery,
-						IsLayoutSwitch = true,
+						IsLayoutSwitch = !isTabListEmpty,
 						AssociatedTabInstance = parentShellPage
 					});
 
@@ -580,9 +582,23 @@ namespace Files.App.Views.Layouts
 					folderSettings.DirectoryGroupOption = GroupOption.None;
 
 				if (!args.IsLayoutSwitch || previousDir != workingDir)
-					shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
+				{
+					if (this is ColumnsLayoutPage)
+					{
+						isTabListEmpty = true;
+						shellViewModel.CancelLoadAndClearFiles();
+					}
+					else
+					{
+						isTabListEmpty = false;
+						shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
+					}
+				}
 				else
+				{
+					isTabListEmpty = false;
 					parentShellPage.ToolbarViewModel.CanGoForward = false;
+				}
 			}
 			else
 			{
@@ -1039,7 +1055,7 @@ namespace Files.App.Views.Layouts
 			var isSizeKnown = !items.Any(item => string.IsNullOrEmpty(item.FileSize));
 			if (isSizeKnown)
 			{
-				decimal size = items.Sum(item => item.FileSizeBytes);
+				decimal size = items.Sum(item => (decimal)item.FileSizeBytes);
 				SelectedItemsPropertiesViewModel.ItemSizeBytes = size;
 				SelectedItemsPropertiesViewModel.ItemSize = size.ToSizeString();
 			}

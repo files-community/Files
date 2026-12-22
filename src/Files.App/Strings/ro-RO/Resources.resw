@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Necalculat</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calculați dimensiunea folderelor</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calculați dimensiunea tuturor folderelor din folderul curent</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Vizualizare dimensiune</value>
   </data>
@@ -2020,6 +2026,12 @@
   </data>
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Executare cu PowerShell</value>
+  </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>Scriptul nu a putut fi extras din arhivă.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>Scriptul nu a fost executat deoarece zona de securitate a arhivei nu a putut fi citită sau salvată.</value>
   </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Calcularea dimensiunilor folderelor consumă multe resurse și poate crește utilizarea procesorului.</value>
@@ -4065,6 +4077,9 @@
   <data name="Quit" xml:space="preserve">
     <value>Ieșire</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Închideți aplicația</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>Partajarea elementelor a eșuat</value>
   </data>
@@ -4959,5 +4974,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Altele</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Unele setări sunt invalide</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Resetați toate setările sau deschideți fișierul de setări pentru a le rezolva.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Resetați toate etichetele sau deschideți fișierul etichetelor pentru a le rezolva.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Deschideți fișierul de setări</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Resetați toate setările</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Resetați toate etichetele</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Deschide fișierul etichetelor</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (linia {1})</value>
   </data>
 </root>

@@ -30,7 +30,7 @@
 				<Setter Property="ItemsPanel">
 					<Setter.Value>
 						<ItemsPanelTemplate>
-							<ItemsWrapGrid Orientation="Vertical" />
+							<ItemsWrapGrid CacheLength="2" Orientation="Vertical" />
 						</ItemsPanelTemplate>
 					</Setter.Value>
 				</Setter>
@@ -237,6 +237,8 @@
 							VerticalAlignment="Stretch"
 							Background="{ThemeResource SolidBackgroundFillColorSecondary}"
 							BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+							IsSpellCheckEnabled="False"
+							PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 							Text="{x:Bind Name, Mode=OneWay}"
 							TextAlignment="Center"
 							TextWrapping="Wrap" />
@@ -369,6 +371,8 @@
 						VerticalAlignment="Center"
 						x:Load="False"
 						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 						TextAlignment="Left"
 						TextWrapping="Wrap"
 						Visibility="Collapsed">
@@ -549,6 +553,8 @@
 								HorizontalAlignment="Stretch"
 								BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
 								Canvas.ZIndex="1"
+								IsSpellCheckEnabled="False"
+								PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 								Text="{x:Bind Name, Mode=OneWay}"
 								TextWrapping="Wrap"
 								Visibility="Collapsed">
@@ -994,6 +1000,7 @@
 					x:FieldModifier="public"
 					AllowDrop="{x:Bind InstanceViewModel.IsPageTypeSearchResults, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
 					CanDragItems="{x:Bind AllowItemDrag, Mode=OneWay}"
+					ChoosingItemContainer="FileList_ChoosingItemContainer"
 					ContainerContentChanging="FileList_ContainerContentChanging"
 					DoubleTapped="FileList_DoubleTapped"
 					DragEnter="ItemsLayout_DragEnter"

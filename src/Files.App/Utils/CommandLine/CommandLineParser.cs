@@ -10,6 +10,8 @@ namespace Files.App.Utils.CommandLine
 	/// </summary>
 	public sealed class CommandLineParser
 	{
+		internal const string PowerShellFileSystemPrefix = @"Microsoft.PowerShell.Core\FileSystem::";
+
 		/// <summary>
 		/// Parses raw command line string.
 		/// </summary>
@@ -70,6 +72,10 @@ namespace Files.App.Utils.CommandLine
 					default: //case "Cmdless":
 						try
 						{
+							// PowerShell prefixes network locations with the name of its file system provider
+							if (kvp.Value[0].StartsWith(PowerShellFileSystemPrefix, StringComparison.OrdinalIgnoreCase))
+								kvp.Value[0] = kvp.Value[0][PowerShellFileSystemPrefix.Length..];
+
 							if (kvp.Value[0].StartsWith("::{", StringComparison.Ordinal) || kvp.Value[0].StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
 							{
 								command.Type = ParsedCommandType.ExplorerShellCommand;

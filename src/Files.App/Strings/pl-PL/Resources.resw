@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Nie obliczono</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Oblicz rozmiar folderu</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Oblicz rozmiar wszystkich folderów w bieżącym folderze</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Wyświetl rozmiar</value>
   </data>
@@ -2020,6 +2026,12 @@
   </data>
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Uruchom przy użyciu PowerShell</value>
+  </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>The script couldn't be extracted from the archive.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>The script wasn't run because the security zone of the archive couldn't be read or saved.</value>
   </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Obliczanie rozmiaru folderów wymaga dużej ilości zasobów i może spowodować wzrost wykorzystania procesora.</value>
@@ -3242,7 +3254,7 @@
     <value>Kliknij 'Zaawansowane uprawnienia', aby kontynuować.</value>
   </data>
   <data name="SecurityRequireChangePermissions" xml:space="preserve">
-    <value>You must be the owner of this item, or have permission to change permissions, to edit these entries.</value>
+    <value>Musisz być właścicielem tego elementu lub mieć uprawnienia do zmiany uprawnień, aby edytować te wpisy.</value>
   </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Musisz mieć uprawnienia odczytu, aby wyświetlić właściwości tego elementu.</value>
@@ -3254,7 +3266,7 @@
     <value>Nie można wyświetlić uprawnień.</value>
   </data>
   <data name="SecurityFailedToChangeOwner" xml:space="preserve">
-    <value>Unable to change the owner of this item.</value>
+    <value>Nie można zmienić właściciela tego elementu.</value>
   </data>
   <data name="SecurityChangingOwner" xml:space="preserve">
     <value>Changing owner...</value>
@@ -4064,6 +4076,9 @@
   </data>
   <data name="Quit" xml:space="preserve">
     <value>Wyjście</value>
+  </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Close app</value>
   </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>Udostępnianie nie powiodło się</value>
@@ -4959,5 +4974,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Other</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Some settings are invalid</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Reset all settings or open the settings file to fix them.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Reset all tags or open the tags file to fix them.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Open settings file</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Reset all settings</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Reset all tags</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Open tags file</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (line {1})</value>
   </data>
 </root>

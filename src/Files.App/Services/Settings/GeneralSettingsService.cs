@@ -355,37 +355,37 @@ namespace Files.App.Services.Settings
 
 		public FileNameConflictResolveOptionType ConflictsResolveOption
 		{
-			get => (FileNameConflictResolveOptionType)Get((long)FileNameConflictResolveOptionType.GenerateNewName);
+			get => GetEnum(FileNameConflictResolveOptionType.GenerateNewName);
 			set => Set((long)value);
 		}
 
 		public ArchiveFormats ArchiveFormatsOption
 		{
-			get => (ArchiveFormats)Get((long)ArchiveFormats.Zip);
+			get => GetEnum(ArchiveFormats.Zip);
 			set => Set((long)value);
 		}
 
 		public ArchiveCompressionLevels ArchiveCompressionLevelsOption
 		{
-			get => (ArchiveCompressionLevels)Get((long)ArchiveCompressionLevels.Normal);
+			get => GetEnum(ArchiveCompressionLevels.Normal);
 			set => Set((long)value);
 		}
 
 		public ArchiveSplittingSizes ArchiveSplittingSizesOption
 		{
-			get => (ArchiveSplittingSizes)Get((long)ArchiveSplittingSizes.None);
+			get => GetEnum(ArchiveSplittingSizes.None);
 			set => Set((long)value);
 		}
 
 		public ArchiveDictionarySizes ArchiveDictionarySizesOption
 		{
-			get => (ArchiveDictionarySizes)Get((long)ArchiveDictionarySizes.Auto);
+			get => GetEnum(ArchiveDictionarySizes.Auto);
 			set => Set((long)value);
 		}
 
 		public ArchiveWordSizes ArchiveWordSizesOption
 		{
-			get => (ArchiveWordSizes)Get((long)ArchiveWordSizes.Auto);
+			get => GetEnum(ArchiveWordSizes.Auto);
 			set => Set((long)value);
 		}
 
@@ -413,7 +413,7 @@ namespace Files.App.Services.Settings
 
 		public ShellPaneArrangement ShellPaneArrangementOption
 		{
-			get => (ShellPaneArrangement)Get((long)ShellPaneArrangement.Vertical);
+			get => GetEnum(ShellPaneArrangement.Vertical);
 			set => Set((long)value);
 		}
 

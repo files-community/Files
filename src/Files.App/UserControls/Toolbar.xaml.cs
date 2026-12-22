@@ -259,7 +259,7 @@ namespace Files.App.UserControls
 				return btn;
 			}
 
-			if (!string.IsNullOrEmpty(entry.CommandCode) && Enum.TryParse<CommandCodes>(entry.CommandCode, out var code) && code != CommandCodes.None)
+			if (!string.IsNullOrEmpty(entry.CommandCode) && Enum.TryParse<CommandCodes>(entry.CommandCode, out var code) && Enum.IsDefined(code) && code != CommandCodes.None)
 			{
 				var mod = ModifiableCommands[code];
 				var cmd = mod.Code != CommandCodes.None ? mod : Commands[code];

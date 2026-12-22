@@ -1,10 +1,13 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Buffers;
 using System.IO;
+using System.Text;
 using Files.App.ViewModels.Properties;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
+using UtfUnknown;
 
 namespace Files.App.ViewModels.Previews
 {
@@ -42,8 +45,72 @@ namespace Files.App.ViewModels.Previews
 			return temp.LoadAsync();
 		}
 
-		public static Task<string> ReadFileAsTextAsync(BaseStorageFile file, int maxLength = 10 * 1024 * 1024)
-			=> file.ReadTextAsync(maxLength);
+		public static async Task<string> ReadFileAsTextAsync(BaseStorageFile file)
+		{
+			using var inputStream = await file.OpenReadAsync()
+				?? throw new IOException("The file could not be opened for reading.");
+			using var buffer = new MemoryStream();
+
+			// Previews only show the start of the text, so the rest of a large file isn't read
+			const int maxLength = 10 * 1024 * 1024;
+			var stream = inputStream.AsStreamForRead();
+			var chunk = new byte[81920];
+			int read;
+			while (buffer.Length < maxLength && (read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, maxLength - buffer.Length)))) > 0)
+				buffer.Write(chunk, 0, read);
+
+			// A UTF-8 character that was cut at the limit is left out, UTF-16 and UTF-32 text is identified by its byte order mark
+			if (buffer.Length == maxLength && buffer.GetBuffer()[0] is not (0xFF or 0xFE))
+			{
+				var end = maxLength - 1;
+				while (end > maxLength - 4 && (buffer.GetBuffer()[end] & 0xC0) == 0x80)
+					end--;
+
+				if (Rune.DecodeFromUtf8(buffer.GetBuffer().AsSpan(end, maxLength - end), out _, out _) is OperationStatus.NeedMoreData)
+					buffer.SetLength(end);
+			}
+
+			try
+			{
+				return Decode(new UTF8Encoding(false, true));
+			}
+			catch (DecoderFallbackException)
+			{
+				// Text that is clearly mostly UTF-8 has only its invalid bytes replaced
+				int invalid = 0, valid = 0;
+				var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+				while (bytes.IndexOfAnyExceptInRange((byte)0, (byte)127) is >= 0 and var index)
+				{
+					if (Rune.DecodeFromUtf8(bytes[index..], out _, out var consumed) is OperationStatus.Done)
+						valid++;
+					else
+						invalid++;
+
+					bytes = bytes[(index + consumed)..];
+				}
+
+				if (valid >= invalid * 4)
+					return Decode(Encoding.UTF8);
+
+				// The encoding is detected from the first part of the text that isn't ASCII, an ASCII result is inconclusive as such bytes are present
+				var start = buffer.GetBuffer().AsSpan(0, (int)buffer.Length).IndexOfAnyExceptInRange((byte)0, (byte)127);
+				var detected = CharsetDetector.DetectFromBytes(buffer.GetBuffer(), start, (int)Math.Min(buffer.Length - start, 64 * 1024)).Detected;
+				if (detected is { Confidence: >= 0.5f, Encoding: { } encoding } && encoding.CodePage is not 20127)
+				{
+					// Windows-1252 has all the characters of ISO-8859-1 and is what such text is usually saved as
+					return Decode(encoding.CodePage is 28591 ? Encoding.GetEncoding(1252) : encoding);
+				}
+
+				return Decode(invalid <= valid ? Encoding.UTF8 : Encoding.GetEncoding(0));
+			}
+
+			string Decode(Encoding encoding)
+			{
+				buffer.Position = 0;
+				using var reader = new StreamReader(buffer, encoding, true, leaveOpen: true);
+				return reader.ReadToEnd();
+			}
+		}
 
 		/// <summary>
 		/// Call this function when you are ready to load the preview and details.

@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 
 namespace Files.App.Utils.Shell
@@ -53,8 +54,29 @@ namespace Files.App.Utils.Shell
 				Constants.UserEnvironmentPaths.RecycleBinPath => Strings.RecycleBin.GetLocalizedResource(),
 				Constants.UserEnvironmentPaths.NetworkFolderPath => Strings.Network.GetLocalizedResource(),
 				Constants.UserEnvironmentPaths.MyComputerPath => Strings.ThisPC.GetLocalizedResource(),
+				Constants.UserEnvironmentPaths.LibrariesFolderPath => Strings.SidebarLibraries.GetLocalizedResource(),
 				_ => shPath
 			};
+		}
+
+		public static bool TryGetShellPathFromName(string name, [NotNullWhen(true)] out string? shPath)
+		{
+			if (name.Equals("Recycle Bin", StringComparison.OrdinalIgnoreCase) ||
+				name.Equals(Strings.RecycleBin.GetLocalizedResource(), StringComparison.OrdinalIgnoreCase))
+				shPath = Constants.UserEnvironmentPaths.RecycleBinPath;
+			else if (name.Equals("This PC", StringComparison.OrdinalIgnoreCase) ||
+				name.Equals(Strings.ThisPC.GetLocalizedResource(), StringComparison.OrdinalIgnoreCase))
+				shPath = Constants.UserEnvironmentPaths.MyComputerPath;
+			else if (name.Equals("Network", StringComparison.OrdinalIgnoreCase) ||
+				name.Equals(Strings.Network.GetLocalizedResource(), StringComparison.OrdinalIgnoreCase))
+				shPath = Constants.UserEnvironmentPaths.NetworkFolderPath;
+			else if (name.Equals("Libraries", StringComparison.OrdinalIgnoreCase) ||
+				name.Equals(Strings.SidebarLibraries.GetLocalizedResource(), StringComparison.OrdinalIgnoreCase))
+				shPath = Constants.UserEnvironmentPaths.LibrariesFolderPath;
+			else
+				shPath = null;
+
+			return shPath is not null;
 		}
 
 		public static string GetLibraryFullPathFromShell(string shPath)

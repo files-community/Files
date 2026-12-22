@@ -28,6 +28,8 @@ namespace Files.App.ViewModels.Layouts
 
 		private readonly ItemManipulationModel _itemManipulationModel;
 
+		private (string? Path, Task<string> Name) _dragCaptionFolderName;
+
 		public ICommand CreateNewFileCommand { get; private set; }
 
 		public ICommand ItemPointerPressedCommand { get; private set; }
@@ -102,6 +104,19 @@ namespace Files.App.ViewModels.Layouts
 			}
 		}
 
+		// Drag over is raised on every pointer move, so the name is looked up once per folder and off the UI thread
+		private Task<string> GetDragCaptionFolderNameAsync(string workingDirectory)
+		{
+			if (_dragCaptionFolderName.Path != workingDirectory)
+			{
+				_dragCaptionFolderName = (workingDirectory, Path.IsPathFullyQualified(workingDirectory)
+					? Task.Run(() => StatusCenterHelper.GetDirectoryDisplayName(workingDirectory))
+					: Task.FromResult(Path.GetFileName(workingDirectory)));
+			}
+
+			return _dragCaptionFolderName.Name;
+		}
+
 		public async Task DragOverAsync(DragEventArgs? e)
 		{
 			if (e is null)
@@ -132,7 +147,7 @@ namespace Files.App.ViewModels.Layouts
 				var workingDirectoryPath = _associatedInstance.ShellViewModel.WorkingDirectory
 					?? throw new InvalidOperationException("The shell page does not have a working directory.");
 				var workingDirectory = workingDirectoryPath.TrimPath()!;
-				var folderName = Path.IsPathRooted(workingDirectory) && Path.GetPathRoot(workingDirectory) == workingDirectory ? Path.GetPathRoot(workingDirectory) : Path.GetFileName(workingDirectory);
+				var folderName = Path.IsPathRooted(workingDirectory) && Path.GetPathRoot(workingDirectory) == workingDirectory ? Path.GetPathRoot(workingDirectory) : await GetDragCaptionFolderNameAsync(workingDirectory);
 
 				if (e.DataView.Contains(StandardDataFormats.Uri) && await TryGetUriAsync(e.DataView) is { } uri)
 				{

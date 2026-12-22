@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Storage;
+using Windows.Win32;
 using static Files.App.Helpers.PathNormalization;
 
 namespace Files.App.Views.Layouts
@@ -44,6 +45,12 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		public bool HasSelectionInOtherColumn(ColumnLayoutPage column)
+		{
+			return ColumnHost.ActiveBlades.ToList().Any(blade =>
+				blade.FindDescendant<ColumnLayoutPage>() is { } columnView && columnView != column && columnView.SelectedItems.Count > 0);
+		}
+
 		protected override void HookEvents()
 		{
 		}
@@ -71,6 +78,7 @@ namespace Files.App.Views.Layouts
 			if (nextBlade is null || arePathsDifferent)
 			{
 				DismissOtherBlades(listView);
+				ColumnHost.Padding = default;
 
 				var (frame, newblade) = CreateAndAddNewBlade();
 
@@ -213,6 +221,18 @@ namespace Files.App.Views.Layouts
 			CommandsViewModel?.Dispose();
 		}
 
+		private Microsoft.UI.Dispatching.DispatcherQueueTimer? scrollPositionTimer;
+
+		public void DismissOtherBladesInPlace(int index)
+		{
+			// The remaining columns stay where they are while a double click can follow, so its second click lands on the same item
+			ColumnHost.Padding = new(0, 0, ColumnHost.ActiveBlades.Skip(index + 1).Sum(x => x.ActualWidth), 0);
+			DismissOtherBlades(index);
+
+			scrollPositionTimer ??= DispatcherQueue.CreateTimer();
+			scrollPositionTimer.Debounce(() => ColumnHost.Padding = default, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()));
+		}
+
 		private void DismissOtherBlades(ListView listView)
 		{
 			DismissOtherBlades(listView.FindAscendant<BladeItem>());
@@ -273,7 +293,19 @@ namespace Files.App.Views.Layouts
 				});
 			}
 
+			UpdateTabFolder();
 			ContentChanged(ActiveColumnShellPage);
+		}
+
+		/// <summary>
+		/// Shows the folder of the last column as the tab's folder.
+		/// </summary>
+		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]
+		public void UpdateTabFolder()
+		{
+			if (ParentShellPageInstance?.ShellViewModel is { } tabViewModel &&
+				(ColumnHost.ActiveBlades.LastOrDefault()?.Content as Frame)?.Content is ColumnShellPage { ShellViewModel: { } columnViewModel })
+				tabViewModel.CurrentFolder = columnViewModel.CurrentFolder;
 		}
 
 		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]

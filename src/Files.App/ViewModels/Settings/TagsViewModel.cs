@@ -48,7 +48,7 @@ namespace Files.App.ViewModels.Settings
 				for (int index = 0; index < tags.Count; index++)
 				{
 					var tag = tags[index];
-					var item = Tags.FirstOrDefault(item => item.Tag.Uid == tag.Uid);
+					var item = Tags.Skip(index).FirstOrDefault(item => item.Tag.Uid == tag.Uid);
 					if (item is null)
 					{
 						Tags.Insert(index, new ListedTagViewModel(tag));
@@ -100,7 +100,7 @@ namespace Files.App.ViewModels.Settings
 		{
 			IsCreatingNewTag = false;
 
-			fileTagsSettingsService.CreateNewTag(NewTag.Name, NewTag.Color);
+			fileTagsSettingsService.CreateNewTag(NewTag.Name.Trim(), NewTag.Color);
 		}
 
 		private void DoCancelNewTag()
