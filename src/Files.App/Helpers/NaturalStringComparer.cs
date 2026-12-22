@@ -122,10 +122,14 @@ namespace Files.App.Helpers
 
 			private static int CompareChars(ReadOnlySpan<char> x, ReadOnlySpan<char> y, CompareInfo compareInfo)
 			{
-				// Symbols come first, then digits, then letters
+				// Symbols come first, then digits, then letters, then emoji
 				var xKind = GetCharKind(x[0]);
 				var yKind = GetCharKind(y[0]);
 				if (xKind != yKind) return xKind.CompareTo(yKind);
+
+				// Emoji are made of two chars that have no meaning for the culture on their own
+				if (xKind == CharKind.Emoji)
+					return x[0].CompareTo(y[0]);
 
 				if (xKind == CharKind.Symbol)
 				{
@@ -160,10 +164,10 @@ namespace Files.App.Helpers
 				return PunctuationOrder.Length + 1 + MathOrder.Length + (char.GetUnicodeCategory(c) == UnicodeCategory.MathSymbol ? 0 : 1);
 			}
 
-			private enum CharKind { Symbol, Digit, Letter }
+			private enum CharKind { Symbol, Digit, Letter, Emoji }
 
 			private static CharKind GetCharKind(char c)
-				=> char.IsDigit(c) ? CharKind.Digit : char.IsLetter(c) ? CharKind.Letter : CharKind.Symbol;
+				=> char.IsDigit(c) ? CharKind.Digit : char.IsLetter(c) ? CharKind.Letter : char.IsSurrogate(c) ? CharKind.Emoji : CharKind.Symbol;
 
 			private static bool IsIgnorable(char c)
 				=> c is '-' or '\'';
