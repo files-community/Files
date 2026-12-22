@@ -7,6 +7,12 @@ namespace Files.App.Server;
 
 internal static class FolderUpdateCatalog
 {
+	private const int UpdateDelay = 500;
+
+	private static readonly Lock gate = new();
+	private static readonly Dictionary<string, long> pending = new(StringComparer.OrdinalIgnoreCase);
+	private static readonly Timer timer = new(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
+
 	// The shell notifications are delivered to a window, so they are received on the server dispatcher
 	private static readonly Lazy<Task> initialization = new(() => ServerHost.InvokeAsync(() =>
 	{
@@ -19,12 +25,37 @@ internal static class FolderUpdateCatalog
 	// Lets every Files window reload a folder's icon, e.g. after its custom icon was changed in File Explorer
 	private static void OnItemUpdated(object? sender, string path)
 	{
-		// Folders are checked off the dispatcher, since a drive can be slow to answer
-		_ = Task.Run(() =>
+		// The shell reports every change inside a folder, so wait until each folder settles
+		lock (gate)
 		{
-			if (Directory.Exists(path))
-				ServerEvents.Notify(ServerChangeNames.FolderUpdated(path));
-		});
+			pending[path] = Environment.TickCount64;
+			if (pending.Count is 1)
+				timer.Change(UpdateDelay, Timeout.Infinite);
+		}
+	}
+
+	private static void Flush()
+	{
+		string[] settled;
+		lock (gate)
+		{
+			var now = Environment.TickCount64;
+			settled = pending.Where(update => now - update.Value >= UpdateDelay).Select(update => update.Key).ToArray();
+			foreach (var path in settled)
+				pending.Remove(path);
+			if (pending.Count > 0)
+				timer.Change(UpdateDelay, Timeout.Infinite);
+		}
+
+		// Folders are checked separately, since a drive can be slow to answer
+		foreach (var path in settled)
+		{
+			_ = Task.Run(() =>
+			{
+				if (Directory.Exists(path))
+					ServerEvents.Notify(ServerChangeNames.FolderUpdated(path));
+			});
+		}
 	}
 
 	internal static void Stop()
