@@ -98,8 +98,9 @@ internal sealed partial class LibGit2Service // : IVersionControl
 		if (string.IsNullOrEmpty(repositoryUrl))
 			return string.Empty;
 
-		var repositoryName = repositoryUrl.Split('/').Last();
-		return repositoryName[..repositoryName.LastIndexOf(".git")];
+		// Remote URLs don't always end with ".git", e.g. https://github.com/owner/repo
+		var repositoryName = repositoryUrl.TrimEnd('/', '\\').Split('/', '\\').Last();
+		return repositoryName.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? repositoryName[..^4] : repositoryName;
 	}
 
 	public async Task<BranchItem[]> GetBranchNames(string? path)
