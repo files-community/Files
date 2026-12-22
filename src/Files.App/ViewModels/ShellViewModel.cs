@@ -1830,14 +1830,21 @@ namespace Files.App.ViewModels
 					{
 						if (!item.IsShortcut && !FtpHelpers.IsFtpPath(item.ItemPath))
 						{
-							matchingStorageFile = await GetFileFromPathAsync(item.GetRequiredPath(), token);
-							if (matchingStorageFile is not null)
+							var syncStatus = CloudDriveSyncStatus.Unknown;
+							ulong? fileFRN = null;
+							string[] fileTag = [];
+							string imageDimensions = string.Empty, fileVersion = string.Empty, mediaDuration = string.Empty;
+							string? folderRelativeId = null;
+							await Task.Run(async () =>
 							{
+								matchingStorageFile = await GetFileFromPathAsync(item.GetRequiredPath(), token);
+								if (matchingStorageFile is null)
+									return;
+
+								folderRelativeId = matchingStorageFile.FolderRelativeId;
 								token.ThrowIfCancellationRequested();
 
 								// A network share is never a cloud placeholder root and its extended properties load in the background
-								var syncStatus = CloudDriveSyncStatus.Unknown;
-								ulong? fileFRN;
 								IDictionary<string, object>? properties = null;
 								if (isItemNetwork || matchingStorageFile.Properties is null)
 									fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFile);
@@ -1847,8 +1854,17 @@ namespace Files.App.ViewModels
 									syncStatus = ToCloudDriveSyncStatus((int?)(uint?)properties["System.FilePlaceholderStatus"]);
 									fileFRN = (ulong?)properties["System.FileFRN"];
 								}
-								var fileTag = await Task.Run(() => FileTagsHelper.ReadFileTag(item.GetRequiredPath()));
+								fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
 
+								imageDimensions = properties?["System.Image.Dimensions"]?.ToString() ?? string.Empty;
+								fileVersion = properties?["System.FileVersion"]?.ToString() ?? string.Empty;
+								mediaDuration = ulong.TryParse(properties?["System.Media.Duration"]?.ToString(), out ulong duration)
+									? TimeSpan.FromTicks((long)duration).ToString(@"hh\:mm\:ss")
+									: string.Empty;
+							});
+
+							if (matchingStorageFile is not null)
+							{
 								var syncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(syncStatus);
 								var isElevationRequired = !syncStatusUI.LoadSyncStatus && await Task.Run(() => CheckElevationRights(item));
 
@@ -1856,16 +1872,14 @@ namespace Files.App.ViewModels
 
 								await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 								{
-									item.FolderRelativeId = matchingStorageFile.FolderRelativeId;
+									item.FolderRelativeId = folderRelativeId;
 									item.SyncStatusUI = syncStatusUI;
 									item.FileFRN = fileFRN;
 									item.FileTags = fileTag;
 									item.IsElevationRequired = isElevationRequired;
-									item.ImageDimensions = properties?["System.Image.Dimensions"]?.ToString() ?? string.Empty;
-									item.FileVersion = properties?["System.FileVersion"]?.ToString() ?? string.Empty;
-									item.MediaDuration = ulong.TryParse(properties?["System.Media.Duration"]?.ToString(), out ulong duration)
-											? TimeSpan.FromTicks((long)duration).ToString(@"hh\:mm\:ss")
-											: string.Empty;
+									item.ImageDimensions = imageDimensions;
+									item.FileVersion = fileVersion;
+									item.MediaDuration = mediaDuration;
 
 									switch (true)
 									{
@@ -1898,17 +1912,28 @@ namespace Files.App.ViewModels
 					{
 						if (!item.IsShortcut && !item.IsHiddenItem && !FtpHelpers.IsFtpPath(item.ItemPath))
 						{
-							BaseStorageFolder? matchingStorageFolder = await GetFolderFromPathAsync(item.GetRequiredPath(), token);
+							string displayName = string.Empty, folderRelativeId = string.Empty;
+							BaseStorageFolder? matchingStorageFolder = await Task.Run(async () =>
+							{
+								BaseStorageFolder? folder = await GetFolderFromPathAsync(item.GetRequiredPath(), token);
+								if (folder is not null)
+								{
+									displayName = folder.DisplayName;
+									folderRelativeId = folder.FolderRelativeId;
+								}
+
+								return folder;
+							});
 							if (matchingStorageFolder is not null)
 							{
-								if (matchingStorageFolder.DisplayName != item.Name && !matchingStorageFolder.DisplayName.StartsWith("$R", StringComparison.Ordinal))
+								if (displayName != item.Name && !displayName.StartsWith("$R", StringComparison.Ordinal))
 								{
 									token.ThrowIfCancellationRequested();
 									await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 									{
-										item.ItemNameRaw = matchingStorageFolder.DisplayName;
+										item.ItemNameRaw = displayName;
 									});
-									await fileListCache.AddDisplayName(item.GetRequiredPath(), matchingStorageFolder.DisplayName);
+									await fileListCache.AddDisplayName(item.GetRequiredPath(), displayName);
 									if (folderSettings.DirectorySortOption == SortOption.Name && !isLoadingItems)
 									{
 										await OrderFilesAndFoldersAsync();
@@ -1917,37 +1942,49 @@ namespace Files.App.ViewModels
 								}
 
 								token.ThrowIfCancellationRequested();
-								// A network share is never a cloud placeholder root, so skip that round-trip
-								var syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFolder);
-								var fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFolder);
-								var fileTag = await Task.Run(() => FileTagsHelper.ReadFileTag(item.GetRequiredPath()));
+								var syncStatus = CloudDriveSyncStatus.Unknown;
+								ulong? fileFRN = null;
+								string[] fileTag = [];
+								FilesystemResult<IDictionary<string, object>>? extraProperties = null;
+								(ulong Capacity, ulong FreeSpace)? driveSpace = null;
+								await Task.Run(async () =>
+								{
+									// A network share is never a cloud placeholder root, so skip that round-trip
+									syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFolder);
+									fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFolder);
+									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
 
-								// Folder extended properties only carry drive storage details, irrelevant on a network subfolder
-								var extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
+									// Folder extended properties only carry drive storage details, irrelevant on a network subfolder
+									extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
+
+									// Drive Storage Details
+									if (extraProperties?.Result is { } properties &&
+										properties["System.SFGAOFlags"] is uint attributesRaw &&
+										properties["System.Capacity"] is ulong capacityRaw &&
+										properties["System.FreeSpace"] is ulong freeSpaceRaw &&
+										((SFGAO_FLAGS)attributesRaw).HasFlag(SFGAO_FLAGS.SFGAO_REMOVABLE) &&
+										!((SFGAO_FLAGS)attributesRaw).HasFlag(SFGAO_FLAGS.SFGAO_FILESYSTEM))
+										driveSpace = (capacityRaw, freeSpaceRaw);
+								});
 
 								token.ThrowIfCancellationRequested();
 
 								await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 								{
-									item.FolderRelativeId = matchingStorageFolder.FolderRelativeId;
+									item.FolderRelativeId = folderRelativeId;
 									item.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(syncStatus);
 									item.FileFRN = fileFRN;
 									item.FileTags = fileTag;
 
 									if (extraProperties is not null)
 									{
-										var properties = extraProperties.Result
-											?? throw new InvalidOperationException("A folder-property lookup did not return properties.");
+										if (extraProperties.Result is null)
+											throw new InvalidOperationException("A folder-property lookup did not return properties.");
 
-										// Drive Storage Details
-										if (properties["System.SFGAOFlags"] is uint attributesRaw &&
-											properties["System.Capacity"] is ulong capacityRaw &&
-											properties["System.FreeSpace"] is ulong freeSpaceRaw &&
-											((SFGAO_FLAGS)attributesRaw).HasFlag(SFGAO_FLAGS.SFGAO_REMOVABLE) &&
-											!((SFGAO_FLAGS)attributesRaw).HasFlag(SFGAO_FLAGS.SFGAO_FILESYSTEM))
+										if (driveSpace is { } space)
 										{
-											var maxSpace = ByteSize.FromBytes(capacityRaw);
-											var freeSpace = ByteSize.FromBytes(freeSpaceRaw);
+											var maxSpace = ByteSize.FromBytes(space.Capacity);
+											var freeSpace = ByteSize.FromBytes(space.FreeSpace);
 
 											item.MaxSpace = maxSpace;
 											item.SpaceUsed = maxSpace - freeSpace;
