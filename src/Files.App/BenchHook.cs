@@ -676,6 +676,34 @@ namespace Files.App
 						Log($"CBSNAP {a[1]}{sb}");
 					}
 					break;
+				case "dbltap":
+					{
+						// dbltap <idx> <cb|row>: posts a mouse double-click on the row's checkbox or on its icon area
+						var (lv, conts) = CbContainers();
+						var idx = int.Parse(a[1]);
+						var c = conts.FirstOrDefault(x => lv.IndexFromContainer(x) == idx);
+						if (c is null) { Log($"DBLTAP {a[1]} {a[2]} no-row"); break; }
+						var cb = CommunityToolkit.WinUI.DependencyObjectExtensions.FindDescendant(c, "SelectionCheckbox") as Microsoft.UI.Xaml.Controls.CheckBox;
+						Microsoft.UI.Xaml.FrameworkElement target = a[2] == "cb" ? cb : c;
+						if (target is null) { Log($"DBLTAP {a[1]} {a[2]} no-cb"); break; }
+						var before = Page.ShellViewModel.WorkingDirectory;
+						var chk0 = cb?.IsChecked;
+						if (a[2] == "cb") { cb.Opacity = 1; }
+						lv.Focus(Microsoft.UI.Xaml.FocusState.Pointer);
+						await Task.Delay(200);
+						var h = GetFocus();
+						var scale = c.XamlRoot.RasterizationScale;
+						var pt = target.TransformToVisual(null).TransformPoint(a[2] == "cb" ? new Windows.Foundation.Point(target.ActualWidth / 2, target.ActualHeight / 2) : new Windows.Foundation.Point(Math.Min(60, target.ActualWidth / 2), target.ActualHeight / 2));
+						var lp = (IntPtr)(((int)(pt.Y * scale) << 16) | ((int)(pt.X * scale) & 0xFFFF));
+						PostMessageW(h, 0x200, IntPtr.Zero, lp);
+						PostMessageW(h, 0x201, (IntPtr)1, lp); PostMessageW(h, 0x202, IntPtr.Zero, lp);
+						PostMessageW(h, 0x203, (IntPtr)1, lp); PostMessageW(h, 0x202, IntPtr.Zero, lp);
+						await Task.Delay(1500);
+						var after = Page.ShellViewModel.WorkingDirectory;
+						Log($"DBLTAP {a[1]} {a[2]} item={(c.Content as ListedItem)?.ItemNameRaw} isFolder={(c.Content as ListedItem)?.PrimaryItemAttribute == Windows.Storage.StorageItemTypes.Folder} navigated={before != after} chk0={chk0} chk1={cb?.IsChecked} sel={lv.SelectedItems.Count} pt={(int)pt.X},{(int)pt.Y}");
+						if (before != after) { Page.Back_Click(); await Task.Delay(1500); }
+					}
+					break;
 				case "extreset":
 					BenchProbe.ExtLoads = 0;
 					Log("EXTRESET");
