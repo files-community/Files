@@ -34,6 +34,8 @@ public sealed partial class AppService : IDisposable
 
 	public void SetWindowHandle(long handle) => ServerHost.SetWindow(ClientId, handle);
 
+	public void CancelQuit() => ServerHost.CancelQuit();
+
 	public static IAsyncAction InitializeAsync() => ServerAsync.Run(token => StartupServices.InitializeAsync().WaitAsync(token));
 
 	public void Dispose()
