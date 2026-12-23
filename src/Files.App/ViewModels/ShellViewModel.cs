@@ -178,6 +178,11 @@ namespace Files.App.ViewModels
 		private static BitmapImage? shieldIcon;
 
 		private CancellationTokenSource addFilesCTS;
+		// Cancelled when the folder is left, even after loading has finished
+		private CancellationTokenSource folderSizesCTS = new();
+		private static readonly TimeSpan SizeChangesFlushDelay = TimeSpan.FromMilliseconds(100);
+		private readonly ConcurrentQueue<Services.SizeProvider.SizeChangedEventArgs> pendingSizeChanges = new();
+		private int isSizeChangesFlushScheduled;
 		private CancellationTokenSource semaphoreCTS;
 		private CancellationTokenSource loadPropsCTS;
 		private CancellationTokenSource watcherCTS;
@@ -821,13 +826,16 @@ namespace Files.App.ViewModels
 		public async Task CalculateFolderSizeAsync(ListedItem item, CancellationToken cancellationToken = default)
 		{
 			item.IsCalculatingSize = true;
-			var updateTask = Task.Run(() => folderSizeProvider.UpdateAsync(item.ItemPath!, cancellationToken));
+			var updateTask = Task.Run(() => folderSizeProvider.UpdateAsync(item.ItemPath!, cancellationToken, isUserRequested: true));
 
 			try
 			{
 				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
 					item.ShowCalculatingText = true;
 				await updateTask;
+
+				// The final size may still be waiting in the batch, so it is shown before the row stops calculating
+				await ApplySizeChangesAsync();
 			}
 			finally
 			{
@@ -836,7 +844,22 @@ namespace Files.App.ViewModels
 			}
 		}
 
-		private async void FolderSizeProvider_SizeChanged(object? sender, Services.SizeProvider.SizeChangedEventArgs e)
+		private void FolderSizeProvider_SizeChanged(object? sender, Services.SizeProvider.SizeChangedEventArgs e)
+		{
+			pendingSizeChanges.Enqueue(e);
+			if (Interlocked.Exchange(ref isSizeChangesFlushScheduled, 1) is 0)
+				_ = FlushSizeChangesAsync();
+		}
+
+		// Applies the size results that arrived in the last moment in one UI update instead of one per folder
+		private async Task FlushSizeChangesAsync()
+		{
+			await Task.Delay(SizeChangesFlushDelay);
+			Volatile.Write(ref isSizeChangesFlushScheduled, 0);
+			await ApplySizeChangesAsync();
+		}
+
+		private async Task ApplySizeChangesAsync()
 		{
 			try
 			{
@@ -849,16 +872,33 @@ namespace Files.App.ViewModels
 
 			try
 			{
-				var matchingItem = filesAndFolders.ToList().FirstOrDefault(x => x.ItemPath == e.Path);
-				if (matchingItem is not null && (e.ValueState is not SizeChangedValueState.Intermediate || (long)e.NewSize > matchingItem.FileSizeBytes))
+				var changes = new List<Services.SizeProvider.SizeChangedEventArgs>();
+				while (pendingSizeChanges.TryDequeue(out var change))
+					changes.Add(change);
+
+				var paths = changes.Select(x => x.Path).ToHashSet();
+				var matchingItems = new Dictionary<string, ListedItem>();
+				foreach (var item in filesAndFolders.ToList())
+					if (item.ItemPath is not null && paths.Contains(item.ItemPath))
+						matchingItems.TryAdd(item.ItemPath, item);
+
+				if (matchingItems.Count is 0)
+					return;
+
+				await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 				{
-					await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+					var isUpdated = false;
+					foreach (var e in changes)
 					{
+						if (!matchingItems.TryGetValue(e.Path, out var matchingItem))
+							continue;
+
 						if (e.ValueState is SizeChangedValueState.None)
 						{
 							matchingItem.FileSizeBytes = 0;
 							matchingItem.IsCalculatingSize = true;
 							matchingItem.ShowCalculatingText = true;
+							isUpdated = true;
 						}
 						else if (e.ValueState is SizeChangedValueState.Final || (long)e.NewSize > matchingItem.FileSizeBytes)
 						{
@@ -869,12 +909,14 @@ namespace Files.App.ViewModels
 								matchingItem.ShowCalculatingText = false;
 								matchingItem.IsCalculatingSize = false;
 							}
+							isUpdated = true;
 						}
+					}
 
+					if (isUpdated)
 						DirectoryInfoUpdated?.Invoke(this, EventArgs.Empty);
-					},
-					Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
-				}
+				},
+				Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 			}
 			finally
 			{
@@ -940,6 +982,8 @@ namespace Files.App.ViewModels
 			CloseWatcher();
 			CancelNetworkAvailabilityUpdate();
 			IsNetworkDiscoveryInfoBarOpen = false;
+			folderSizesCTS.Cancel();
+			folderSizesCTS = new CancellationTokenSource();
 			if (IsLoadingItems)
 			{
 				IsLoadingCancelled = true;
@@ -2793,9 +2837,10 @@ namespace Files.App.ViewModels
 					// Resolved while the folder is listed
 					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
 
+					var folderSizesToken = folderSizesCTS.Token;
 					await Task.Run(async () =>
 					{
-						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), intermediateAction: async (intermediateList) =>
+						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), folderSizesToken: folderSizesToken, intermediateAction: async (intermediateList) =>
 						{
 							filesAndFolders.AddRange(intermediateList);
 
@@ -2856,6 +2901,7 @@ namespace Files.App.ViewModels
 
 			try
 			{
+				var folderSizesToken = folderSizesCTS.Token;
 				await Task.Run(async () =>
 				{
 					List<ListedItem> finalList = await UniversalStorageEnumerator.ListEntries(
@@ -2873,7 +2919,8 @@ namespace Files.App.ViewModels
 								await OrderFilesAndFoldersAsync();
 
 							await ApplyFilesAndFoldersChangesAsync();
-						});
+						},
+						folderSizesToken: folderSizesToken);
 
 					filesAndFolders.AddRange(finalList);
 
