@@ -858,8 +858,6 @@ namespace Files.App.Views.Layouts
 				args.ItemContainer = new GridViewItem();
 		}
 
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
 		{
 			var selectionCheckbox = GetSelectionCheckbox(args.ItemContainer);
@@ -876,7 +874,7 @@ namespace Files.App.Views.Layouts
 			if (args.InRecycleQueue)
 				return;
 
-			if (ApplyCheckboxSelectionState(args.Item, args.ItemContainer, selectionCheckbox) is null)
+			if (ApplyCheckboxSelectionState(args.ItemContainer, selectionCheckbox, FileList.SelectedItems.Contains(args.Item)) is null)
 				args.RegisterUpdateCallback(1, FileList_LoadSelectionCheckbox);
 		}
 
@@ -885,7 +883,7 @@ namespace Files.App.Views.Layouts
 			RegisterItemPropertiesLoad(args);
 
 			if (LoadSelectionCheckbox(args.ItemContainer) is { } selectionCheckbox)
-				ApplyCheckboxSelectionState(args.Item, args.ItemContainer, selectionCheckbox);
+				ApplyCheckboxSelectionState(args.ItemContainer, selectionCheckbox, args.ItemContainer.IsSelected);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
@@ -911,18 +909,15 @@ namespace Files.App.Views.Layouts
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		private void SetCheckboxSelectionState(object item, GridViewItem? lviContainer = null)
 		{
 			var container = lviContainer ?? FileList.ContainerFromItem(item) as GridViewItem;
 			if (container is not null)
-				ApplyCheckboxSelectionState(item, container, GetSelectionCheckbox(container));
+				ApplyCheckboxSelectionState(container, GetSelectionCheckbox(container), FileList.SelectedItems.Contains(item));
 		}
 
-		private CheckBox? ApplyCheckboxSelectionState(object item, SelectorItem container, CheckBox? checkbox)
+		private CheckBox? ApplyCheckboxSelectionState(SelectorItem container, CheckBox? checkbox, bool isSelected)
 		{
-			var isSelected = FileList.SelectedItems.Contains(item);
-
 			// Selected items show their checkbox right away
 			if (checkbox is null && isSelected)
 				checkbox = LoadSelectionCheckbox(container);
