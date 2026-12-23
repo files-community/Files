@@ -47,7 +47,7 @@
 				<Setter Property="ItemsPanel">
 					<Setter.Value>
 						<ItemsPanelTemplate>
-							<ItemsWrapGrid Orientation="Horizontal" />
+							<ItemsWrapGrid CacheLength="2" Orientation="Horizontal" />
 						</ItemsPanelTemplate>
 					</Setter.Value>
 				</Setter>
