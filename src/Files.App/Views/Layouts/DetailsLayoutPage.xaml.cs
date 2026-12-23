@@ -1682,12 +1682,14 @@ namespace Files.App.Views.Layouts
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
 		{
 			var selectionCheckbox = GetSelectionCheckbox(args.ItemContainer);
-
-			selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
-			selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
-			selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
-			selectionCheckbox.Checked -= ItemSelected_Checked;
-			selectionCheckbox.Unchecked -= ItemSelected_Unchecked;
+			if (selectionCheckbox is not null)
+			{
+				selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
+				selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
+				selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
+				selectionCheckbox.Checked -= ItemSelected_Checked;
+				selectionCheckbox.Unchecked -= ItemSelected_Unchecked;
+			}
 
 			base.FileList_ContainerContentChanging(sender, args);
 			if (args.InRecycleQueue)
@@ -1695,6 +1697,26 @@ namespace Files.App.Views.Layouts
 
 			SetCheckboxSelectionState(args.Item, args.ItemContainer as ListViewItem);
 
+			if (selectionCheckbox is not null)
+				HookSelectionCheckbox(selectionCheckbox);
+			else
+				args.RegisterUpdateCallback(1, FileList_LoadSelectionCheckbox);
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
+		private void FileList_LoadSelectionCheckbox(ListViewBase sender, ContainerContentChangingEventArgs args)
+		{
+			if ((args.ItemContainer.ContentTemplateRoot as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox selectionCheckbox)
+				return;
+
+			SetCheckboxSelectionState(args.Item, args.ItemContainer as ListViewItem);
+			HookSelectionCheckbox(selectionCheckbox);
+		}
+
+		private void HookSelectionCheckbox(CheckBox selectionCheckbox)
+		{
 			selectionCheckbox.PointerEntered += SelectionCheckbox_PointerEntered;
 			selectionCheckbox.PointerExited += SelectionCheckbox_PointerExited;
 			selectionCheckbox.PointerCanceled += SelectionCheckbox_PointerCanceled;
@@ -1704,13 +1726,15 @@ namespace Files.App.Views.Layouts
 
 		// The template-root identity check invalidates the cache when a container is re-templated
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		private CheckBox GetSelectionCheckbox(SelectorItem container)
+		private CheckBox? GetSelectionCheckbox(SelectorItem container)
 		{
 			var root = container.ContentTemplateRoot;
 			if (selectionCheckboxCache.TryGetValue(container, out var cached) && ReferenceEquals(cached.Item1, root))
 				return cached.Item2;
 
-			var checkbox = (CheckBox)container.FindDescendant("SelectionCheckbox")!;
+			if (container.FindDescendant("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
+
 			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
 			return checkbox;
 		}
