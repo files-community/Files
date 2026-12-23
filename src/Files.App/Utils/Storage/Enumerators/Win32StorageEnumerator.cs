@@ -25,7 +25,8 @@ namespace Files.App.Utils.Storage
 			CancellationToken cancellationToken,
 			int countLimit,
 			uint iconSize,
-			Func<List<ListedItem>, Task> intermediateAction
+			Func<List<ListedItem>, Task> intermediateAction,
+			CancellationToken folderSizesToken = default
 		)
 		{
 			var sampler = new IntervalSampler(500);
@@ -94,7 +95,7 @@ namespace Files.App.Utils.Storage
 											folder.FileSize = size.ToSizeString();
 										}
 
-										_ = folderSizeProvider.UpdateAsync(folderPath, cancellationToken);
+										_ = folderSizeProvider.UpdateAsync(folderPath, folderSizesToken);
 									}
 								}
 							}
