@@ -169,6 +169,23 @@
 				<Setter Property="HorizontalAlignment" Value="Stretch" />
 			</Style>
 
+			<DataTemplate x:Name="DetailsTplT" x:DataType="filesystem:ListedItem">
+				<TextBlock Height="40" HorizontalAlignment="Stretch" Text="{x:Bind Name, Mode=OneWay}" />
+			</DataTemplate>
+			<DataTemplate x:Name="DetailsTplU" x:DataType="filesystem:ListedItem">
+				<Border Height="40" HorizontalAlignment="Stretch" />
+			</DataTemplate>
+			<Style x:Name="BenchBareListItemStyle" TargetType="ListViewItem">
+				<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+				<Setter Property="Template">
+					<Setter.Value>
+						<ControlTemplate TargetType="ListViewItem">
+							<ContentPresenter HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
+						</ControlTemplate>
+					</Setter.Value>
+				</Setter>
+			</Style>
+
 			<Style
 				x:Name="CompactItemContainerStyle"
 				BasedOn="{StaticResource DefaultListViewItemStyle}"

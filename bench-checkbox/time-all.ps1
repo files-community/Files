@@ -1,0 +1,1 @@
+& "$PSScriptRoot\time-run.ps1" -Tag t100 -Variants 'notrim','notrim,cbeager' -Rounds 10 -Reps 1 -Layouts 'ListView','DetailsView','GridView','CardsView' -Scenarios 'open100'; & "$PSScriptRoot\time-run.ps1" -Tag t1k -Variants 'notrim','notrim,cbeager' -Rounds 10 -Reps 1 -Layouts 'ListView' -Scenarios 'open1k'

@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using System.IO;
@@ -395,11 +395,13 @@ namespace Files.App.Utils.Storage
 			{
 				fsProgress.ReportStatus(FileSystemStatusCode.Success);
 
+				var prm = BenchProbe.Now;
 				foreach (var item in deleteResult.Items)
 				{
 					if (item.Source is { } itemPath)
 						await ShellViewModel.RemoveFileOrFolderAsync(itemPath);
 				}
+				BenchProbe.OpRemove += BenchProbe.Now - prm; BenchProbe.OpRemoveN += deleteResult.Items.Count;
 
 				var recycledSources = GetSuccessfulResults(deleteResult.Items);
 				if (recycledSources.Any())

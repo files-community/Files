@@ -72,8 +72,11 @@ namespace Files.App.Helpers
 			// The Omnibar holds an internal focus DP that stays true while its suggestion popup is
 			// open (the popup root sits outside the omnibar's visual ancestry, so GetFocusedElement
 			// alone misses it). Consult that DP as a fallback.
+			var pitf = BenchProbe.Now; BenchProbe.ItfCount++;
 			try
 			{
+				if (BenchToggles.OmnibarFlag)
+					return Omnibar.IsAnyFocused;
 				var omnibar = (MainWindow.Instance.Content as Frame)?.FindDescendant<Omnibar>();
 				return omnibar?.IsFocused == true;
 			}
@@ -83,6 +86,7 @@ namespace Files.App.Helpers
 			{
 				return false;
 			}
+			finally { BenchProbe.Itf += BenchProbe.Now - pitf; }
 		}
 
 		private static bool canShowDialog = true;

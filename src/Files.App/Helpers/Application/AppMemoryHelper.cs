@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // SPDX-License-Identifier: MPL-2.0
 
 using Windows.Win32;
@@ -32,6 +32,7 @@ namespace Files.App.Helpers
 		/// </summary>
 		public static void RequestTrim()
 		{
+			if (BenchToggles.On("notrim")) return;
 			NotifyActivity();
 			Interlocked.Exchange(ref trimRequested, 1);
 			EnsureWorker();
@@ -84,6 +85,7 @@ namespace Files.App.Helpers
 
 		private static void Collect()
 		{
+			System.IO.File.AppendAllText(@"C:\bench-arke\hook\trim.log", $"{DateTime.UtcNow:HH:mm:ss.fff} collect quiet={Environment.TickCount64 - Interlocked.Read(ref lastActivityTicks)}\r\n");
 			// Compact synchronously during shutdown; use background collection while the window is active.
 			if (App.AppModel?.IsMainWindowClosed ?? false)
 			{

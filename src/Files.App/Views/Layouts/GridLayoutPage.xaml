@@ -1,4 +1,4 @@
-<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
+﻿<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <local:BaseGroupableLayoutPage
 	x:Class="Files.App.Views.Layouts.GridLayoutPage"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -259,7 +259,958 @@
 			</UserControl>
 		</DataTemplate>
 
+		<DataTemplate x:Name="ListViewBrowserTemplateT" x:DataType="filesystem:ListedItem">
+			<TextBlock Width="260" Height="36" Text="{x:Bind Name, Mode=OneWay}" />
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateU" x:DataType="filesystem:ListedItem">
+			<Border Width="260" Height="36" />
+		</DataTemplate>
+
+		<Style x:Name="BenchBareGridItemStyle" TargetType="GridViewItem">
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="GridViewItem">
+						<ContentPresenter />
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateI" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid Width="260" Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}" Padding="12,0,12,0" Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+					</Grid.ColumnDefinitions>
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					<TextBlock Grid.Column="1" Margin="5,0,5,0" VerticalAlignment="Center" Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateJ" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid Width="260" Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}" Padding="12,0,12,0" Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+					</Grid.ColumnDefinitions>
+					<Grid Grid.Column="0">
+						<Grid Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}" Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}">
+							<ContentPresenter x:Name="PicturePresenter" Margin="2" x:Load="{x:Bind LoadFileIcon, Mode=OneWay}">
+								<Image x:Name="Picture" Source="{x:Bind FileImage, Mode=OneWay}" Stretch="Uniform" />
+							</ContentPresenter>
+						</Grid>
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+					<TextBlock Grid.Column="1" Margin="5,0,5,0" VerticalAlignment="Center" Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
 		<!--  List View  -->
+		<DataTemplate x:Name="ListViewBrowserTemplateK" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateL" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateM" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="32"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="20"
+							Height="20"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateN" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="32"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="20"
+							Height="20"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateP" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							x:Load="False"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateQ" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<Border Width="20" Background="Transparent" />
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							x:Load="False"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						IsSpellCheckEnabled="False"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
 		<DataTemplate x:Name="ListViewBrowserTemplate" x:DataType="filesystem:ListedItem">
 			<UserControl>
 				<Grid
@@ -375,6 +1326,1212 @@
 						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
 						IsSpellCheckEnabled="False"
 						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateG" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateH" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							MinHeight="0"
+							Padding="0"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateC" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateD" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateE" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateF" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="32"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateA" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="Thumbnail"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="True"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
+						TextAlignment="Left"
+						TextWrapping="Wrap"
+						Visibility="Collapsed">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+						</TextBox.Resources>
+					</TextBox>
+
+					<!--  Cloud Status  -->
+					<Border
+						x:Name="CloudDriveSyncStatusGlyph"
+						Grid.Column="2"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Center"
+						x:Load="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).LoadSyncStatus, Mode=OneWay}"
+						x:Phase="2"
+						Background="Transparent"
+						ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
+						<controls:ThemedIcon
+							Width="16"
+							Height="16"
+							Style="{x:Bind ((cloud:CloudDriveSyncStatusUI)SyncStatusUI).ThemedIconStyle, Mode=OneWay}" />
+					</Border>
+
+					<!--  Visual Status Managing  -->
+					<VisualStateManager.VisualStateGroups>
+						<VisualStateGroup x:Name="CheckboxVisibilityStates">
+							<VisualState x:Name="HideCheckbox" />
+							<VisualState x:Name="ShowCheckbox">
+								<VisualState.Setters>
+									<Setter Target="SelectionCheckbox.Opacity" Value="1" />
+									<Setter Target="IconBox.Opacity" Value="0" />
+								</VisualState.Setters>
+							</VisualState>
+						</VisualStateGroup>
+					</VisualStateManager.VisualStateGroups>
+				</Grid>
+			</UserControl>
+		</DataTemplate>
+
+		<DataTemplate x:Name="ListViewBrowserTemplateB" x:DataType="filesystem:ListedItem">
+			<UserControl>
+				<Grid
+					x:Name="FilesRootGrid"
+					Width="260"
+					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
+					Padding="12,0,12,0"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					CornerRadius="{StaticResource ControlCornerRadius}"
+					IsRightTapEnabled="True"
+					Loaded="Grid_Loaded">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!--  Item Thumbnail  -->
+					<Grid
+						Grid.Column="0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Stretch">
+
+						<!--  Thumbnail  -->
+						<Grid
+							x:Name="IconBox"
+							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Center"
+							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
+							Opacity="{x:Bind Opacity, Mode=OneWay}"
+							TabFocusNavigation="Local"
+							Tag="ItemImage">
+							<ContentPresenter
+								x:Name="PicturePresenter"
+								Margin="2"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center"
+								x:Load="{x:Bind LoadFileIcon, Mode=OneWay}"
+								x:Phase="1"
+								CornerRadius="{StaticResource DetailsLayoutThumbnailCornerRadius}">
+								<Image
+									x:Name="Picture"
+									Source="{x:Bind FileImage, Mode=OneWay}"
+									Stretch="Uniform" />
+							</ContentPresenter>
+
+							<Image
+								x:Name="IconOverlayElement"
+								Width="16"
+								Height="16"
+								Margin="2"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Phase="1"
+								Source="{x:Bind IconOverlay, Mode=OneWay}"
+								Stretch="Uniform" />
+							<Viewbox
+								x:Name="ShortcutGlyphElement"
+								Width="10"
+								Height="10"
+								HorizontalAlignment="Left"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsShortcut}">
+								<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Shortcut}" />
+							</Viewbox>
+							<Image
+								x:Name="ShieldOverlay"
+								Width="8"
+								Height="8"
+								HorizontalAlignment="Right"
+								VerticalAlignment="Bottom"
+								x:Load="{x:Bind IsElevationRequired}"
+								Source="{x:Bind ShieldIcon, Mode=OneWay}"
+								Stretch="Uniform" />
+						</Grid>
+
+						<!--  Selection Check Box  -->
+						<CheckBox
+							x:Name="SelectionCheckbox"
+							Width="20"
+							MinWidth="0"
+							HorizontalAlignment="Center"
+							AutomationProperties.AccessibilityView="Raw"
+							Checked="ItemSelected_Checked"
+							DoubleTapped="SelectionCheckbox_DoubleTapped"
+							Opacity="0"
+							Unchecked="ItemSelected_Unchecked" />
+					</Grid>
+
+					<!--  Item Name  -->
+					<TextBlock
+						x:Name="ItemName"
+						Grid.Column="1"
+						Margin="5,0,5,0"
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Opacity="{x:Bind Opacity, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis"
+						TextWrapping="NoWrap" />
+
+					<!--  Rename Text Box  -->
+					<TextBox
+						x:Name="ListViewTextBoxItemName"
+						Grid.Column="1"
+						Margin="0"
+						HorizontalAlignment="Stretch"
+						VerticalAlignment="Center"
+						x:Load="False"
+						BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
+						PreviewKeyDown="RenameTextBox_PreviewKeyDown"
+						IsSpellCheckEnabled="False"
 						TextAlignment="Left"
 						TextWrapping="Wrap"
 						Visibility="Collapsed">

@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.App.Utils.Storage.Operations;
@@ -265,18 +265,25 @@ namespace Files.App.Utils.Storage
 				// Right before deleting item
 				op.PreDeleteItem += (s, e) =>
 				{
+					var pp = BenchProbe.Now; BenchProbe.OpPreN++;
+					try {
 					if (e.SourceItem is not { } sourceItem)
 						return;
 
 					if (sourceItem.GetParsingPath() is { } sourcePath)
 						sizeCalculator.ForceComputeFileSize(sourcePath);
+					var pr = BenchProbe.Now;
 					fsProgress.FileName = sourceItem.Name ?? string.Empty;
 					fsProgress.Report();
+					BenchProbe.OpReport += BenchProbe.Now - pr;
+					} finally { BenchProbe.OpPre += BenchProbe.Now - pp; }
 				};
 
 				// Right after deleted item
 				op.PostDeleteItem += (s, e) =>
 				{
+					var pq = BenchProbe.Now; BenchProbe.OpPostN++;
+					try {
 					var sourceItem = e.SourceItem;
 					var sourcePath = sourceItem?.GetParsingPath();
 
@@ -295,7 +302,10 @@ namespace Files.App.Utils.Storage
 						HResult = (int)e.Result
 					});
 
+					var pt = BenchProbe.Now;
 					UpdateFileTagsDb(e, "delete");
+					BenchProbe.OpTags += BenchProbe.Now - pt;
+					} finally { BenchProbe.OpPost += BenchProbe.Now - pq; }
 				};
 
 				op.FinishOperations += (s, e)
@@ -472,17 +482,24 @@ namespace Files.App.Utils.Storage
 
 				op.PreMoveItem += (s, e) =>
 				{
+					var pp = BenchProbe.Now; BenchProbe.OpPreN++;
+					try {
 					if (e.SourceItem is not { } sourceItem)
 						return;
 
 					if (sourceItem.GetParsingPath() is { } sourcePath)
 						sizeCalculator.ForceComputeFileSize(sourcePath);
+					var pr = BenchProbe.Now;
 					fsProgress.FileName = sourceItem.Name ?? string.Empty;
 					fsProgress.Report();
+					BenchProbe.OpReport += BenchProbe.Now - pr;
+					} finally { BenchProbe.OpPre += BenchProbe.Now - pp; }
 				};
 
 				op.PostMoveItem += (s, e) =>
 				{
+					var pq = BenchProbe.Now; BenchProbe.OpPostN++;
+					try {
 					var sourceItem = e.SourceItem;
 					var sourcePath = sourceItem?.GetParsingPath();
 					if (sourceItem is { IsFolder: false } && sourcePath is not null)
@@ -500,7 +517,10 @@ namespace Files.App.Utils.Storage
 						HResult = (int)e.Result
 					});
 
+					var pt = BenchProbe.Now;
 					UpdateFileTagsDb(e, "move");
+					BenchProbe.OpTags += BenchProbe.Now - pt;
+					} finally { BenchProbe.OpPost += BenchProbe.Now - pq; }
 				};
 
 				op.FinishOperations += (s, e)
@@ -613,17 +633,24 @@ namespace Files.App.Utils.Storage
 
 				op.PreCopyItem += (s, e) =>
 				{
+					var pp = BenchProbe.Now; BenchProbe.OpPreN++;
+					try {
 					if (e.SourceItem is not { } sourceItem)
 						return;
 
 					if (sourceItem.GetParsingPath() is { } sourcePath)
 						sizeCalculator.ForceComputeFileSize(sourcePath);
+					var pr = BenchProbe.Now;
 					fsProgress.FileName = sourceItem.Name ?? string.Empty;
 					fsProgress.Report();
+					BenchProbe.OpReport += BenchProbe.Now - pr;
+					} finally { BenchProbe.OpPre += BenchProbe.Now - pp; }
 				};
 
 				op.PostCopyItem += (s, e) =>
 				{
+					var pq = BenchProbe.Now; BenchProbe.OpPostN++;
+					try {
 					var sourceItem = e.SourceItem;
 					var sourcePath = sourceItem?.GetParsingPath();
 					if (sourceItem is { IsFolder: false } && sourcePath is not null)
@@ -641,7 +668,10 @@ namespace Files.App.Utils.Storage
 						HResult = (int)e.Result
 					});
 
+					var pt = BenchProbe.Now;
 					UpdateFileTagsDb(e, "copy");
+					BenchProbe.OpTags += BenchProbe.Now - pt;
+					} finally { BenchProbe.OpPost += BenchProbe.Now - pq; }
 				};
 
 				op.FinishOperations += (s, e)

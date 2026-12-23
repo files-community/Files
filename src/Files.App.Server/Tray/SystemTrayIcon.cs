@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Microsoft.Extensions.Logging;
@@ -275,7 +275,7 @@ namespace Files.App.Server
 
 			_lastLaunchDate = DateTime.Now;
 			if (!ServerHost.ActivateWindow())
-				_ = SafetyExtensions.IgnoreExceptions(() => Launcher.LaunchUriAsync(new Uri("files-dev:")).AsTask(), Program.Logger);
+				_ = SafetyExtensions.IgnoreExceptions(() => Launcher.LaunchUriAsync(new Uri("files-bench:")).AsTask(), Program.Logger);
 		}
 
 		private void OnDocumentationClicked()

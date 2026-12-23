@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.App.Services.SizeProvider;
@@ -228,6 +228,7 @@ namespace Files.App.ViewModels
 
 		public async Task SetWorkingDirectoryAsync(string? value)
 		{
+			BenchProbe.En("SETWD", value, this);
 			if (string.IsNullOrWhiteSpace(value))
 				return;
 			
@@ -2408,6 +2409,7 @@ namespace Files.App.ViewModels
 
 		public void RefreshItems(string? previousDir, Action? postLoadCallback = null)
 		{
+			BenchProbe.En("REFRESH", WorkingDirectory, this);
 			_ = RapidAddItemsToCollectionAsync(WorkingDirectory, previousDir, postLoadCallback);
 		}
 
@@ -2585,6 +2587,7 @@ namespace Files.App.ViewModels
 
 		private async Task<int> EnumerateItemsFromStandardFolderAsync(string path, CancellationToken cancellationToken, LibraryItem? library = null)
 		{
+			BenchProbe.En("VMENUM", path, this);
 			var workingDirectory = WorkingDirectory
 				?? throw new InvalidOperationException("The working directory has not been initialized.");
 			enumeratedCloudSyncStatus = null;

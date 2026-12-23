@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using CommunityToolkit.WinUI;
@@ -1299,13 +1299,15 @@ namespace Files.App.Views.Layouts
 
 		protected void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
 		{
-			HookScrollDeferTracking();
-			RefreshContainer(args.ItemContainer, args.InRecycleQueue);
+			var pccc = BenchProbe.Now; var gcp0 = GC.GetTotalPauseDuration(); BenchProbe.CccCount++; if (args.InRecycleQueue) BenchProbe.CccRecycle++; else { BenchProbe.CccNewByPhase[Math.Min((int)args.Phase, 3)]++; BenchProbe.Seen(args); }
+			var s0 = BenchProbe.Now; HookScrollDeferTracking(); BenchProbe.Sec(0, s0);
+			s0 = BenchProbe.Now; RefreshContainer(args.ItemContainer, args.InRecycleQueue); BenchProbe.Sec(1, s0);
 			RefreshItem(args.ItemContainer, args.Item, args.InRecycleQueue, args);
 
 			// Set can window to front (#13255)
 			itemDragging = false;
 			MainWindow.Instance.SetCanWindowToFront(true);
+			BenchProbe.CccGc += (GC.GetTotalPauseDuration() - gcp0).Ticks; var dccc = BenchProbe.Now - pccc; BenchProbe.Ccc += dccc; if (dccc > BenchProbe.CccMax) { BenchProbe.CccMax = dccc; BenchProbe.CccMaxWhere = (args.InRecycleQueue ? "rec:" : "new:") + args.ItemIndex; }
 		}
 
 		private ScrollViewer? deferScrollViewer;
@@ -1434,16 +1436,16 @@ namespace Files.App.Views.Layouts
 				if (container.Content is ListedItem recycledItem)
 				{
 					var shellViewModel = ParentShellPageInstance.GetRequiredShellViewModel();
-					shellViewModel.CancelExtendedPropertiesLoadingForItem(recycledItem);
-					shellViewModel.ReleaseExtendedProperties(recycledItem);
+					var s2 = BenchProbe.Now; shellViewModel.CancelExtendedPropertiesLoadingForItem(recycledItem); BenchProbe.Sec(2, s2);
+					s2 = BenchProbe.Now; shellViewModel.ReleaseExtendedProperties(recycledItem); BenchProbe.Sec(3, s2);
 				}
 				return;
 			}
 
 			if (item is ListedItem listedItem)
 			{
-				UpdateItemToolTip(container, listedItem.ItemTooltipText);
-				InitializeDrag(container, listedItem);
+				var s4 = BenchProbe.Now; UpdateItemToolTip(container, listedItem.ItemTooltipText); BenchProbe.Sec(4, s4);
+				s4 = BenchProbe.Now; InitializeDrag(container, listedItem); BenchProbe.Sec(5, s4);
 
 				if (listedItem.PreloadedIconData is not null && listedItem.FileImage is null)
 					EnqueueItemLoad(container, listedItem, shellViewModel => shellViewModel.ApplyCachedThumbnailOrPreloadedIconAsync(listedItem));

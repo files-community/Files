@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Microsoft.Extensions.Logging;
@@ -129,7 +129,7 @@ internal static class UpdateCatalog
 				try
 				{
 					var branch = await File.ReadAllTextAsync(branchFilePath, Encoding.UTF8);
-					if (!string.Equals(branch.Trim(), "files-dev", StringComparison.OrdinalIgnoreCase))
+					if (!string.Equals(branch.Trim(), "files-bench", StringComparison.OrdinalIgnoreCase))
 						return;
 				}
 				catch
@@ -141,7 +141,7 @@ internal static class UpdateCatalog
 				try
 				{
 					// Create branch file for users updating from versions earlier than v4.0.20.
-					await File.WriteAllTextAsync(branchFilePath, "files-dev", Encoding.UTF8);
+					await File.WriteAllTextAsync(branchFilePath, "files-bench", Encoding.UTF8);
 				}
 				catch
 				{

@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Microsoft.UI.Xaml;
@@ -118,9 +118,17 @@ namespace Files.App.UserControls
 				{
 					// Reveal everything to measure the new content, then re-decide;
 					// no frame renders in between
+					var psb = BenchProbe.Now; BenchProbe.SbCount++;
 					VisualStateManager.GoToState(this, _stateNames[0], false);
-					UpdateLayout();
+					var psb2 = BenchProbe.Now; BenchProbe.Sb1 += psb2 - psb;
+					if (BenchToggles.StatusBarMeasure)
+						Measure(Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetAvailableSize(this));
+					else if (!BenchToggles.StatusBarSkip)
+						UpdateLayout();
+					var psb3 = BenchProbe.Now; BenchProbe.Sb2 += psb3 - psb2;
 					UpdateResponsiveState();
+					BenchProbe.Sb3 += BenchProbe.Now - psb3;
+					BenchProbe.Sb += BenchProbe.Now - psb;
 				}, App.Logger);
 			});
 

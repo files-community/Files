@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using System.IO;
@@ -36,11 +36,18 @@ namespace Files.App.Utils.Storage
 		}
 
 		public static IAsyncOperation<BaseStorageFile?> FromPathAsync(string path)
+		{
+			var psf = BenchProbe.Now; var onUi = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread() is not null;
+			try { return FromPathCoreAsync(path, BenchToggles.StorageBg && onUi); }
+			finally { if (onUi) { BenchProbe.Sff += BenchProbe.Now - psf; BenchProbe.SffCount++; } }
+		}
+
+		private static IAsyncOperation<BaseStorageFile?> FromPathCoreAsync(string path, bool bg)
 			=> AsyncInfo.Run<BaseStorageFile?>(async (cancellationToken) =>
 			{
 				try
 				{
-					return new SystemStorageFile(await StorageFile.GetFileFromPathAsync(path));
+					return new SystemStorageFile(bg ? await Task.Run(() => StorageFile.GetFileFromPathAsync(path).AsTask(cancellationToken)) : await StorageFile.GetFileFromPathAsync(path));
 				}
 				catch (UnauthorizedAccessException)
 				{

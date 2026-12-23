@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.Shared.Helpers;
@@ -370,9 +370,18 @@ namespace Files.App.Helpers
 					var rootItem = await FilesystemTasks.WrapNullable(() => DriveHelpers.GetRootFromPathAsync(currentPath));
 					if (rootItem)
 					{
+						if (BenchToggles.LookupNarrow)
+						{
+							var displayName = await Task.Run(async () => (await FilesystemTasks.WrapNullable(() => StorageFileExtensions.DangerousGetFolderFromPathAsync(currentPath, rootItem.Result))).Result?.DisplayName);
+							if (!string.IsNullOrEmpty(displayName))
+								tabLocationHeader = displayName;
+						}
+						else
+						{
 						var currentFolderResult = await FilesystemTasks.WrapNullable(() => StorageFileExtensions.DangerousGetFolderFromPathAsync(currentPath, rootItem.Result));
 						if (currentFolderResult.Result is { } currentFolder && !string.IsNullOrEmpty(currentFolder.DisplayName))
 							tabLocationHeader = currentFolder.DisplayName;
+						}
 					}
 				}
 			}
@@ -433,7 +442,7 @@ namespace Files.App.Helpers
 			if (string.IsNullOrWhiteSpace(path))
 				return Task.FromResult(false);
 
-			var folderUri = new Uri($"files-dev:?folder={Uri.EscapeDataString(path)}");
+			var folderUri = new Uri($"files-bench:?folder={Uri.EscapeDataString(path)}");
 
 			return Launcher.LaunchUriAsync(folderUri).AsTask();
 		}
@@ -441,7 +450,7 @@ namespace Files.App.Helpers
 		public static Task<bool> OpenTabInNewWindowAsync(string tabArgs, int? dropX = null, int? dropY = null)
 		{
 			var drop = dropX is int x && dropY is int y ? $"&x={x}&y={y}" : "";
-			return Launcher.LaunchUriAsync(new Uri($"files-dev:?tab={Uri.EscapeDataString(tabArgs)}{drop}")).AsTask();
+			return Launcher.LaunchUriAsync(new Uri($"files-bench:?tab={Uri.EscapeDataString(tabArgs)}{drop}")).AsTask();
 		}
 
 		public static void OpenInSecondaryPane(IShellPage associatedInstance, ListedItem listedItem, ShellPaneArrangement arrangement = ShellPaneArrangement.None)
@@ -456,7 +465,7 @@ namespace Files.App.Helpers
 
 		public static Task LaunchNewWindowAsync()
 		{
-			return Launcher.LaunchUriAsync(new Uri("files-dev:?window=")).AsTask();
+			return Launcher.LaunchUriAsync(new Uri("files-bench:?window=")).AsTask();
 		}
 
 		public static async Task OpenSelectedItemsAsync(IShellPage associatedInstance, bool openViaApplicationPicker = false)

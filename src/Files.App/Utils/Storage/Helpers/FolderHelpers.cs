@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using System.IO;
@@ -13,6 +13,7 @@ namespace Files.App.Utils.Storage
 	{
 		public static unsafe bool CheckFolderAccessWithWin32(string path)
 		{
+			BenchProbe.En("FH.Access", path);
 			WIN32_FIND_DATAW findData = default;
 			using FindCloseSafeHandle hFile = PInvoke.FindFirstFileEx($"{path}{Path.DirectorySeparatorChar}*.*", FINDEX_INFO_LEVELS.FindExInfoBasic,
 				&findData, FINDEX_SEARCH_OPS.FindExSearchNameMatch, FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH);
@@ -41,6 +42,7 @@ namespace Files.App.Utils.Storage
 		///
 		public static unsafe bool CheckForFilesFolders(string targetPath)
 		{
+			BenchProbe.En("FH.HasItems", targetPath);
 			WIN32_FIND_DATAW findData = default;
 			using FindCloseSafeHandle hFile = PInvoke.FindFirstFileEx($"{targetPath}{Path.DirectorySeparatorChar}*.*", FINDEX_INFO_LEVELS.FindExInfoBasic,
 				&findData, FINDEX_SEARCH_OPS.FindExSearchNameMatch, FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH);
@@ -60,6 +62,7 @@ namespace Files.App.Utils.Storage
 
 		public static unsafe List<SubfolderEntry> EnumerateSubfolders(string path, bool showHidden, bool showProtected, bool showDot, int limit = 1000)
 		{
+			BenchProbe.En("FH.EnumSubfolders", path);
 			var results = new List<SubfolderEntry>();
 			WIN32_FIND_DATAW findData = default;
 			using FindCloseSafeHandle hFind = PInvoke.FindFirstFileEx(
@@ -106,6 +109,7 @@ namespace Files.App.Utils.Storage
 
 		public static unsafe bool HasSubfolders(string path)
 		{
+			BenchProbe.En("FH.HasSubfolders", path);
 			WIN32_FIND_DATAW findData = default;
 			using FindCloseSafeHandle hFind = PInvoke.FindFirstFileEx(
 				path + "\\*.*",

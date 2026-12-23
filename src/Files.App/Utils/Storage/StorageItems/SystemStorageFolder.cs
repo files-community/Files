@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Microsoft.Extensions.Logging;
@@ -57,7 +57,14 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			return AsyncInfo.Run<BaseStorageFolder>(async (cancellationToken) => new SystemStorageFolder(await StorageFolder.GetFolderFromPathAsync(path)));
+			var psf = BenchProbe.Now; var onUi = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread() is not null;
+			try
+			{
+				if (BenchToggles.StorageBg && onUi)
+					return AsyncInfo.Run<BaseStorageFolder>(async (cancellationToken) => new SystemStorageFolder(await Task.Run(() => StorageFolder.GetFolderFromPathAsync(path).AsTask(cancellationToken))));
+				return AsyncInfo.Run<BaseStorageFolder>(async (cancellationToken) => new SystemStorageFolder(await StorageFolder.GetFolderFromPathAsync(path)));
+			}
+			finally { if (onUi) { BenchProbe.Sfp += BenchProbe.Now - psf; BenchProbe.SfpCount++; } }
 		}
 
 		public override IAsyncOperation<StorageFolder> ToStorageFolderAsync() => Task.FromResult(Folder).AsAsyncOperation();

@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.App.Services.SizeProvider;
@@ -28,6 +28,7 @@ namespace Files.App.Utils.Storage
 			Func<List<ListedItem>, Task> intermediateAction
 		)
 		{
+			BenchProbe.En("LISTENTRIES", path);
 			var sampler = new IntervalSampler(500);
 			// Intermediate flushes merge in sorted, so an early first paint costs no reshuffle later
 			var firstBatchSampler = new IntervalSampler(25);
@@ -47,6 +48,7 @@ namespace Files.App.Utils.Storage
 
 			try
 			{
+				var pLoop = BenchProbe.Now;
 				do
 				{
 					var isSystem = ((FileAttributes)findData.dwFileAttributes & FileAttributes.System) == FileAttributes.System;
@@ -59,11 +61,15 @@ namespace Files.App.Utils.Storage
 					{
 						if (((FileAttributes)findData.dwFileAttributes & FileAttributes.Directory) != FileAttributes.Directory)
 						{
+							var pg = BenchProbe.Now;
 							var file = await GetFile(findData, path, isGitRepo, cancellationToken);
+							BenchProbe.GetFile += BenchProbe.Now - pg; BenchProbe.Files++;
 							if (file is not null)
 							{
 								var filePath = file.ItemPath!;
+								var pi = BenchProbe.Now;
 								file.PreloadedIconData = await iconCacheService.GetIconAsync(file.ItemPath, file.FileExtension, false, iconSize);
+								BenchProbe.Icon += BenchProbe.Now - pi;
 								tempList.Add(file);
 								++count;
 
@@ -75,11 +81,15 @@ namespace Files.App.Utils.Storage
 						{
 							if (findData.cFileName != "." && findData.cFileName != "..")
 							{
+								var pfg = BenchProbe.Now;
 								var folder = await GetFolder(findData, path, isGitRepo, cancellationToken);
+								BenchProbe.FGet += BenchProbe.Now - pfg; BenchProbe.Folders++;
 								if (folder is not null)
 								{
 									var folderPath = folder.ItemPath!;
+									var pfi = BenchProbe.Now;
 									folder.PreloadedIconData = await iconCacheService.GetIconAsync(folder.ItemPath, null, true, iconSize);
+									BenchProbe.FIcon += BenchProbe.Now - pfi;
 									tempList.Add(folder);
 									++count;
 
@@ -110,12 +120,15 @@ namespace Files.App.Utils.Storage
 							: tempList.Count > 0 && firstBatchSampler.CheckNow()))
 					{
 						hasFlushedFirstBatch = true;
+						var pa = BenchProbe.Now;
 						await intermediateAction(tempList);
+						BenchProbe.Inter += BenchProbe.Now - pa;
 
 						// clear the temporary list every time we do an intermediate action
 						tempList.Clear();
 					}
 				} while (Win32PInvoke.FindNextFile(rawHandle, out findData));
+				BenchProbe.Loop += BenchProbe.Now - pLoop;
 			}
 			finally
 			{
@@ -192,7 +205,9 @@ namespace Files.App.Utils.Storage
 
 			var itemPath = Path.Combine(pathRoot, findData.cFileName);
 
+			var pdn = BenchProbe.Now;
 			string itemName = await fileListCache.GetDisplayName(itemPath, cancellationToken);
+			BenchProbe.FName += BenchProbe.Now - pdn;
 			if (string.IsNullOrEmpty(itemName))
 			{
 				itemName = findData.cFileName;
@@ -201,7 +216,7 @@ namespace Files.App.Utils.Storage
 				const FileAttributes desktopIniFlags = FileAttributes.ReadOnly | FileAttributes.System;
 				var attributes = (FileAttributes)findData.dwFileAttributes;
 				if ((attributes & desktopIniFlags) != 0 && (attributes & FileAttributes.ReparsePoint) == 0)
-					itemName = Win32Helper.GetLocalizedName(itemPath) ?? itemName;
+				{ var pln = BenchProbe.Now; itemName = Win32Helper.GetLocalizedName(itemPath) ?? itemName; BenchProbe.FLoc += BenchProbe.Now - pln; BenchProbe.FLocN++; }
 			}
 
 			bool isHidden = (((FileAttributes)findData.dwFileAttributes & FileAttributes.Hidden) == FileAttributes.Hidden);
@@ -259,6 +274,7 @@ namespace Files.App.Utils.Storage
 			var itemName = findData.cFileName;
 
 			DateTime itemModifiedDate, itemCreatedDate, itemLastAccessDate;
+			var pd = BenchProbe.Now;
 
 			try
 			{
@@ -270,6 +286,7 @@ namespace Files.App.Utils.Storage
 
 				Win32PInvoke.FileTimeToSystemTime(in findData.ftLastAccessTime, out Win32PInvoke.SYSTEMTIME systemLastAccessOutput);
 				itemLastAccessDate = systemLastAccessOutput.ToDateTime();
+				BenchProbe.Dates += BenchProbe.Now - pd;
 			}
 			catch (ArgumentException)
 			{
@@ -278,7 +295,10 @@ namespace Files.App.Utils.Storage
 			}
 
 			long itemSizeBytes = findData.GetSize();
+			var psz = BenchProbe.Now;
 			var itemSize = itemSizeBytes.ToSizeString();
+			BenchProbe.Size += BenchProbe.Now - psz;
+			var ptn = BenchProbe.Now;
 			string itemType = Strings.File.GetLocalizedResource();
 			string? itemFileExtension = null;
 
@@ -292,6 +312,7 @@ namespace Files.App.Utils.Storage
 					? localizedType
 					: itemFileExtension!.Trim('.') + " " + itemType;
 			}
+			BenchProbe.TypeName += BenchProbe.Now - ptn;
 
 			bool itemThumbnailImgVis = false;
 
@@ -414,9 +435,9 @@ namespace Files.App.Utils.Storage
 					};
 				}
 			}
-			else if (App.LibraryManager.TryGetLibrary(itemPath, out var library))
+			else if (BenchProbe.Lib0() && App.LibraryManager.TryGetLibrary(itemPath, out var library) | BenchProbe.Lib1())
 			{
-				return new LibraryItem(library)
+				return new LibraryItem(library!)
 				{
 					Opacity = opacity,
 					ItemDateModifiedReal = itemModifiedDate,
@@ -425,7 +446,12 @@ namespace Files.App.Utils.Storage
 			}
 			else
 			{
-				if (FileExtensionHelpers.IsBrowsableZipFile(itemName, out _) && await ZipStorageFolder.CheckDefaultZipApp(itemPath))
+				var pz = BenchProbe.Now;
+				var isZip = (BenchToggles.ZipName ? FileExtensionHelpers.IsBrowsableZipFile(itemName, out _) : BenchToggles.ZipOld ? BenchToggles.OldIsZipPath(itemPath) : ZipStorageFolder.IsZipPath(itemPath)) && await ZipStorageFolder.CheckDefaultZipApp(itemPath);
+				BenchProbe.Zip += BenchProbe.Now - pz;
+				var pitem = BenchProbe.Now;
+				try {
+				if (isZip)
 				{
 					return new ZipItem(null)
 					{
@@ -485,6 +511,7 @@ namespace Files.App.Utils.Storage
 						FileSizeBytes = itemSizeBytes
 					};
 				}
+				} finally { BenchProbe.Item += BenchProbe.Now - pitem; }
 			}
 		}
 	}

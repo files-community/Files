@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // SPDX-License-Identifier: MPL-2.0
 
 using Windows.Win32;
@@ -21,7 +21,7 @@ namespace Files.Storage
 			HRESULT hr = PInvoke.CoCreateInstance(CLSID_TaskbarList, null, CLSCTX.CLSCTX_INPROC_SERVER, out ITaskbarList3? pTaskbarList);
 
 			if (hr.ThrowIfFailedOnDebug().Succeeded)
-				hr = pTaskbarList!.HrInit().ThrowIfFailedOnDebug();
+				hr = pTaskbarList!.HrInit();
 
 			taskbarList = pTaskbarList;
 		}

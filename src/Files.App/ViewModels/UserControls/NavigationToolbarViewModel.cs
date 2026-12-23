@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using CommunityToolkit.WinUI;
@@ -910,6 +910,7 @@ namespace Files.App.ViewModels.UserControls
 		/// </summary>
 		private unsafe List<(string Name, string Path, bool IsHidden)>? GetSubfolders(string parentPath)
 		{
+			BenchProbe.En("NAVBAR.Subfolders", parentPath);
 			WIN32_FIND_DATAW findData = default;
 			using FindCloseSafeHandle hFile = PInvoke.FindFirstFileEx(
 				$"{parentPath}{Path.DirectorySeparatorChar}*.*",

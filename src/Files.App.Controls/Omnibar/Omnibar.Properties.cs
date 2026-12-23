@@ -59,8 +59,17 @@ namespace Files.App.Controls
 			CurrentSelectedMode = newMode;
 		}
 
+		private static Omnibar? focusedOmnibar;
+
+		public static bool IsAnyFocused => focusedOmnibar?.IsFocused is true;
+
 		partial void OnIsFocusedChanged(bool newValue)
 		{
+			if (newValue)
+				focusedOmnibar = this;
+			else if (focusedOmnibar == this)
+				focusedOmnibar = null;
+
 			if (CurrentSelectedMode is null || _textBox is null)
 				return;
 

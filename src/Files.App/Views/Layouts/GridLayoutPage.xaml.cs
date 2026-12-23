@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using CommunityToolkit.WinUI;
@@ -346,7 +346,7 @@ namespace Files.App.Views.Layouts
 
 			var newFileListStyle = folderSettings.LayoutMode switch
 			{
-				FolderLayoutModes.ListView => (Style)Resources["VerticalLayoutGridView"],
+				FolderLayoutModes.ListView => (Style)Resources[BenchToggles.ListHorizontal ? "HorizontalLayoutGridView" : "VerticalLayoutGridView"],
 				FolderLayoutModes.CardsView => (Style)Resources["HorizontalLayoutGridView"],
 				_ => (Style)Resources["HorizontalLayoutGridView"]
 			};
@@ -364,7 +364,8 @@ namespace Files.App.Views.Layouts
 			switch (folderSettings.LayoutMode)
 			{
 				case FolderLayoutModes.ListView:
-					FileList.ItemTemplate = ListViewBrowserTemplate;
+					FileList.ItemTemplate = BenchToggles.ListGridTemplate ? GridViewBrowserTemplate : BenchToggles.ListTplA ? ListViewBrowserTemplateA : BenchToggles.ListTplB ? ListViewBrowserTemplateB : BenchToggles.ListTpl("c") ? ListViewBrowserTemplateC : BenchToggles.ListTpl("d") ? ListViewBrowserTemplateD : BenchToggles.ListTpl("e") ? ListViewBrowserTemplateE : BenchToggles.ListTpl("f") ? ListViewBrowserTemplateF : BenchToggles.ListTpl("g") ? ListViewBrowserTemplateG : BenchToggles.ListTpl("h") ? ListViewBrowserTemplateH : BenchToggles.ListTpl("i") ? ListViewBrowserTemplateI : BenchToggles.ListTpl("j") ? ListViewBrowserTemplateJ : BenchToggles.ListTpl("k") ? ListViewBrowserTemplateK : BenchToggles.ListTpl("l") ? ListViewBrowserTemplateL : BenchToggles.ListTpl("m") ? ListViewBrowserTemplateM : BenchToggles.ListTpl("n") ? ListViewBrowserTemplateN : BenchToggles.ListTpl("p") ? ListViewBrowserTemplateP : BenchToggles.ListTpl("q") ? ListViewBrowserTemplateQ : BenchToggles.ListTpl("t") ? ListViewBrowserTemplateT : BenchToggles.ListTpl("u") ? ListViewBrowserTemplateU : ListViewBrowserTemplate;
+					if (BenchToggles.On("repeater")) BenchRepeater();
 					break;
 				case FolderLayoutModes.CardsView:
 					FileList.ItemTemplate = CardsBrowserTemplate;
@@ -375,7 +376,28 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		private ItemsRepeater? benchRepeater;
+
+		private void BenchRepeater()
+		{
+			if (benchRepeater is not null || VisualTreeHelper.GetParent(FileList) is not Panel host)
+				return;
+			benchRepeater = new ItemsRepeater { Layout = new UniformGridLayout { Orientation = Orientation.Vertical, MinItemWidth = 260, MinItemHeight = 36 }, ItemTemplate = FileList.ItemTemplate, ItemsSource = (object?)FileList.ItemsSource ?? ParentShellPageInstance?.ShellViewModel?.FilesAndFolders };
+			benchRepeater.ElementPrepared += (s, e) => BenchProbe.CccCount++;
+			var sv = new ScrollViewer { Content = benchRepeater, HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+			if (host is Grid) { Grid.SetRow(sv, Grid.GetRow(FileList)); Grid.SetColumn(sv, Grid.GetColumn(FileList)); Grid.SetRowSpan(sv, Grid.GetRowSpan(FileList)); Grid.SetColumnSpan(sv, Grid.GetColumnSpan(FileList)); }
+			FileList.Visibility = Visibility.Collapsed;
+			host.Children.Add(sv);
+		}
+
 		private void SetItemContainerStyle()
+		{
+			SetItemContainerStyleCore();
+			if (BenchToggles.On("barecont"))
+				FileList.ItemContainerStyle = BenchBareGridItemStyle;
+		}
+
+		private void SetItemContainerStyleCore()
 		{
 			var layout = (FolderSettings?.LayoutMode, LayoutSettingsService.ListViewSize, LayoutSettingsService.CardsViewSize, LayoutSettingsService.GridViewSize);
 			if (itemContainerLayout == layout)
@@ -407,6 +429,8 @@ namespace Files.App.Views.Layouts
 					// Set correct style
 					FileList.ItemContainerStyle = LocalListItemContainerStyle;
 				}
+				if (BenchToggles.On("listregstyle"))
+					FileList.ItemContainerStyle = LocalRegularItemContainerStyle;
 			}
 			itemContainerLayout = layout;
 		}
@@ -862,7 +886,9 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
 		{
-			var selectionCheckbox = GetSelectionCheckbox(args.ItemContainer);
+			if (BenchToggles.On("listcache1") && FolderSettings?.LayoutMode is FolderLayoutModes.ListView && FileList.ItemsPanelRoot is ItemsWrapGrid cwg && cwg.CacheLength != 1) cwg.CacheLength = 1;
+			var s6 = BenchProbe.Now; var selectionCheckbox = GetSelectionCheckbox(args.ItemContainer); BenchProbe.Sec(6, s6);
+
 			if (selectionCheckbox is not null)
 			{
 				selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
@@ -876,9 +902,11 @@ namespace Files.App.Views.Layouts
 			if (args.InRecycleQueue)
 				return;
 
-			SetCheckboxSelectionState(args.Item, args.ItemContainer as GridViewItem);
+			var s7 = BenchProbe.Now; SetCheckboxSelectionState(args.Item, args.ItemContainer as GridViewItem); BenchProbe.Sec(7, s7);
 
-			if (selectionCheckbox is not null)
+			if (selectionCheckbox is null && BenchToggles.On("cbeager"))
+				FileList_LoadSelectionCheckbox(sender, args);
+			else if (selectionCheckbox is not null)
 				HookSelectionCheckbox(selectionCheckbox);
 			else
 				args.RegisterUpdateCallback(1, FileList_LoadSelectionCheckbox);
@@ -910,7 +938,7 @@ namespace Files.App.Views.Layouts
 			var container = lviContainer ?? FileList.ContainerFromItem(item) as GridViewItem;
 			if (container is not null)
 			{
-				var checkbox = GetSelectionCheckbox(container);
+				var checkbox = BenchToggles.ListTpl("g") ? null : GetSelectionCheckbox(container);
 				if (checkbox is not null)
 				{
 					// Temporarily disable events to avoid selecting wrong items
@@ -931,6 +959,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		private void Grid_Loaded(object sender, RoutedEventArgs e)
 		{
+			if (benchRepeater is not null) return;
 			// This is the best way I could find to set the context flyout, as doing it in the styles isn't possible
 			// because you can't use bindings in the setters
 			DependencyObject item = VisualTreeHelper.GetParent(sender as Grid);
@@ -942,6 +971,8 @@ namespace Files.App.Views.Layouts
 				itemContainer.ContextFlyout = ItemContextMenuFlyout;
 
 			// Set VerticalScrollMode after an item has been loaded (#14785)
+			if (shouldSetVerticalScrollMode && BenchToggles.ListScrollSkip)
+				shouldSetVerticalScrollMode = false;
 			if (shouldSetVerticalScrollMode)
 			{
 				shouldSetVerticalScrollMode = false;

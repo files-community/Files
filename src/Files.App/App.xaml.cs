@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.App.Helpers.Application;
@@ -86,6 +86,7 @@ namespace Files.App
 			async Task ActivateAsync()
 			{
 				var startup = Stopwatch.StartNew();
+				BenchProbe.StartMark("onlaunched");
 				var appActivationArguments = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
 				var isStartupTask = appActivationArguments.Data is Windows.ApplicationModel.Activation.IStartupTaskActivatedEventArgs;
 
@@ -128,6 +129,7 @@ namespace Files.App
 				}
 
 				var serviceProvider = await servicesTask;
+				BenchProbe.StartMark("services");
 
 				var userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
 				var serverInitialization = SafetyExtensions.IgnoreExceptions(async () =>
@@ -144,7 +146,9 @@ namespace Files.App
 				}
 
 				// WinRT thumbnails can initialize the same Shell cache outside our icon helpers.
+				BenchProbe.StartMark("imagelist0");
 				await STATask.RunPooled(WindowsStorableHelpers.InitializeShellImageList, Logger);
+				BenchProbe.StartMark("imagelist");
 
 				if (isStartupTask)
 					Program.RegisterCurrentInstance();
@@ -156,6 +160,7 @@ namespace Files.App
 				LibraryManager = Ioc.Default.GetRequiredService<LibraryManager>();
 				AppModel = Ioc.Default.GetRequiredService<AppModel>();
 
+				BenchHook.Start();
 				MainWindow.Instance.Closed += Window_Closed;
 				MainWindow.Instance.Activated += Window_Activated;
 
@@ -169,8 +174,10 @@ namespace Files.App
 					MainWindow.Instance.ShowMainPage();
 				}
 
+				BenchProbe.StartMark("shown");
 				if (!await MainWindow.Instance.ActivateWithBackdropAsync())
 					return;
+				BenchProbe.StartMark("activated");
 
 				Logger.LogInformation("Startup: initial content rendered after {Elapsed} ms", startup.ElapsedMilliseconds);
 				_ = serviceProvider.GetRequiredService<ICommandManager>();
@@ -193,11 +200,15 @@ namespace Files.App
 				_ = SafetyExtensions.IgnoreExceptions(async () =>
 				{
 					await ServerSession;
+					BenchProbe.StartMark("server");
 					await MainWindow.Instance.InitializeApplicationAsync(appActivationArguments.Data);
+					BenchProbe.StartMark("initapp");
 				}, Logger);
 
 				await telemetryInitialization;
+				BenchProbe.StartMark("telemetry");
 				await AppLifecycleHelper.InitializeAppComponentsAsync();
+				BenchProbe.StartMark("components");
 			}
 		}
 

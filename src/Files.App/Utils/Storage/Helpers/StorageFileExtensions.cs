@@ -191,10 +191,19 @@ namespace Files.App.Utils.Storage
 				else
 				{
 					var path = item.Path!;
+					if (BenchToggles.LookupNarrow && !BenchToggles.LookupNoCrumb)
+					{
+						var displayName = await Task.Run(async () => ((BaseStorageFolder?)await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path)))?.DisplayName);
+						if (!string.IsNullOrEmpty(displayName))
+							item.Title = displayName;
+					}
+					else
+					{
 					BaseStorageFolder? folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
 
 					if (!string.IsNullOrEmpty(folder?.DisplayName))
 						item.Title = folder.DisplayName;
+					}
 				}
 
 				item.ChevronToolTip = string.Format(Strings.BreadcrumbBarChevronButtonToolTip.GetLocalizedResource(), item.Title);

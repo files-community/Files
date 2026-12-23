@@ -866,6 +866,7 @@ namespace Files.App.Views.Shells
 		[DynamicWindowsRuntimeCast(typeof(Frame))]
 		protected void SetLoadingIndicatorForTabs(bool isLoading)
 		{
+			BenchProbe.LastSpin = isLoading; BenchProbe.En(isLoading ? "SPIN1" : "SPIN0", ShellViewModel?.WorkingDirectory, this);
 			try
 			{
 				var mainPage = (MainWindow.Instance.Content as Frame)?.Content as MainPage

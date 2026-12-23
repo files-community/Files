@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Microsoft.Extensions.Logging;
@@ -122,7 +122,7 @@ namespace Files.App.Utils.FileTags
 
 			static async Task<ulong?> GetFileFRN(IStorageItemExtraProperties properties)
 			{
-				var extra = await properties.RetrievePropertiesAsync((string[])["System.FileFRN"]);
+				var extra = BenchToggles.PropsBg ? await Task.Run(() => properties.RetrievePropertiesAsync((string[])["System.FileFRN"]).AsTask()) : await properties.RetrievePropertiesAsync((string[])["System.FileFRN"]);
 				return (ulong?)extra["System.FileFRN"];
 			}
 		}

@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using CommunityToolkit.WinUI;
@@ -371,6 +371,12 @@ namespace Files.App.Views.Layouts
 				FileList.ItemContainerStyle = size == DetailsViewSizeKind.Compact ? CompactItemContainerStyle : RegularItemContainerStyle;
 				itemContainerSize = size;
 			}
+			if (BenchToggles.On("barecont"))
+				FileList.ItemContainerStyle = BenchBareListItemStyle;
+			if (BenchToggles.On("dtplt"))
+				FileList.ItemTemplate = DetailsTplT;
+			else if (BenchToggles.On("dtplu"))
+				FileList.ItemTemplate = DetailsTplU;
 
 			// Set the width of the icon column. The value is increased by 4px to account for icon overlays.
 			ColumnsViewModel.IconColumn.UserLength = new GridLength(LayoutSizeKindHelper.GetIconSize(FolderLayoutModes.DetailsView) + 4);
@@ -1697,7 +1703,9 @@ namespace Files.App.Views.Layouts
 
 			SetCheckboxSelectionState(args.Item, args.ItemContainer as ListViewItem);
 
-			if (selectionCheckbox is not null)
+			if (selectionCheckbox is null && BenchToggles.On("cbeager"))
+				FileList_LoadSelectionCheckbox(sender, args);
+			else if (selectionCheckbox is not null)
 				HookSelectionCheckbox(selectionCheckbox);
 			else
 				args.RegisterUpdateCallback(1, FileList_LoadSelectionCheckbox);
