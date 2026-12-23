@@ -1,4 +1,4 @@
-﻿// TEMPORARY BENCH HOOK - never commit
+// TEMPORARY BENCH HOOK - never commit
 #nullable disable
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
@@ -674,6 +674,59 @@ namespace Files.App
 							catch (Exception ex) { sb.Append(" err:" + ex.GetType().Name); }
 						}
 						Log($"CBSNAP {a[1]}{sb}");
+					}
+					break;
+				case "extreset":
+					BenchProbe.ExtLoads = 0;
+					Log("EXTRESET");
+					break;
+				case "extdump":
+					{
+						// extdump <tag>: extended-properties loads since extreset, and what the realized rows show
+						var (lv, conts) = CbContainers();
+						int init = 0, img = 0, ovl = 0, sync = 0, imgUi = 0, cbBad = 0, cbAnim = 0;
+						foreach (var c in conts)
+						{
+							if (c.Content is not ListedItem it) continue;
+							if (it.ItemPropertiesInitialized) init++;
+							if (it.FileImage is not null) img++;
+							if (it.IconOverlay is not null) ovl++;
+							if (it.SyncStatusUI?.LoadSyncStatus == true) sync++;
+							if (CommunityToolkit.WinUI.DependencyObjectExtensions.FindDescendants(c).OfType<Microsoft.UI.Xaml.Controls.Image>().Any(im => im.Source is not null && im.Visibility == Microsoft.UI.Xaml.Visibility.Visible)) imgUi++;
+							var cb = CommunityToolkit.WinUI.DependencyObjectExtensions.FindDescendant(c, "SelectionCheckbox") as Microsoft.UI.Xaml.Controls.CheckBox;
+							if (c.IsSelected && (cb is null || cb.IsChecked != true)) cbBad++;
+							if (c.IsSelected && cb is not null && cb.Opacity is > 0 and < 1) cbAnim++;
+						}
+						Log($"EXT {a[1]} loads={BenchProbe.ExtLoads} rows={conts.Count} init={init} img={img} imgUi={imgUi} ovl={ovl} sync={sync} sel={lv.SelectedItems.Count} selCbBad={cbBad} selCbAnim={cbAnim} mode={Page.InstanceViewModel?.FolderSettings?.LayoutMode}");
+					}
+					break;
+				case "rowsnap":
+					{
+						// rowsnap <tag> <count> <Normal|Selected|Focused|vsm:<state>>: hashes the rendered pixels of the first rows
+						var (lv, conts) = CbContainers();
+						var take = conts.Take(int.Parse(a[2])).ToList();
+						var st = a[3];
+						if (st == "Selected") { lv.SelectedItems.Clear(); foreach (var c in take) lv.SelectedItems.Add(c.Content); }
+						else lv.SelectedItems.Clear();
+						var sb = new StringBuilder();
+						foreach (var c in take)
+						{
+							var vs = "";
+							if (st == "Focused") c.Focus(Microsoft.UI.Xaml.FocusState.Keyboard);
+							else if (st.StartsWith("vsm:")) vs = Microsoft.UI.Xaml.VisualStateManager.GoToState(c, st[4..], false) ? ":vs1" : ":vs0";
+							await Task.Delay(600);
+							try
+							{
+								var rtb = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+								await rtb.RenderAsync(c);
+								var px = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(await rtb.GetPixelsAsync());
+								sb.Append($" {lv.IndexFromContainer(c)}:{rtb.PixelWidth}x{rtb.PixelHeight}:{Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(px))[..10]}{vs}");
+							}
+							catch (Exception ex) { sb.Append(" err:" + ex.GetType().Name); }
+							if (st.StartsWith("vsm:")) Microsoft.UI.Xaml.VisualStateManager.GoToState(c, "Normal", false);
+						}
+						lv.SelectedItems.Clear();
+						Log($"ROWSNAP {a[1]} {st} style={lv.ItemContainerStyle?.GetHashCode():x}{sb}");
 					}
 					break;
 				case "exit":

@@ -5,6 +5,7 @@ namespace Files.App
 {
 	internal static class BenchProbe
 	{
+		public static int ExtLoads;
 		public static long OpPre, OpPreN, OpPost, OpPostN, OpTags, OpReport, OpRemove, OpRemoveN;
 		public static string OpProbe() { var s = $"pre={Ms(OpPre):0}ms/{OpPreN} report={Ms(OpReport):0} post={Ms(OpPost):0}ms/{OpPostN} tags={Ms(OpTags):0} remove={Ms(OpRemove):0}ms/{OpRemoveN}"; OpPre = OpPreN = OpPost = OpPostN = OpTags = OpReport = OpRemove = OpRemoveN = 0; return s; }
 		public static long Loop, GetFile, Dates, Lib, Zip, Item, Icon, Inter, InterApply, InterSort, FinalAdd, FinalSort, FinalApply, UiApply, LoadCols;
@@ -82,6 +83,20 @@ namespace Files.App
 		public static bool ListTplB => on.Contains("listtplb");
 		public static bool On(string v) => on.Contains(v);
 		public static bool ListTpl(string v) => on.Contains("listtpl" + v);
+
+		private static readonly Dictionary<Microsoft.UI.Xaml.Style, Microsoft.UI.Xaml.Style> leanStyles = new();
+		// leancont: same container style with the trimmed presenter template
+		public static Microsoft.UI.Xaml.Style Lean(Microsoft.UI.Xaml.Style s, Microsoft.UI.Xaml.Controls.ControlTemplate t)
+		{
+			if (s is null || leanStyles.ContainsValue(s)) return s!;
+			if (!leanStyles.TryGetValue(s, out var lean))
+			{
+				lean = new Microsoft.UI.Xaml.Style(s.TargetType) { BasedOn = s };
+				lean.Setters.Add(new Microsoft.UI.Xaml.Setter(Microsoft.UI.Xaml.Controls.Control.TemplateProperty, t));
+				leanStyles[s] = lean;
+			}
+			return lean;
+		}
 
 		// Pre-#19317 IsZipPath, for timing only
 		public static bool OldIsZipPath(string path)

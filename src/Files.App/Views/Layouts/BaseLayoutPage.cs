@@ -1374,6 +1374,7 @@ namespace Files.App.Views.Layouts
 
 		private static async Task LoadItemExtendedPropertiesAsync(ListedItem item, ShellViewModel shellViewModel)
 		{
+			System.Threading.Interlocked.Increment(ref BenchProbe.ExtLoads);
 			await shellViewModel.LoadExtendedItemPropertiesAsync(item);
 			if (shellViewModel.EnabledGitProperties is not GitProperties.None && item is IGitItem gitItem)
 				await shellViewModel.LoadGitPropertiesAsync(gitItem);
@@ -1450,19 +1451,25 @@ namespace Files.App.Views.Layouts
 				if (listedItem.PreloadedIconData is not null && listedItem.FileImage is null)
 					EnqueueItemLoad(container, listedItem, shellViewModel => shellViewModel.ApplyCachedThumbnailOrPreloadedIconAsync(listedItem));
 
-				if (!listedItem.ItemPropertiesInitialized)
-				{
-					uint callbackPhase = 3;
-					args.RegisterUpdateCallback(callbackPhase, (s, c) => EnqueueItemLoad(container, listedItem, shellViewModel =>
-					{
-						// Rows realized mid-scroll are mostly flung past before the gesture ends; the settle pass loads the ones still visible
-						if (shellViewModel.IsScrollInFlight || listedItem.ItemPropertiesInitialized)
-							return Task.CompletedTask;
-
-						return LoadItemExtendedPropertiesAsync(listedItem, shellViewModel);
-					}));
-				}
+				RegisterItemPropertiesLoad(args);
 			}
+		}
+
+		// Layouts that register their own update phase call this again from that phase
+		protected void RegisterItemPropertiesLoad(ContainerContentChangingEventArgs args)
+		{
+			if (args.Item is not ListedItem listedItem || listedItem.ItemPropertiesInitialized)
+				return;
+
+			var container = args.ItemContainer;
+			args.RegisterUpdateCallback(3, (s, c) => EnqueueItemLoad(container, listedItem, shellViewModel =>
+			{
+				// Rows realized mid-scroll are mostly flung past before the gesture ends; the settle pass loads the ones still visible
+				if (shellViewModel.IsScrollInFlight || listedItem.ItemPropertiesInitialized)
+					return Task.CompletedTask;
+
+				return LoadItemExtendedPropertiesAsync(listedItem, shellViewModel);
+			}));
 		}
 
 		private void EnqueueItemLoad(SelectorItem container, ListedItem item, Func<ShellViewModel, Task> load)

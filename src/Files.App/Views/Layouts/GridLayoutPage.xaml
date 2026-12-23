@@ -1,4 +1,4 @@
-﻿<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
+<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <local:BaseGroupableLayoutPage
 	x:Class="Files.App.Views.Layouts.GridLayoutPage"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -266,6 +266,46 @@
 		<DataTemplate x:Name="ListViewBrowserTemplateU" x:DataType="filesystem:ListedItem">
 			<Border Width="260" Height="36" />
 		</DataTemplate>
+
+		<ControlTemplate x:Name="BenchLeanGridTemplate" TargetType="GridViewItem">
+			<ListViewItemPresenter
+				x:Name="Root"
+				HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+				VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+				CheckMode="{ThemeResource GridViewItemCheckMode}"
+				ContentMargin="{TemplateBinding Padding}"
+				ContentTransitions="{TemplateBinding ContentTransitions}"
+				Control.IsTemplateFocusTarget="True"
+				CornerRadius="{ThemeResource GridViewItemCornerRadius}"
+				DisabledOpacity="{ThemeResource ListViewItemDisabledThemeOpacity}"
+				DragBackground="{ThemeResource GridViewItemDragBackground}"
+				DragForeground="{ThemeResource GridViewItemDragForeground}"
+				DragOpacity="{ThemeResource ListViewItemDragThemeOpacity}"
+				FocusBorderBrush="{ThemeResource GridViewItemFocusBorderBrush}"
+				FocusVisualMargin="{TemplateBinding FocusVisualMargin}"
+				FocusVisualPrimaryBrush="{TemplateBinding FocusVisualPrimaryBrush}"
+				FocusVisualPrimaryThickness="{TemplateBinding FocusVisualPrimaryThickness}"
+				FocusVisualSecondaryBrush="{TemplateBinding FocusVisualSecondaryBrush}"
+				FocusVisualSecondaryThickness="{TemplateBinding FocusVisualSecondaryThickness}"
+				PlaceholderBackground="{ThemeResource GridViewItemPlaceholderBackground}"
+				PointerOverBackground="{ThemeResource GridViewItemBackgroundPointerOver}"
+				PointerOverBorderBrush="Transparent"
+				PointerOverForeground="{ThemeResource GridViewItemForegroundPointerOver}"
+				PressedBackground="{ThemeResource GridViewItemBackgroundPressed}"
+				ReorderHintOffset="{ThemeResource GridViewItemReorderHintThemeOffset}"
+				SelectedBackground="{ThemeResource GridViewItemBackgroundSelected}"
+				SelectedBorderBrush="Transparent"
+				SelectedBorderThickness="{ThemeResource GridViewItemSelectedBorderThickness}"
+				SelectedDisabledBackground="{ThemeResource GridViewItemBackgroundSelectedDisabled}"
+				SelectedDisabledBorderBrush="Transparent"
+				SelectedForeground="{ThemeResource GridViewItemForegroundSelected}"
+				SelectedInnerBorderBrush="Transparent"
+				SelectedPointerOverBackground="{ThemeResource GridViewItemBackgroundSelectedPointerOver}"
+				SelectedPointerOverBorderBrush="Transparent"
+				SelectedPressedBackground="{ThemeResource GridViewItemBackgroundSelectedPressed}"
+				SelectedPressedBorderBrush="Transparent"
+				SelectionCheckMarkVisualEnabled="{ThemeResource GridViewItemSelectionCheckMarkVisualEnabled}" />
+		</ControlTemplate>
 
 		<Style x:Name="BenchBareGridItemStyle" TargetType="GridViewItem">
 			<Setter Property="Template">

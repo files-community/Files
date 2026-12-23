@@ -29,6 +29,8 @@ ContainerContentChanging phase 0 like main does.
 - Results: bench-checkbox\res-t100.txt, res-t1k.txt. Read the NAV lines: `first=` (first rows shown, ms),
   `full=` (all realized), `cpuf=` (UI CPU to first rows). Report median and min-max per layout per side.
 - Behavior passes: cb-behave.ps1 -Tag b3 (all steps, both modes), cb-fill.ps1, cb-extra.ps1 (tags, cloud, HC, snapshots).
+- cb-ext.ps1: extended-property loads per open (EXT lines: loads, init, img, ovl, sync) in deep, photos2000 and the OneDrive root, plus Select All on 1k then scroll (selCbBad/selCbAnim must stay 0). Needs C:\bench-arke\data\photos2000 (any 2000 images) or drop that folder from the list.
+- cb-lean.ps1: lighter item container A/B (toggle leancont), with ROWSNAP pixel hashes per state.
 
 ## Drag check (real mouse, test window, about 2 min; main build vs fix build)
 1. Make C:\bench-arke\data\dragtest with a subfolder `target` and drag_file_1..4.txt.

@@ -373,6 +373,8 @@ namespace Files.App.Views.Layouts
 			}
 			if (BenchToggles.On("barecont"))
 				FileList.ItemContainerStyle = BenchBareListItemStyle;
+			else if (BenchToggles.On("leancont"))
+				FileList.ItemContainerStyle = BenchToggles.Lean(FileList.ItemContainerStyle, BenchLeanListTemplate);
 			if (BenchToggles.On("dtplt"))
 				FileList.ItemTemplate = DetailsTplT;
 			else if (BenchToggles.On("dtplu"))
@@ -1701,30 +1703,38 @@ namespace Files.App.Views.Layouts
 			if (args.InRecycleQueue)
 				return;
 
-			SetCheckboxSelectionState(args.Item, args.ItemContainer as ListViewItem);
-
 			if (selectionCheckbox is null && BenchToggles.On("cbeager"))
-				FileList_LoadSelectionCheckbox(sender, args);
-			else if (selectionCheckbox is not null)
-				HookSelectionCheckbox(selectionCheckbox);
-			else
+				selectionCheckbox = LoadSelectionCheckbox(args.ItemContainer);
+
+			if (ApplyCheckboxSelectionState(args.Item, args.ItemContainer, selectionCheckbox) is null)
 				args.RegisterUpdateCallback(1, FileList_LoadSelectionCheckbox);
+		}
+
+		private void FileList_LoadSelectionCheckbox(ListViewBase sender, ContainerContentChangingEventArgs args)
+		{
+			RegisterItemPropertiesLoad(args);
+
+			if (LoadSelectionCheckbox(args.ItemContainer) is { } selectionCheckbox)
+				ApplyCheckboxSelectionState(args.Item, args.ItemContainer, selectionCheckbox);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
-		private void FileList_LoadSelectionCheckbox(ListViewBase sender, ContainerContentChangingEventArgs args)
+		private CheckBox? LoadSelectionCheckbox(SelectorItem container)
 		{
-			if ((args.ItemContainer.ContentTemplateRoot as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox selectionCheckbox)
-				return;
+			var root = container.ContentTemplateRoot;
+			if ((root as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
 
-			SetCheckboxSelectionState(args.Item, args.ItemContainer as ListViewItem);
-			HookSelectionCheckbox(selectionCheckbox);
+			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
+			return checkbox;
 		}
 
 		private void HookSelectionCheckbox(CheckBox selectionCheckbox)
 		{
+			selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
+			selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
+			selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
 			selectionCheckbox.PointerEntered += SelectionCheckbox_PointerEntered;
 			selectionCheckbox.PointerExited += SelectionCheckbox_PointerExited;
 			selectionCheckbox.PointerCanceled += SelectionCheckbox_PointerCanceled;
@@ -1753,21 +1763,32 @@ namespace Files.App.Views.Layouts
 		{
 			var container = lviContainer ?? FileList.ContainerFromItem(item) as ListViewItem;
 			if (container is not null)
+				ApplyCheckboxSelectionState(item, container, GetSelectionCheckbox(container));
+		}
+
+		private CheckBox? ApplyCheckboxSelectionState(object item, SelectorItem container, CheckBox? checkbox)
+		{
+			var isSelected = FileList.SelectedItems.Contains(item);
+
+			// Selected items show their checkbox right away
+			if (checkbox is null && isSelected)
+				checkbox = LoadSelectionCheckbox(container);
+
+			if (checkbox is not null)
 			{
-				var checkbox = container.FindDescendant("SelectionCheckbox") as CheckBox;
-				if (checkbox is not null)
-				{
-					// Temporarily disable events to avoid selecting wrong items
-					checkbox.Checked -= ItemSelected_Checked;
-					checkbox.Unchecked -= ItemSelected_Unchecked;
+				// Temporarily disable events to avoid selecting wrong items
+				checkbox.Checked -= ItemSelected_Checked;
+				checkbox.Unchecked -= ItemSelected_Unchecked;
 
-					checkbox.IsChecked = FileList.SelectedItems.Contains(item);
+				checkbox.IsChecked = isSelected;
 
-					checkbox.Checked += ItemSelected_Checked;
-					checkbox.Unchecked += ItemSelected_Unchecked;
-				}
-				UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
+				checkbox.Checked += ItemSelected_Checked;
+				checkbox.Unchecked += ItemSelected_Unchecked;
+				HookSelectionCheckbox(checkbox);
 			}
+
+			UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
+			return checkbox;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
