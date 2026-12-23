@@ -434,6 +434,7 @@
 										<!--  Selection Check Box  -->
 										<CheckBox
 											x:Name="SelectionCheckbox"
+											x:Load="False"
 											Width="20"
 											MinWidth="0"
 											HorizontalAlignment="Center"
