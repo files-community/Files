@@ -3476,6 +3476,15 @@ namespace Files.App.ViewModels
 			});
 		}
 
+		private static async Task<bool> WaitForEventAsync(AsyncManualResetEvent resetEvent, int millisecondsTimeout, CancellationToken cancellationToken)
+		{
+			if (millisecondsTimeout != Timeout.Infinite)
+				return await resetEvent.WaitAsync(millisecondsTimeout, cancellationToken);
+
+			await resetEvent.WaitAsync(cancellationToken);
+			return true;
+		}
+
 		private async Task ProcessGitChangesQueueAsync(CancellationToken cancellationToken)
 		{
 			const int DELAY = 200;
@@ -3486,7 +3495,8 @@ namespace Files.App.ViewModels
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
-					if (await gitChangedEvent.WaitAsync(DELAY, cancellationToken))
+					// Only a pending report needs a wake-up, so an unchanged repository costs no timer
+					if (await WaitForEventAsync(gitChangedEvent, changes != 0 ? DELAY : Timeout.Infinite, cancellationToken))
 					{
 						gitChangedEvent.Reset();
 						while (gitChangesQueue.TryDequeue(out var _))
@@ -3565,7 +3575,8 @@ namespace Files.App.ViewModels
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
-					if (await operationEvent.WaitAsync(200, cancellationToken))
+					// Only pending edits or updates need a wake-up, so an unchanged folder costs no timer
+					if (await WaitForEventAsync(operationEvent, anyEdits || updateQueue.Count > 0 ? 200 : Timeout.Infinite, cancellationToken))
 					{
 						operationEvent.Reset();
 
