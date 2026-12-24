@@ -380,8 +380,6 @@
 										<!--  Thumbnail  -->
 										<Grid
 											x:Name="IconBox"
-											Width="{Binding Path=ColumnsViewModel.IconColumn.LengthPixels, ElementName=PageRoot, Mode=OneWay}"
-											Height="{Binding Path=ColumnsViewModel.IconColumn.LengthPixels, ElementName=PageRoot, Mode=OneWay}"
 											HorizontalAlignment="Center"
 											VerticalAlignment="Center"
 											AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
@@ -492,8 +490,7 @@
 											Height="16"
 											HorizontalAlignment="Left"
 											Style="{x:Bind AsGitItem.UnmergedGitStatusIcon, Mode=OneWay}"
-											ToolTipService.ToolTip="{x:Bind AsGitItem.UnmergedGitStatusName, Mode=OneWay}"
-											Visibility="{Binding Path=ColumnsViewModel.GitStatusColumn.Visibility, ElementName=PageRoot, Mode=OneWay}" />
+											ToolTipService.ToolTip="{x:Bind AsGitItem.UnmergedGitStatusName, Mode=OneWay}" />
 									</Border>
 
 									<!--  Tags That Item Is Labeled  -->
@@ -502,8 +499,7 @@
 										Padding="12,2,12,2"
 										HorizontalAlignment="Stretch"
 										VerticalAlignment="Stretch"
-										ext:DetailsLayoutColumnExtensions.Id="Files.Tags"
-										Visibility="{Binding Path=ColumnsViewModel.TagColumn.Visibility, ElementName=PageRoot, Mode=OneWay}">
+										ext:DetailsLayoutColumnExtensions.Id="Files.Tags">
 										<ItemsRepeater
 											x:Name="TagsRepeater"
 											x:Load="{x:Bind HasTags, Mode=OneWay, FallbackValue=False}"
@@ -576,8 +572,7 @@
 										Padding="10,0,0,0"
 										HorizontalAlignment="Stretch"
 										VerticalAlignment="Center"
-										ext:DetailsLayoutColumnExtensions.Id="System.Size"
-										Visibility="{Binding Path=ColumnsViewModel.SizeColumn.Visibility, ElementName=PageRoot, Mode=OneWay}">
+										ext:DetailsLayoutColumnExtensions.Id="System.Size">
 										<TextBlock
 											x:Name="ItemSizeTextBlock"
 											DataContextChanged="TextBlock_DataContextChanged"
@@ -606,8 +601,7 @@
 										ext:DetailsLayoutColumnExtensions.Id="System.StorageProviderUIStatus"
 										AutomationProperties.Name="{x:Bind SyncStatusString, Mode=OneWay}"
 										Background="Transparent"
-										ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}"
-										Visibility="{Binding Path=ColumnsViewModel.StatusColumn.Visibility, ElementName=PageRoot, Mode=OneWay}">
+										ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
 										<controls:ThemedIcon
 											Width="16"
 											Height="16"
