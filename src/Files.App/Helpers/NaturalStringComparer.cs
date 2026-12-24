@@ -27,6 +27,10 @@ namespace Files.App.Helpers
 		/// thread that gets the comparer.
 		/// </remarks>
 		public static IComparer<object?> GetForProcessor(int count, IEnumerable<string?> names)
+			=> GetNameComparer(count, names);
+
+		// The concrete type lets callers compare names without an interface call
+		internal static NaturalComparer GetNameComparer(int count, IEnumerable<string?> names)
 		{
 			const StringComparison stringComparison = StringComparison.CurrentCultureIgnoreCase;
 
@@ -99,7 +103,7 @@ namespace Files.App.Helpers
 		/// such as "file10" being ordered after "file2".
 		/// It is designed to handle cases where alphanumeric sorting is required.
 		/// </remarks>
-		private sealed class NaturalComparer : IComparer<object?>, IComparer<string?>, IComparer<ReadOnlyMemory<char>>
+		internal sealed class NaturalComparer : IComparer<object?>, IComparer<string?>, IComparer<ReadOnlyMemory<char>>
 		{
 			private readonly StringComparison stringComparison;
 

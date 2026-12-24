@@ -41,11 +41,15 @@ namespace Files.App.Utils.Storage
 
 				orderFunc = item => item.FileTags is { Length: > 0 } uids ? uids.Min(uid => tagOrder.GetValueOrDefault(uid, int.MaxValue)) : null;
 			}
-			var naturalStringComparer = NaturalStringComparer.GetForProcessor(filesAndFolders.Count, filesAndFolders.Select(x => x.Name));
+			var nameComparer = NaturalStringComparer.GetNameComparer(filesAndFolders.Count, filesAndFolders.Select(x => x.Name));
+			IComparer<object?> naturalStringComparer = nameComparer;
 
 			// Function to prioritize folders (if sortFilesFirst is false) or files (if sortFilesFirst is true)
 			bool PrioritizeFilesOrFolders(ListedItem listedItem)
 				=> (listedItem.PrimaryItemAttribute == StorageItemTypes.File || listedItem.IsShortcut || listedItem.IsArchive) ^ sortFilesFirst;
+
+			if (directorySortOption == SortOption.Name)
+				return OrderByName(filesAndFolders, nameComparer, directorySortDirection == SortDirection.Descending, sortDirectoriesAlongsideFiles ? null : PrioritizeFilesOrFolders);
 
 			IOrderedEnumerable<ListedItem> ordered;
 
@@ -113,6 +117,41 @@ namespace Files.App.Utils.Storage
 			}
 
 			return ordered;
+		}
+
+		// Same order as OrderBy(priority).ThenBy(name) or its descending form: the original index breaks ties, ascending in both directions.
+		// Sorting structs with a concrete comparer avoids the interface and delegate calls of the LINQ sort for every comparison.
+		private static ListedItem[] OrderByName(IList<ListedItem> items, NaturalStringComparer.NaturalComparer nameComparer, bool descending, Func<ListedItem, bool>? priority)
+		{
+			var entries = new NameSortEntry[items.Count];
+			for (var i = 0; i < entries.Length; i++)
+				entries[i] = new NameSortEntry(priority?.Invoke(items[i]) ?? false, items[i].Name, i);
+
+			entries.AsSpan().Sort(new NameSortEntryComparer(nameComparer, descending));
+
+			var result = new ListedItem[entries.Length];
+			for (var i = 0; i < entries.Length; i++)
+				result[i] = items[entries[i].Index];
+
+			return result;
+		}
+
+		private readonly record struct NameSortEntry(bool Priority, string? Name, int Index);
+
+		private readonly struct NameSortEntryComparer(NaturalStringComparer.NaturalComparer nameComparer, bool descending) : IComparer<NameSortEntry>
+		{
+			public int Compare(NameSortEntry x, NameSortEntry y)
+			{
+				// false sorts before true, as in OrderBy
+				if (x.Priority != y.Priority)
+					return x.Priority ? 1 : -1;
+
+				var nameComparison = nameComparer.Compare(x.Name, y.Name);
+				if (nameComparison != 0)
+					return descending == nameComparison > 0 ? -1 : 1;
+
+				return x.Index.CompareTo(y.Index);
+			}
 		}
 	}
 }
