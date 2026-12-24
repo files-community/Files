@@ -192,6 +192,10 @@ namespace Files.App.ViewModels
 		private CancellationTokenSource? networkAvailabilityCTS;
 		private bool isDisposed;
 
+		private DateTimeOffset? lastDateDisplayUpdate;
+		private int dateFormatChanges;
+		private int lastDateDisplayFormatChanges;
+
 		public event EventHandler? FocusFilterHeader;
 
 		public event EventHandler? DirectoryInfoUpdated;
@@ -937,6 +941,10 @@ namespace Files.App.ViewModels
 		{
 			switch (e.SettingName)
 			{
+				case nameof(UserSettingsService.GeneralSettingsService.DateTimeFormat):
+					// Labels formatted from now on use the new format, so the next date refresh checks every label
+					Interlocked.Increment(ref dateFormatChanges);
+					break;
 				case nameof(UserSettingsService.FoldersSettingsService.ShowFileExtensions):
 				case nameof(UserSettingsService.FoldersSettingsService.ShowThumbnails):
 				case nameof(UserSettingsService.FoldersSettingsService.ShowHiddenItems):
@@ -4248,11 +4256,28 @@ namespace Files.App.ViewModels
 		{
 			App.Logger.LogDebug($"UpdateDateDisplay: itemCount={filesAndFolders.Count}");
 
+			var formatChanges = Volatile.Read(ref dateFormatChanges);
+			var passStart = DateTimeOffset.Now;
+
+			// A relative label turns into a fixed date after a week, so labels that were already fixed at the last pass can't change.
+			// Labels formatted since a format change, or after the clock was moved back, are checked again.
+			var finalBefore = UserSettingsService.GeneralSettingsService.DateTimeFormat == DateTimeFormats.Application &&
+				formatChanges == lastDateDisplayFormatChanges &&
+				lastDateDisplayUpdate is { } lastUpdate && passStart >= lastUpdate
+					? lastDateDisplayUpdate
+					: null;
+
 			foreach (var item in filesAndFolders)
 			{
+				if (finalBefore is { } since && item.AreDateLabelsFinal(since))
+					continue;
+
 				if (item.IsRealChanges)
 					item.UpdateReal();
 			}
+
+			lastDateDisplayUpdate = passStart;
+			lastDateDisplayFormatChanges = formatChanges;
 		}
 
 		public void Dispose()
