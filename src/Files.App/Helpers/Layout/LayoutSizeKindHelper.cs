@@ -61,7 +61,7 @@ namespace Files.App.Helpers
 			switch (detailsViewSizeKind)
 			{
 				case DetailsViewSizeKind.Compact:
-					return 24;
+					return 28;
 				case DetailsViewSizeKind.Small:
 					return 36;
 				case DetailsViewSizeKind.Medium:
@@ -123,7 +123,7 @@ namespace Files.App.Helpers
 			switch (listViewSizeKind)
 			{
 				case ListViewSizeKind.Compact:
-					return 20;
+					return 24;
 				case ListViewSizeKind.Small:
 					return 32;
 				case ListViewSizeKind.Medium:
@@ -147,7 +147,7 @@ namespace Files.App.Helpers
 			switch (columnsViewSizeKind)
 			{
 				case ColumnsViewSizeKind.Compact:
-					return 20;
+					return 24;
 				case ColumnsViewSizeKind.Small:
 					return 32;
 				case ColumnsViewSizeKind.Medium:

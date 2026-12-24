@@ -426,9 +426,6 @@ namespace Files.App.Views.Layouts
 				SetCheckboxSelectionState(item);
 		}
 
-		protected override bool IsRenameTextBoxCompact
-			=> LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact;
-
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		[DynamicWindowsRuntimeCast(typeof(Popup))]
@@ -479,7 +476,6 @@ namespace Files.App.Views.Layouts
 
 				textBox.Text = editText;
 				OldItemName = editText;
-				SetRenameTextBoxSize(textBox);
 				textBlock.Visibility = Visibility.Collapsed;
 				textBox.Visibility = Visibility.Visible;
 
