@@ -773,6 +773,7 @@ namespace Files.App.ViewModels
 			fileTagsSettingsService.OnTagsUpdated += FileTagsSettingsService_OnSettingUpdated;
 			folderSizeProvider.SizeChanged += FolderSizeProvider_SizeChanged;
 			folderSettings.LayoutModeChangeRequested += LayoutModeChangeRequested;
+			App.ServerChanged += App_ServerChanged;
 			StorageTrashBinService.Watcher.ItemAdded += RecycleBinItemCreatedAsync;
 			StorageTrashBinService.Watcher.ItemDeleted += RecycleBinItemDeletedAsync;
 			StorageTrashBinService.Watcher.RefreshRequested += RecycleBinRefreshRequestedAsync;
@@ -825,6 +826,18 @@ namespace Files.App.ViewModels
 			await AddFileOrFolderAsync(newListedItem);
 			await OrderFilesAndFoldersAsync();
 			await ApplyFilesAndFoldersChangesAsync();
+		}
+
+		private async void App_ServerChanged(object? sender, string name)
+		{
+			if (isDisposed || !ServerChangeNames.TryGetFolderUpdatedPath(name, out var path))
+				return;
+
+			// The folder watcher doesn't see changes inside subfolders, such as a new custom icon
+			// Folders that aren't on screen load their icon when they're scrolled into view
+			var item = filesAndFolders.ToList().FirstOrDefault(x => x.IsFolder && x.ItemPropertiesInitialized && string.Equals(x.ItemPath, path, StringComparison.OrdinalIgnoreCase));
+			if (item is not null)
+				await SafetyExtensions.IgnoreExceptions(() => Task.Run(() => LoadThumbnailAsync(item, loadPropsCTS.Token)), App.Logger);
 		}
 
 		public async Task CalculateFolderSizeAsync(ListedItem item, CancellationToken cancellationToken = default)
@@ -4303,6 +4316,7 @@ namespace Files.App.ViewModels
 			fileTagsSettingsService.OnTagsUpdated -= FileTagsSettingsService_OnSettingUpdated;
 			folderSizeProvider.SizeChanged -= FolderSizeProvider_SizeChanged;
 			folderSettings.LayoutModeChangeRequested -= LayoutModeChangeRequested;
+			App.ServerChanged -= App_ServerChanged;
 
 			addFilesCTS.Cancel();
 			loadPropsCTS.Cancel();

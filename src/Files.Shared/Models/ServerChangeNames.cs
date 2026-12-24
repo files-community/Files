@@ -1,6 +1,9 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Files.Shared;
 
 public static class ServerChangeNames
@@ -14,4 +17,14 @@ public static class ServerChangeNames
 	public const string Updates = "Updates";
 
 	public static string Settings(string fileName) => $"Settings:{fileName}";
+
+	private const string FolderUpdatedPrefix = "FolderUpdated:";
+
+	public static string FolderUpdated(string path) => $"{FolderUpdatedPrefix}{path}";
+
+	public static bool TryGetFolderUpdatedPath(string name, [NotNullWhen(true)] out string? path)
+	{
+		path = name.StartsWith(FolderUpdatedPrefix, StringComparison.Ordinal) ? name[FolderUpdatedPrefix.Length..] : null;
+		return path is not null;
+	}
 }

@@ -34,6 +34,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 
 		// Fields
 
+		private readonly IStorageTrashBinService StorageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
 		private readonly EventHandler<ModifyQuickAccessEventArgs> _quickAccessWidgetUpdatedHandler;
 		private bool isDisposed;
 		private int _refreshVersion;
@@ -57,6 +58,8 @@ namespace Files.App.ViewModels.UserControls.Widgets
 			App.QuickAccessManager.UpdateQuickAccessWidget += _quickAccessWidgetUpdatedHandler;
 
 			App.ServerChanged += OnServerChanged;
+
+			StorageTrashBinService.HasItemsChanged += StorageTrashBinService_HasItemsChanged;
 		}
 
 		// Methods
@@ -65,6 +68,15 @@ namespace Files.App.ViewModels.UserControls.Widgets
 		{
 			if (!isDisposed && name == ServerChangeNames.PinnedFolders)
 				await SafetyExtensions.IgnoreExceptions(RefreshWidgetAsync, App.Logger, typeof(COMException));
+			else if (!isDisposed && ServerChangeNames.TryGetFolderUpdatedPath(name, out var path))
+			{
+				// A folder's custom icon may have changed
+				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+				{
+					if (Items.FirstOrDefault(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)) is { } item)
+						await item.ReloadCardThumbnailAsync();
+				});
+			}
 		}
 
 		public Task RefreshWidgetAsync()
@@ -244,6 +256,21 @@ namespace Files.App.ViewModels.UserControls.Widgets
 
 		// Event methods
 
+		private async void StorageTrashBinService_HasItemsChanged(object? sender, EventArgs e)
+		{
+			if (isDisposed)
+				return;
+
+			// The shell shows a different icon for an empty and a full Recycle Bin
+			// Cards use the shell parsing name, e.g. ::{645FF040-...} for the Recycle Bin
+			var recycleBinItem = Items.FirstOrDefault(x =>
+				x.Path is not null &&
+				Constants.UserEnvironmentPaths.ShellPlaces.TryGetValue(x.Path.ToUpperInvariant(), out var shellPlace) &&
+				shellPlace == Constants.UserEnvironmentPaths.RecycleBinPath);
+			if (recycleBinItem is not null)
+				await recycleBinItem.ReloadCardThumbnailAsync();
+		}
+
 		private async void Items_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
 		{
 			if (e.Action is NotifyCollectionChangedAction.Add)
@@ -366,6 +393,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 			App.QuickAccessManager.UpdateQuickAccessWidget -= _quickAccessWidgetUpdatedHandler;
 			Items.CollectionChanged -= Items_CollectionChanged;
 			App.ServerChanged -= OnServerChanged;
+			StorageTrashBinService.HasItemsChanged -= StorageTrashBinService_HasItemsChanged;
 
 			foreach (var item in Items)
 				item.Dispose();
