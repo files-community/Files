@@ -924,9 +924,25 @@ namespace Files.App.Utils.Storage
 			}
 
 			// Items without a path, such as virtual files, can share a name and are kept
-			var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || paths.Add(x.Path)).ToList();
+			var paths = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+			itemsList = itemsList.Where(x => string.IsNullOrEmpty(x.Path) || IsNewItem(x.Path)).ToList();
 			return (itemsList, isComplete && itemsList.Count > 0);
+
+			// Paths that differ only in letter case are the same item, unless they are separate files in a case-sensitive folder
+			bool IsNewItem(string path)
+			{
+				if (!paths.TryGetValue(path, out var listedPaths))
+				{
+					paths[path] = [path];
+					return true;
+				}
+
+				if (listedPaths.Contains(path) || Win32Helper.GetFileFRN(path) is not { } id || listedPaths.Any(x => Win32Helper.GetFileFRN(x) is not { } otherId || otherId == id))
+					return false;
+
+				listedPaths.Add(path);
+				return true;
+			}
 		}
 
 		public static string FilterRestrictedCharacters(string input)
