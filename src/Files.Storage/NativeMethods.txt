@@ -169,6 +169,9 @@ GetModuleHandle
 LoadLibrary
 FreeLibrary
 LoadString
+LCMapStringEx
+LCMAP_SORTKEY
+CompareStringEx
 SHEmptyRecycleBin
 SHFileOperation
 SHGetFolderPath

@@ -8,16 +8,16 @@ namespace Files.App.Utils.Storage
 	public static class SortingHelper
 	{
 		private static object? OrderByNameFunc(ListedItem item)
-			=> item.ItemNameRaw;
+			=> NaturalStringComparer.GetSortKey(item.ItemNameRaw);
 
 		public static Func<ListedItem, object?> GetSortFunc(SortOption directorySortOption)
 		{
 			return directorySortOption switch
 			{
-				SortOption.Name => item => item.ItemNameRaw,
+				SortOption.Name => OrderByNameFunc,
 				SortOption.DateModified => item => item.ItemDateModifiedReal,
 				SortOption.DateCreated => item => item.ItemDateCreatedReal,
-				SortOption.FileType => item => item.ItemType,
+				SortOption.FileType => item => NaturalStringComparer.GetSortKey(item.ItemType),
 				SortOption.Size => item => item.FileSizeBytes,
 				SortOption.SyncStatus => item => item.SyncStatusString,
 				SortOption.FileTag => item => item.FileTags?.FirstOrDefault(),
