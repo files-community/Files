@@ -67,6 +67,30 @@ namespace Files.App.Data.Items
 				Thumbnail = thumbnail;
 		}
 
+		/// <summary>
+		/// Reloads the icon by path like the sidebar does, so it reflects the current state even when another app changed it.
+		/// </summary>
+		public async Task ReloadCardThumbnailAsync()
+		{
+			if (_isDisposed || Path is not { Length: > 0 } path)
+				return;
+
+			await SafetyExtensions.IgnoreExceptions(async () =>
+			{
+				var iconData = await FileThumbnailHelper.GetIconAsync(path, Constants.ShellIconSizes.Large, true, IconOptions.ReturnIconOnly | IconOptions.SkipSizeSnapping);
+				if (iconData is null)
+					return;
+
+				// The icon request can complete off the UI thread, and the image must be created on it
+				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+				{
+					var thumbnail = await iconData.ToBitmapAsync();
+					if (thumbnail is not null && !_isDisposed)
+						Thumbnail = thumbnail;
+				});
+			}, App.Logger);
+		}
+
 		public void Dispose()
 		{
 			_isDisposed = true;

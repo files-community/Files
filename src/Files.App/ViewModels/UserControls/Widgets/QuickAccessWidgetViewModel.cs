@@ -36,7 +36,6 @@ namespace Files.App.ViewModels.UserControls.Widgets
 
 		private readonly IStorageTrashBinService StorageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
 		private readonly EventHandler<ModifyQuickAccessEventArgs> _quickAccessWidgetUpdatedHandler;
-		private bool _recycleBinHasItems;
 		private bool isDisposed;
 		private int _refreshVersion;
 
@@ -60,8 +59,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 
 			App.ServerChanged += OnServerChanged;
 
-			_recycleBinHasItems = StorageTrashBinService.HasItems();
-			StorageTrashBinService.StateChanged += StorageTrashBinService_StateChanged;
+			StorageTrashBinService.HasItemsChanged += StorageTrashBinService_HasItemsChanged;
 		}
 
 		// Methods
@@ -70,14 +68,13 @@ namespace Files.App.ViewModels.UserControls.Widgets
 		{
 			if (!isDisposed && name == ServerChangeNames.PinnedFolders)
 				await SafetyExtensions.IgnoreExceptions(RefreshWidgetAsync, App.Logger, typeof(COMException));
-			else if (!isDisposed && name.StartsWith(ServerChangeNames.FolderUpdatedPrefix, StringComparison.Ordinal))
+			else if (!isDisposed && ServerChangeNames.TryGetFolderUpdatedPath(name, out var path))
 			{
 				// A folder's custom icon may have changed
-				var path = name[ServerChangeNames.FolderUpdatedPrefix.Length..];
 				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
 				{
 					if (Items.FirstOrDefault(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)) is { } item)
-						await ReloadThumbnailAsync(item, path);
+						await item.ReloadCardThumbnailAsync();
 				});
 			}
 		}
@@ -259,43 +256,19 @@ namespace Files.App.ViewModels.UserControls.Widgets
 
 		// Event methods
 
-		private async void StorageTrashBinService_StateChanged(object? sender, EventArgs e)
+		private async void StorageTrashBinService_HasItemsChanged(object? sender, EventArgs e)
 		{
-			// The shell shows a different icon for an empty and a full Recycle Bin
-			var hasItems = StorageTrashBinService.HasItems();
-			if (isDisposed || hasItems == _recycleBinHasItems)
+			if (isDisposed)
 				return;
 
-			_recycleBinHasItems = hasItems;
-
+			// The shell shows a different icon for an empty and a full Recycle Bin
 			// Cards use the shell parsing name, e.g. ::{645FF040-...} for the Recycle Bin
 			var recycleBinItem = Items.FirstOrDefault(x =>
 				x.Path is not null &&
 				Constants.UserEnvironmentPaths.ShellPlaces.TryGetValue(x.Path.ToUpperInvariant(), out var shellPlace) &&
 				shellPlace == Constants.UserEnvironmentPaths.RecycleBinPath);
-			if (recycleBinItem?.Path is not { } path)
-				return;
-
-			await ReloadThumbnailAsync(recycleBinItem, path);
-		}
-
-		private async Task ReloadThumbnailAsync(WidgetFolderCardItem item, string path)
-		{
-			// Request the icon by path like the sidebar does, so it reflects the current state even when another app changed it
-			await SafetyExtensions.IgnoreExceptions(async () =>
-			{
-				var iconData = await FileThumbnailHelper.GetIconAsync(path, Constants.ShellIconSizes.Large, true, IconOptions.ReturnIconOnly | IconOptions.SkipSizeSnapping);
-				if (iconData is null)
-					return;
-
-				// The icon request can complete off the UI thread, and the image must be created on it
-				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
-				{
-					var thumbnail = await iconData.ToBitmapAsync();
-					if (thumbnail is not null && !isDisposed)
-						item.Thumbnail = thumbnail;
-				});
-			}, App.Logger);
+			if (recycleBinItem is not null)
+				await recycleBinItem.ReloadCardThumbnailAsync();
 		}
 
 		private async void Items_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -420,7 +393,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 			App.QuickAccessManager.UpdateQuickAccessWidget -= _quickAccessWidgetUpdatedHandler;
 			Items.CollectionChanged -= Items_CollectionChanged;
 			App.ServerChanged -= OnServerChanged;
-			StorageTrashBinService.StateChanged -= StorageTrashBinService_StateChanged;
+			StorageTrashBinService.HasItemsChanged -= StorageTrashBinService_HasItemsChanged;
 
 			foreach (var item in Items)
 				item.Dispose();

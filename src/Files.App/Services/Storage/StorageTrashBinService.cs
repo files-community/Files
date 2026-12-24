@@ -20,6 +20,10 @@ namespace Files.App.Services
 		private readonly ServerTrashWatcher watcher = new();
 
 		public event EventHandler? StateChanged;
+
+		/// <inheritdoc/>
+		public event EventHandler? HasItemsChanged;
+
 		private bool hasItems;
 		private int refreshVersion;
 
@@ -39,9 +43,12 @@ namespace Files.App.Services
 					var value = await Server.RecycleBinService.HasRecycleBinItemsAsync();
 					if (version != refreshVersion)
 						return;
+					var hasItemsChanged = value != hasItems;
 					hasItems = value;
 					// Size consumers also need notification when availability stays the same.
 					StateChanged?.Invoke(this, EventArgs.Empty);
+					if (hasItemsChanged)
+						HasItemsChanged?.Invoke(this, EventArgs.Empty);
 				}, App.Logger);
 			});
 		}

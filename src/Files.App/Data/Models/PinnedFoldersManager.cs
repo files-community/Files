@@ -18,9 +18,7 @@ namespace Files.App.Data.Models
 
 		private readonly SemaphoreSlim addSyncSemaphore = new(1, 1);
 
-		private IStorageTrashBinService? storageTrashBinService;
 		private int isWatchingRecycleBin;
-		private bool recycleBinHasItems;
 
 		public List<string> PinnedFolders { get; set; } = [];
 
@@ -275,19 +273,11 @@ namespace Files.App.Data.Models
 			if (Interlocked.Exchange(ref isWatchingRecycleBin, 1) == 1)
 				return;
 
-			storageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
-			recycleBinHasItems = storageTrashBinService.HasItems();
-			storageTrashBinService.StateChanged += StorageTrashBinService_StateChanged;
+			Ioc.Default.GetRequiredService<IStorageTrashBinService>().HasItemsChanged += StorageTrashBinService_HasItemsChanged;
 		}
 
-		private async void StorageTrashBinService_StateChanged(object? sender, EventArgs e)
+		private async void StorageTrashBinService_HasItemsChanged(object? sender, EventArgs e)
 		{
-			var hasItems = storageTrashBinService?.HasItems() ?? false;
-			if (hasItems == recycleBinHasItems)
-				return;
-
-			recycleBinHasItems = hasItems;
-
 			RecycleBinLocationItem? recycleBinItem;
 			lock (_PinnedFolderItems)
 				recycleBinItem = _PinnedFolderItems.OfType<RecycleBinLocationItem>().FirstOrDefault();

@@ -27,8 +27,8 @@ namespace Files.App.Utils
 		{
 			if (name == ServerChangeNames.PinnedFolders)
 				await SafetyExtensions.IgnoreExceptions(Model.ReloadAsync, App.Logger);
-			else if (name.StartsWith(ServerChangeNames.FolderUpdatedPrefix, StringComparison.Ordinal))
-				await SafetyExtensions.IgnoreExceptions(() => Model.ReloadIconAsync(name[ServerChangeNames.FolderUpdatedPrefix.Length..]), App.Logger);
+			else if (ServerChangeNames.TryGetFolderUpdatedPath(name, out var path))
+				await SafetyExtensions.IgnoreExceptions(() => Model.ReloadIconAsync(path), App.Logger);
 		}
 
 		public async Task InitializeAsync()
