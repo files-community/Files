@@ -517,6 +517,18 @@ namespace Files.App.Utils
 			|| (itemDateCreated is not null && itemDateCreated != dateTimeFormatter.ToShortLabel(ItemDateCreatedReal))
 			|| (itemDateModified is not null && itemDateModified != dateTimeFormatter.ToShortLabel(ItemDateModifiedReal));
 
+		/// <summary>
+		/// Gets whether the shown relative date labels were already fixed dates at the specified time, so they can't change anymore.
+		/// </summary>
+		public virtual bool AreDateLabelsFinal(DateTimeOffset since)
+			=> IsDateLabelFinal(itemDateAccessed, ItemDateAccessedReal, since)
+			&& IsDateLabelFinal(itemDateCreated, ItemDateCreatedReal, since)
+			&& IsDateLabelFinal(itemDateModified, ItemDateModifiedReal, since);
+
+		// Mirrors ApplicationDateTimeFormatter: dates out of range or a week old or more are shown without a relative part
+		protected static bool IsDateLabelFinal(string? label, DateTimeOffset date, DateTimeOffset since)
+			=> label is null || date.Year is <= 1601 or >= 9999 || (since - date).TotalDays >= 7;
+
 		public virtual void UpdateReal()
 		{
 			if (itemDateAccessed is not null)
@@ -566,6 +578,9 @@ namespace Files.App.Utils
 
 		public override bool IsRealChanges => base.IsRealChanges
 			|| ItemDateDeleted != dateTimeFormatter.ToShortLabel(ItemDateDeletedReal);
+
+		public override bool AreDateLabelsFinal(DateTimeOffset since)
+			=> base.AreDateLabelsFinal(since) && IsDateLabelFinal(ItemDateDeleted, ItemDateDeletedReal, since);
 
 		public override void UpdateReal()
 		{
@@ -775,6 +790,9 @@ namespace Files.App.Utils
 
 		public override bool IsRealChanges => base.IsRealChanges
 			|| GitLastCommitDateHumanized != CreateGitLastCommitDateHumanized(GitLastCommitDate);
+
+		public override bool AreDateLabelsFinal(DateTimeOffset since)
+			=> base.AreDateLabelsFinal(since) && (GitLastCommitDate is not { } date || IsDateLabelFinal(GitLastCommitDateHumanized, date, since));
 
 		public override void UpdateReal()
 		{
