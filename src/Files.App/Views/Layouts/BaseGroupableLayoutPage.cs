@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using CommunityToolkit.WinUI;
@@ -431,10 +431,54 @@ namespace Files.App.Views.Layouts
 			return element as SelectorItem;
 		}
 
+		private PointerEventHandler? renameWheelHandler;
+
+		[DynamicWindowsRuntimeCast(typeof(ScrollViewer))]
+		[DynamicWindowsRuntimeCast(typeof(ScrollBar))]
 		protected void WatchRenameContainer()
 		{
 			ListViewBase.ContainerContentChanging -= ListViewBase_RenameContainerContentChanging;
 			ListViewBase.ContainerContentChanging += ListViewBase_RenameContainerContentChanging;
+
+			// Scrolling the list commits the rename, as in File Explorer
+			renameWheelHandler ??= ListViewBase_RenamePointerWheelChanged;
+			ListViewBase.RemoveHandler(PointerWheelChangedEvent, renameWheelHandler);
+			ListViewBase.AddHandler(PointerWheelChangedEvent, renameWheelHandler, true);
+
+			if (ListViewBase.FindDescendant<ScrollViewer>() is not { } scrollViewer)
+				return;
+
+			scrollViewer.DirectManipulationStarted -= RenameScrollViewer_DirectManipulationStarted;
+			scrollViewer.DirectManipulationStarted += RenameScrollViewer_DirectManipulationStarted;
+			foreach (var scrollBar in scrollViewer.FindDescendants().OfType<ScrollBar>())
+			{
+				scrollBar.Scroll -= RenameScrollBar_Scroll;
+				scrollBar.Scroll += RenameScrollBar_Scroll;
+			}
+		}
+
+		private void ListViewBase_RenamePointerWheelChanged(object sender, PointerRoutedEventArgs e)
+		{
+			// Ctrl+wheel changes the layout size instead of scrolling
+			if (!e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control))
+				CommitRenameOnScroll();
+		}
+
+		private void RenameScrollViewer_DirectManipulationStarted(object? sender, object e) => CommitRenameOnScroll();
+
+		private void RenameScrollBar_Scroll(object sender, ScrollEventArgs e) => CommitRenameOnScroll();
+
+		[DynamicWindowsRuntimeCast(typeof(ScrollViewer))]
+		private async void CommitRenameOnScroll()
+		{
+			if (!IsRenamingItem || IsRenameRestartPending || renameTextBox is not { } textBox)
+				return;
+
+			if (ListViewBase.FindDescendant<ScrollViewer>() is not { } scrollViewer || (scrollViewer.ScrollableHeight <= 0 && scrollViewer.ScrollableWidth <= 0))
+				return;
+
+			textBox.LostFocus -= RenameTextBox_LostFocus;
+			await CommitRenameAsync(textBox);
 		}
 
 		// Cancels the rename when its row is recycled or reused for another item, e.g. after the renamed item is deleted
@@ -446,9 +490,44 @@ namespace Files.App.Views.Layouts
 				FindRenameContainer(renameTextBox) != args.ItemContainer)
 				return;
 
+			var renamingItem = RenamingItem;
+			var keepRename = args.InRecycleQueue &&
+				renamingItem is not null &&
+				(ParentShellPageInstance?.ShellViewModel?.FilesAndFolders.Contains(renamingItem) ?? false);
+
+			// A list reset (e.g. a burst of external changes) recycles every row; keep the rename going on the item's new row
+			var text = renameTextBox.Text;
+			var selectionStart = renameTextBox.SelectionStart;
+			var selectionLength = renameTextBox.SelectionLength;
+
+			// Keeps watcher selection requests from moving the selection while the rename is restarted
+			IsRenameRestartPending = keepRename;
+
 			renameTextBox.LostFocus -= RenameTextBox_LostFocus;
 			renameTextBox.Text = OldItemName;
 			EndRename(renameTextBox);
+
+			if (keepRename)
+				DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => RestartRename(renamingItem!, text, selectionStart, selectionLength));
+		}
+
+		private void RestartRename(ListedItem item, string text, int selectionStart, int selectionLength)
+		{
+			IsRenameRestartPending = false;
+
+			if (IsRenamingItem || !(ParentShellPageInstance?.ShellViewModel?.FilesAndFolders.Contains(item) ?? false))
+				return;
+
+			ItemManipulationModel.SetSelectedItem(item);
+			ListViewBase.ScrollIntoView(item);
+			ListViewBase.UpdateLayout();
+			StartRenameItem();
+
+			if (!IsRenamingItem || RenamingItem != item || renameTextBox is null)
+				return;
+
+			renameTextBox.Text = text;
+			renameTextBox.Select(selectionStart, selectionLength);
 		}
 
 		protected virtual async Task CommitRenameAsync(TextBox textBox)

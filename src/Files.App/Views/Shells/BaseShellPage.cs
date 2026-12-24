@@ -271,6 +271,11 @@ namespace Files.App.Views.Shells
 			var contentPage = ContentPage
 				?? throw new InvalidOperationException("The content page is not available for selection.");
 
+			// Selecting the new item can scroll the renaming row away and recycle it, which cancels the rename;
+			// also skip it while a rename is being restarted after a list reset
+			if (contentPage.IsRenamingItem || contentPage.IsRenameRestartPending)
+				return;
+
 			// Raised by the directory watcher, which can fire while the user is typing in the
 			// omnibar - don't yank focus in that case (the omnibar's TryCancel doesn't help here
 			// because FocusFileList -> ListViewItem.Focus uses FocusState.Keyboard).
