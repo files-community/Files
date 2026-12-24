@@ -11,6 +11,86 @@ namespace Files.App.Helpers
 			return new NaturalComparer(StringComparison.CurrentCultureIgnoreCase);
 		}
 
+		// Below this many names, building the character table costs more than the comparisons it saves
+		private const int MinNamesForCharacterRanks = 1000;
+
+		// Ranks fit in a byte, with 0 left for characters without one
+		private const int MaxDistinctCharactersForRanks = byte.MaxValue;
+
+		/// <summary>
+		/// Gets the same comparer as <see cref="GetForProcessor()"/>, prepared for sorting the specified names.
+		/// </summary>
+		/// <remarks>
+		/// For large sorts, ranks every character used by the names once, so comparing names doesn't call the culture
+		/// comparison for each differing character. Results are identical: the ranks are only used when they agree with
+		/// the culture comparison for every pair of these characters. The ranks use the current culture, so sort on the
+		/// thread that gets the comparer.
+		/// </remarks>
+		public static IComparer<object?> GetForProcessor(int count, IEnumerable<string?> names)
+		{
+			const StringComparison stringComparison = StringComparison.CurrentCultureIgnoreCase;
+
+			return new NaturalComparer(stringComparison, count >= MinNamesForCharacterRanks ? GetCharacterRanks(count, names, stringComparison) : null);
+		}
+
+		private static byte[]? GetCharacterRanks(int count, IEnumerable<string?> names, StringComparison stringComparison)
+		{
+			// 64 KB keeps the table off the large object heap; it first marks the characters in use
+			var ranks = new byte[char.MaxValue + 1];
+			var characters = new List<char>();
+			foreach (var name in names)
+			{
+				if (name is null)
+					continue;
+
+				foreach (var c in name)
+				{
+					if (ranks[c] != 0)
+						continue;
+
+					ranks[c] = 1;
+					characters.Add(c);
+
+					// The pairwise check below must cost less than the comparisons it saves
+					if (characters.Count > MaxDistinctCharactersForRanks || (long)characters.Count * (characters.Count - 1) / 2 > count)
+						return null;
+				}
+			}
+
+			var texts = characters.Select(c => c.ToString()).ToArray();
+			var order = Enumerable.Range(0, texts.Length).ToArray();
+			try
+			{
+				Array.Sort(order, (a, b) => string.Compare(texts[a], texts[b], stringComparison));
+			}
+			catch (InvalidOperationException)
+			{
+				// An inconsistent culture order can't be ranked
+				return null;
+			}
+
+			// Characters the culture treats as equal share a rank
+			byte rank = 0;
+			for (var i = 0; i < order.Length; i++)
+			{
+				if (i == 0 || string.Compare(texts[order[i - 1]], texts[order[i]], stringComparison) != 0)
+					rank++;
+
+				ranks[characters[order[i]]] = rank;
+			}
+
+			// Only use the ranks if they give the culture comparison's result for every pair
+			for (var i = 0; i < texts.Length; i++)
+			{
+				for (var j = i + 1; j < texts.Length; j++)
+				{
+					if (Math.Sign(string.Compare(texts[i], texts[j], stringComparison)) != Math.Sign(ranks[characters[i]] - ranks[characters[j]]))
+						return null;
+				}
+			}
+
+			return ranks;
+		}
 		/// <summary>
 		/// Provides functionality to compare and sort strings in a natural (human-readable) order.
 		/// </summary>
@@ -23,9 +103,13 @@ namespace Files.App.Helpers
 		{
 			private readonly StringComparison stringComparison;
 
-			public NaturalComparer(StringComparison stringComparison = StringComparison.Ordinal)
+			// Culture order of every character in the names being sorted, or null to ask the culture each time
+			private readonly byte[]? characterRanks;
+
+			public NaturalComparer(StringComparison stringComparison = StringComparison.Ordinal, byte[]? characterRanks = null)
 			{
 				this.stringComparison = stringComparison;
+				this.characterRanks = characterRanks;
 			}
 
 			public int Compare(object? x, object? y)
@@ -61,7 +145,7 @@ namespace Files.App.Helpers
 				return Compare(x.Span, y.Span, stringComparison);
 			}
 
-			public static int Compare(ReadOnlySpan<char> x, ReadOnlySpan<char> y, StringComparison stringComparison)
+			public int Compare(ReadOnlySpan<char> x, ReadOnlySpan<char> y, StringComparison stringComparison)
 			{
 				// Handle file extensions specially
 				int xExtPos = GetExtensionPosition(x);
@@ -85,7 +169,7 @@ namespace Files.App.Helpers
 				return CompareWithoutExtension(x, y, stringComparison);
 			}
 
-			private static int CompareWithoutExtension(ReadOnlySpan<char> x, ReadOnlySpan<char> y, StringComparison stringComparison)
+			private int CompareWithoutExtension(ReadOnlySpan<char> x, ReadOnlySpan<char> y, StringComparison stringComparison)
 			{
 				var length = Math.Min(x.Length, y.Length);
 
@@ -121,7 +205,9 @@ namespace Files.App.Helpers
 					if (IsCjk(x[i]) != IsCjk(y[i]))
 						return IsCjk(x[i]) ? 1 : -1;
 
-					var charCompareResult = x.Slice(i, 1).CompareTo(y.Slice(i, 1), stringComparison);
+					var charCompareResult = characterRanks is { } ranks && ranks[x[i]] != 0 && ranks[y[i]] != 0
+						? ranks[x[i]] - ranks[y[i]]
+						: x.Slice(i, 1).CompareTo(y.Slice(i, 1), stringComparison);
 					if (charCompareResult != 0) return charCompareResult;
 				}
 

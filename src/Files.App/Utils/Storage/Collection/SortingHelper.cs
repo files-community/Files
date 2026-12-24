@@ -41,7 +41,7 @@ namespace Files.App.Utils.Storage
 
 				orderFunc = item => item.FileTags is { Length: > 0 } uids ? uids.Min(uid => tagOrder.GetValueOrDefault(uid, int.MaxValue)) : null;
 			}
-			var naturalStringComparer = NaturalStringComparer.GetForProcessor();
+			var naturalStringComparer = NaturalStringComparer.GetForProcessor(filesAndFolders.Count, filesAndFolders.Select(x => x.Name));
 
 			// Function to prioritize folders (if sortFilesFirst is false) or files (if sortFilesFirst is true)
 			bool PrioritizeFilesOrFolders(ListedItem listedItem)
