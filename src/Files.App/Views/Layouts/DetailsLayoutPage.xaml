@@ -765,7 +765,10 @@
 					<!--  ListView Item Displaying Style  -->
 					<ListView.ItemsPanel>
 						<ItemsPanelTemplate>
-							<ItemsStackPanel AreStickyGroupHeadersEnabled="False" Orientation="Vertical" />
+							<ItemsStackPanel
+								AreStickyGroupHeadersEnabled="False"
+								CacheLength="2"
+								Orientation="Vertical" />
 						</ItemsPanelTemplate>
 					</ListView.ItemsPanel>
 

@@ -178,6 +178,11 @@ namespace Files.App.ViewModels
 		private static BitmapImage? shieldIcon;
 
 		private CancellationTokenSource addFilesCTS;
+		// Cancelled when the folder is left, even after loading has finished
+		private CancellationTokenSource folderSizesCTS = new();
+		private static readonly TimeSpan SizeChangesFlushDelay = TimeSpan.FromMilliseconds(100);
+		private readonly ConcurrentQueue<Services.SizeProvider.SizeChangedEventArgs> pendingSizeChanges = new();
+		private int isSizeChangesFlushScheduled;
 		private CancellationTokenSource semaphoreCTS;
 		private CancellationTokenSource loadPropsCTS;
 		private CancellationTokenSource watcherCTS;
@@ -835,13 +840,16 @@ namespace Files.App.ViewModels
 		public async Task CalculateFolderSizeAsync(ListedItem item, CancellationToken cancellationToken = default)
 		{
 			item.IsCalculatingSize = true;
-			var updateTask = Task.Run(() => folderSizeProvider.UpdateAsync(item.ItemPath!, cancellationToken));
+			var updateTask = Task.Run(() => folderSizeProvider.UpdateAsync(item.ItemPath!, cancellationToken, isUserRequested: true));
 
 			try
 			{
 				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
 					item.ShowCalculatingText = true;
 				await updateTask;
+
+				// The final size may still be waiting in the batch, so it is shown before the row stops calculating
+				await ApplySizeChangesAsync();
 			}
 			finally
 			{
@@ -850,7 +858,22 @@ namespace Files.App.ViewModels
 			}
 		}
 
-		private async void FolderSizeProvider_SizeChanged(object? sender, Services.SizeProvider.SizeChangedEventArgs e)
+		private void FolderSizeProvider_SizeChanged(object? sender, Services.SizeProvider.SizeChangedEventArgs e)
+		{
+			pendingSizeChanges.Enqueue(e);
+			if (Interlocked.Exchange(ref isSizeChangesFlushScheduled, 1) is 0)
+				_ = FlushSizeChangesAsync();
+		}
+
+		// Applies the size results that arrived in the last moment in one UI update instead of one per folder
+		private async Task FlushSizeChangesAsync()
+		{
+			await Task.Delay(SizeChangesFlushDelay);
+			Volatile.Write(ref isSizeChangesFlushScheduled, 0);
+			await ApplySizeChangesAsync();
+		}
+
+		private async Task ApplySizeChangesAsync()
 		{
 			try
 			{
@@ -863,16 +886,33 @@ namespace Files.App.ViewModels
 
 			try
 			{
-				var matchingItem = filesAndFolders.ToList().FirstOrDefault(x => x.ItemPath == e.Path);
-				if (matchingItem is not null && (e.ValueState is not SizeChangedValueState.Intermediate || (long)e.NewSize > matchingItem.FileSizeBytes))
+				var changes = new List<Services.SizeProvider.SizeChangedEventArgs>();
+				while (pendingSizeChanges.TryDequeue(out var change))
+					changes.Add(change);
+
+				var paths = changes.Select(x => x.Path).ToHashSet();
+				var matchingItems = new Dictionary<string, ListedItem>();
+				foreach (var item in filesAndFolders.ToList())
+					if (item.ItemPath is not null && paths.Contains(item.ItemPath))
+						matchingItems.TryAdd(item.ItemPath, item);
+
+				if (matchingItems.Count is 0)
+					return;
+
+				await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 				{
-					await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+					var isUpdated = false;
+					foreach (var e in changes)
 					{
+						if (!matchingItems.TryGetValue(e.Path, out var matchingItem))
+							continue;
+
 						if (e.ValueState is SizeChangedValueState.None)
 						{
 							matchingItem.FileSizeBytes = 0;
 							matchingItem.IsCalculatingSize = true;
 							matchingItem.ShowCalculatingText = true;
+							isUpdated = true;
 						}
 						else if (e.ValueState is SizeChangedValueState.Final || (long)e.NewSize > matchingItem.FileSizeBytes)
 						{
@@ -883,12 +923,14 @@ namespace Files.App.ViewModels
 								matchingItem.ShowCalculatingText = false;
 								matchingItem.IsCalculatingSize = false;
 							}
+							isUpdated = true;
 						}
+					}
 
+					if (isUpdated)
 						DirectoryInfoUpdated?.Invoke(this, EventArgs.Empty);
-					},
-					Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
-				}
+				},
+				Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 			}
 			finally
 			{
@@ -954,6 +996,8 @@ namespace Files.App.ViewModels
 			CloseWatcher();
 			CancelNetworkAvailabilityUpdate();
 			IsNetworkDiscoveryInfoBarOpen = false;
+			folderSizesCTS.Cancel();
+			folderSizesCTS = new CancellationTokenSource();
 			if (IsLoadingItems)
 			{
 				IsLoadingCancelled = true;
@@ -1503,6 +1547,44 @@ namespace Files.App.ViewModels
 			set => isLoadingItems = value;
 		}
 
+		private int displayNameReorderRequested;
+		private int displayNameReorderRunning;
+
+		private async Task ReorderAfterDisplayNameChangeAsync()
+		{
+			Volatile.Write(ref displayNameReorderRequested, 1);
+
+			while (Interlocked.CompareExchange(ref displayNameReorderRunning, 1, 0) == 0)
+			{
+				try
+				{
+					while (Interlocked.Exchange(ref displayNameReorderRequested, 0) == 1)
+					{
+						if (folderSettings.DirectorySortOption != SortOption.Name || isLoadingItems)
+							continue;
+
+						try
+						{
+							await OrderFilesAndFoldersAsync();
+							await ApplyFilesAndFoldersChangesAsync();
+						}
+						catch (Exception ex) when (ex is not OperationCanceledException)
+						{
+							// Requests from other rows were coalesced into this run, so a failure must not end it or fail this row's load
+							App.Logger.LogWarning(ex, ex.Message);
+						}
+					}
+				}
+				finally
+				{
+					Volatile.Write(ref displayNameReorderRunning, 0);
+				}
+
+				if (Volatile.Read(ref displayNameReorderRequested) == 0)
+					return;
+			}
+		}
+
 		private async Task<BitmapImage?> GetShieldIcon()
 		{
 			shieldIcon ??= await UIHelpers.GetShieldIconResource();
@@ -1830,12 +1912,12 @@ namespace Files.App.ViewModels
 					BaseStorageFile? matchingStorageFile = null;
 					if (item.Key is not null && FilesAndFolders.IsGrouped && FilesAndFolders.GetExtendedGroupHeaderInfo is not null)
 					{
-						gp = FilesAndFolders.GroupedCollection?.ToList().FirstOrDefault(x => x.Model.Key == item.Key);
+						gp = FilesAndFolders.GroupedCollection?.Find(x => x.Model.Key == item.Key);
 						loadGroupHeaderInfo = gp is not null && !gp.Model.Initialized && gp.GetExtendedGroupHeaderInfo is not null;
 					}
 
 					token.ThrowIfCancellationRequested();
-					await LoadThumbnailAsync(item, token);
+					await Task.Run(() => LoadThumbnailAsync(item, token));
 
 					var isItemNetwork = await DriveHelpers.IsNetworkStorageItemAsync(item.GetRequiredPath());
 
@@ -1948,11 +2030,7 @@ namespace Files.App.ViewModels
 										item.ItemNameRaw = displayName;
 									});
 									await fileListCache.AddDisplayName(item.GetRequiredPath(), displayName);
-									if (folderSettings.DirectorySortOption == SortOption.Name && !isLoadingItems)
-									{
-										await OrderFilesAndFoldersAsync();
-										await ApplyFilesAndFoldersChangesAsync();
-									}
+									await ReorderAfterDisplayNameChangeAsync();
 								}
 
 								token.ThrowIfCancellationRequested();
@@ -1963,13 +2041,24 @@ namespace Files.App.ViewModels
 								(ulong Capacity, ulong FreeSpace)? driveSpace = null;
 								await Task.Run(async () =>
 								{
-									// A network share is never a cloud placeholder root, so skip that round-trip
-									syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFolder);
-									fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFolder);
-									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
+									var combinedProperties = isItemNetwork ? null : await TryRetrieveFolderRowPropertiesAsync(matchingStorageFolder);
+									if (combinedProperties is not null)
+									{
+										syncStatus = GetFolderSyncStatus(combinedProperties);
+										fileFRN = (ulong?)combinedProperties["System.FileFRN"];
+										extraProperties = new FilesystemResult<IDictionary<string, object>>(combinedProperties, FileSystemStatusCode.Success);
+									}
+									else
+									{
+										// A network share is never a cloud placeholder root, so skip that round-trip
+										syncStatus = isItemNetwork ? CloudDriveSyncStatus.Unknown : await CheckCloudDriveSyncStatusAsync(matchingStorageFolder);
+										fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFolder);
 
-									// Folder extended properties only carry drive storage details, irrelevant on a network subfolder
-									extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
+										// Folder extended properties only carry drive storage details, irrelevant on a network subfolder
+										extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
+									}
+
+									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
 
 									// Drive Storage Details
 									if (extraProperties?.Result is { } properties &&
@@ -2762,9 +2851,10 @@ namespace Files.App.ViewModels
 					// Resolved while the folder is listed
 					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
 
+					var folderSizesToken = folderSizesCTS.Token;
 					await Task.Run(async () =>
 					{
-						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), intermediateAction: async (intermediateList) =>
+						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), folderSizesToken: folderSizesToken, intermediateAction: async (intermediateList) =>
 						{
 							filesAndFolders.AddRange(intermediateList);
 
@@ -2825,6 +2915,7 @@ namespace Files.App.ViewModels
 
 			try
 			{
+				var folderSizesToken = folderSizesCTS.Token;
 				await Task.Run(async () =>
 				{
 					List<ListedItem> finalList = await UniversalStorageEnumerator.ListEntries(
@@ -2842,7 +2933,8 @@ namespace Files.App.ViewModels
 								await OrderFilesAndFoldersAsync();
 
 							await ApplyFilesAndFoldersChangesAsync();
-						});
+						},
+						folderSizesToken: folderSizesToken);
 
 					filesAndFolders.AddRange(finalList);
 
@@ -2965,19 +3057,45 @@ namespace Files.App.ViewModels
 			}
 			else if (item is BaseStorageFolder folder && folder.Properties is not null)
 			{
-				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus", "System.FileOfflineAvailabilityStatus"]).AsTask());
+				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderSyncStatusProperties).AsTask());
 				if (extraProperties)
 				{
 					var properties = extraProperties.Result
 						?? throw new InvalidOperationException("A successful folder-property lookup did not return properties.");
-					syncStatus = (int?)(uint?)properties["System.FileOfflineAvailabilityStatus"];
-
-					// If no FileOfflineAvailabilityStatus, check FilePlaceholderStatus
-					syncStatus ??= (int?)(uint?)properties["System.FilePlaceholderStatus"];
+					return GetFolderSyncStatus(properties);
 				}
 			}
 
 			return ToCloudDriveSyncStatus(syncStatus);
+		}
+
+		private static readonly string[] FolderSyncStatusProperties = ["System.FilePlaceholderStatus", "System.FileOfflineAvailabilityStatus"];
+		private static readonly string[] FolderStorageProperties = ["System.FreeSpace", "System.Capacity", "System.SFGAOFlags"];
+		private static readonly string[] FolderRowProperties = [.. FolderSyncStatusProperties, .. FolderStorageProperties, "System.FileFRN"];
+
+		private static CloudDriveSyncStatus GetFolderSyncStatus(IDictionary<string, object> properties)
+		{
+			var syncStatus = (int?)(uint?)properties["System.FileOfflineAvailabilityStatus"];
+
+			// If no FileOfflineAvailabilityStatus, check FilePlaceholderStatus
+			syncStatus ??= (int?)(uint?)properties["System.FilePlaceholderStatus"];
+
+			return ToCloudDriveSyncStatus(syncStatus);
+		}
+
+		private static async Task<IDictionary<string, object>?> TryRetrieveFolderRowPropertiesAsync(BaseStorageFolder folder)
+		{
+			if (folder.Properties is null)
+				return null;
+
+			try
+			{
+				return await folder.Properties.RetrievePropertiesAsync(FolderRowProperties);
+			}
+			catch (Exception)
+			{
+				return null;
+			}
 		}
 
 		private static CloudDriveSyncStatus ToCloudDriveSyncStatus(int? syncStatus)
@@ -2994,7 +3112,7 @@ namespace Files.App.ViewModels
 				return await FilesystemTasks.Wrap(() => file.Properties.RetrievePropertiesAsync((string[])["System.Image.Dimensions", "System.Media.Duration", "System.FileVersion"]).AsTask());
 
 			else if (matchingStorageItem is BaseStorageFolder folder && folder.Properties != null)
-				return await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync((string[])["System.FreeSpace", "System.Capacity", "System.SFGAOFlags"]).AsTask());
+				return await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderStorageProperties).AsTask());
 
 			return null;
 		}

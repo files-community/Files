@@ -28,8 +28,8 @@ namespace Files.App.Services
 		public async Task ClearAsync()
 			=> await provider.ClearAsync();
 
-		public Task UpdateAsync(string path, CancellationToken cancellationToken)
-			=> provider.UpdateAsync(path, cancellationToken);
+		public Task UpdateAsync(string path, CancellationToken cancellationToken, bool isUserRequested = false)
+			=> provider.UpdateAsync(path, cancellationToken, isUserRequested);
 
 		public bool TryGetSize(string path, out ulong size)
 			=> provider.TryGetSize(path, out size);

@@ -456,3 +456,5 @@ SHCOLSTATE
 SHELLDETAILS
 StrRetToBuf
 CoInternetCreateSecurityManager
+SetThreadPriority
+GetCurrentThread
