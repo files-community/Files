@@ -264,7 +264,6 @@
 				<Grid
 					x:Name="FilesRootGrid"
 					Width="260"
-					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
 					Padding="12,0,12,0"
 					HorizontalAlignment="Stretch"
 					VerticalAlignment="Center"
@@ -286,8 +285,6 @@
 						<!--  Thumbnail  -->
 						<Grid
 							x:Name="IconBox"
-							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
-							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
 							HorizontalAlignment="Center"
 							VerticalAlignment="Center"
 							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"

@@ -214,6 +214,7 @@ namespace Files.App.Views.Layouts
 			var primaryId = (ColumnOrder as DetailsLayoutColumnOrder)?.GetPrimaryId();
 			var children = Children;
 			_primaryCellChildCount = children.Count;
+			ApplyTemplateCellLayout();
 			foreach (var child in children)
 			{
 				if (child is not FrameworkElement cell || DetailsLayoutColumnExtensions.GetId(cell) is not { } id || id == DetailsLayoutColumnIds.Icon)
@@ -236,6 +237,54 @@ namespace Files.App.Views.Layouts
 						if (element is TextBlock cellText)
 							SetTextStyle(cellText, style);
 					}
+				}
+			}
+		}
+
+		/// <summary>
+		/// Shows or hides the template cells with their columns and sizes the icon box, so that rows don't each
+		/// need bindings to the page. Runs whenever the column order or layout changes and when cells are added.
+		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		[DynamicWindowsRuntimeCast(typeof(Panel))]
+		private void ApplyTemplateCellLayout()
+		{
+			if ((ColumnOrder as DetailsLayoutColumnOrder)?.Columns is not { } columns)
+				return;
+
+			foreach (var child in Children)
+			{
+				if (child is not FrameworkElement cell || DetailsLayoutColumnExtensions.GetId(cell) is not { } id)
+					continue;
+
+				switch (id)
+				{
+					case DetailsLayoutColumnIds.Icon:
+						if (cell is Panel iconCell)
+						{
+							var iconBoxSize = columns.IconColumn.LengthPixels;
+							foreach (var element in iconCell.Children)
+							{
+								if (element is FrameworkElement { Name: "IconBox" } iconBox)
+								{
+									if (iconBox.Width != iconBoxSize)
+										iconBox.Width = iconBoxSize;
+									if (iconBox.Height != iconBoxSize)
+										iconBox.Height = iconBoxSize;
+									break;
+								}
+							}
+						}
+						break;
+
+					case DetailsLayoutColumnIds.GitStatus:
+					case DetailsLayoutColumnIds.Tag:
+					case DetailsLayoutColumnIds.Size:
+					case DetailsLayoutColumnIds.Status:
+						var visibility = columns.FindColumn(id)?.Visibility ?? Visibility.Visible;
+						if (cell.Visibility != visibility)
+							cell.Visibility = visibility;
+						break;
 				}
 			}
 		}

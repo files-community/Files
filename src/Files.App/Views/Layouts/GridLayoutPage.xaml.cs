@@ -284,6 +284,7 @@ namespace Files.App.Views.Layouts
 			{
 				NotifyPropertyChanged(nameof(RowHeightListView));
 				NotifyPropertyChanged(nameof(IconBoxSizeListView));
+				ApplyListRowSizes();
 
 				// Update the container style to match the item size
 				SetItemContainerStyle();
@@ -856,6 +857,43 @@ namespace Files.App.Views.Layouts
 				args.ItemContainer = new GridViewItem();
 		}
 
+		/// <summary>
+		/// Sizes a List View row and its icon box, so that rows don't each need bindings to the page.
+		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(UserControl))]
+		[DynamicWindowsRuntimeCast(typeof(Grid))]
+		private void ApplyListRowSize(SelectorItem container)
+		{
+			if (container.ContentTemplateRoot is not UserControl { Content: Grid { Name: "FilesRootGrid" } rowGrid })
+				return;
+
+			double rowHeight = RowHeightListView;
+			if (rowGrid.Height != rowHeight)
+				rowGrid.Height = rowHeight;
+
+			if (rowGrid.FindName("IconBox") is Grid iconBox)
+			{
+				double iconBoxSize = IconBoxSizeListView;
+				if (iconBox.Width != iconBoxSize)
+					iconBox.Width = iconBoxSize;
+				if (iconBox.Height != iconBoxSize)
+					iconBox.Height = iconBoxSize;
+			}
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		private void ApplyListRowSizes()
+		{
+			if (FileList.ItemsPanelRoot is not { } panel)
+				return;
+
+			foreach (var child in panel.Children)
+			{
+				if (child is SelectorItem container)
+					ApplyListRowSize(container);
+			}
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -873,6 +911,7 @@ namespace Files.App.Views.Layouts
 				return;
 
 			SetCheckboxSelectionState(args.Item, args.ItemContainer as GridViewItem);
+			ApplyListRowSize(args.ItemContainer);
 
 			selectionCheckbox.PointerEntered += SelectionCheckbox_PointerEntered;
 			selectionCheckbox.PointerExited += SelectionCheckbox_PointerExited;
