@@ -25,6 +25,8 @@ namespace Files.App.Views.Shells
 		private (StatusBarViewModel?, int, int, StatusBarItemCountFormat) _lastStatusBarItemCountState;
 
 		private Task _gitFetch = Task.CompletedTask;
+		private bool _gitRefreshPending;
+		private bool _gitRefreshRunning;
 
 		private CancellationTokenSource _gitFetchToken = new CancellationTokenSource();
 
@@ -219,6 +221,7 @@ namespace Files.App.Views.Shells
 			PreviewKeyDown += ShellPage_PreviewKeyDown;
 
 			GitHelpers.GitFetchCompleted += FilesystemViewModel_GitDirectoryUpdated;
+			GitHelpers.IsExecutingGitActionChanged += GitHelpers_IsExecutingGitActionChanged;
 
 			userSettingsService.AppearanceSettingsService.PropertyChanged += AppearanceSettingsService_PropertyChanged;
 
@@ -279,27 +282,19 @@ namespace Files.App.Views.Shells
 			contentPage.ItemManipulationModel.SetSelectedItems(e);
 		}
 
-		protected async void FilesystemViewModel_DirectoryInfoUpdated(object? sender, EventArgs e)
+		protected void FilesystemViewModel_DirectoryInfoUpdated(object? sender, EventArgs e)
 		{
-			if (ContentPage is null)
+			if (ContentPage is not { } contentPage || isDisposed)
 				return;
 
 			var shellViewModel = this.GetRequiredShellViewModel();
 
-			BranchItem? headBranch = InstanceViewModel.IsGitRepository
-					? await GitHelpers.GetRepositoryHead(InstanceViewModel.GitRepositoryPath)
-					: null;
-
-			shellViewModel = this.GetRequiredShellViewModel();
-
-			if (InstanceViewModel.GitRepositoryPath != shellViewModel.GitDirectory)
+			if (InstanceViewModel.GitRepositoryPath != shellViewModel.GitDirectory ||
+				InstanceViewModel.IsGitRepository != shellViewModel.IsValidGitDirectory)
 			{
 				InstanceViewModel.GitRepositoryPath = shellViewModel.GitDirectory;
 				InstanceViewModel.IsGitRepository = shellViewModel.IsValidGitDirectory;
-
-				InstanceViewModel.GitBranchName = headBranch is not null
-					? headBranch.Name
-					: string.Empty;
+				InstanceViewModel.GitBranchName = string.Empty;
 
 				var isGitFetchCanceled = false;
 				if (!_gitFetch.IsCompleted)
@@ -321,17 +316,7 @@ namespace Files.App.Views.Shells
 				}
 			}
 
-			var contentPage = ContentPage;
-			if (contentPage is null)
-				return;
-
-			if (!GitHelpers.IsExecutingGitAction)
-			{
-				contentPage.StatusBarViewModel.UpdateGitInfo(
-					InstanceViewModel.IsGitRepository,
-					InstanceViewModel.GitRepositoryPath,
-					headBranch);
-			}
+			FilesystemViewModel_GitDirectoryUpdated(sender, e);
 
 			var itemsCount = shellViewModel.FilesAndFolders.Count;
 			contentPage.InfoPaneViewModel.DirectoryItemCount = $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
@@ -356,23 +341,52 @@ namespace Files.App.Views.Shells
 				: $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
 		}
 
-		protected async void FilesystemViewModel_GitDirectoryUpdated(object? sender, EventArgs e)
+		private void GitHelpers_IsExecutingGitActionChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (GitHelpers.IsExecutingGitAction)
+			// Fetch completion can request the same refresh synchronously after the busy flag changes.
+			if (_gitRefreshPending && !GitHelpers.IsExecutingGitAction && !isDisposed)
+				DispatcherQueue.TryEnqueue(RefreshGitInfo);
+		}
+
+		protected void FilesystemViewModel_GitDirectoryUpdated(object? sender, EventArgs e)
+		{
+			_gitRefreshPending = true;
+			RefreshGitInfo();
+		}
+
+		private async void RefreshGitInfo()
+		{
+			if (_gitRefreshRunning)
 				return;
 
-			var head = InstanceViewModel.IsGitRepository
-				? await GitHelpers.GetRepositoryHead(InstanceViewModel.GitRepositoryPath)
-				: null;
+			_gitRefreshRunning = true;
+			try
+			{
+				while (_gitRefreshPending && !isDisposed && !GitHelpers.IsExecutingGitAction)
+				{
+					_gitRefreshPending = false;
+					var path = InstanceViewModel.GitRepositoryPath;
+					var isRepository = InstanceViewModel.IsGitRepository;
+					var head = isRepository ? await GitHelpers.GetRepositoryHead(path) : null;
 
-			InstanceViewModel.GitBranchName = head is not null
-				? head.Name
-				: string.Empty;
+					if (isDisposed || path != InstanceViewModel.GitRepositoryPath || isRepository != InstanceViewModel.IsGitRepository)
+						continue;
 
-			ContentPage?.StatusBarViewModel.UpdateGitInfo(
-				InstanceViewModel.IsGitRepository,
-				InstanceViewModel.GitRepositoryPath,
-				head);
+					if (GitHelpers.IsExecutingGitAction)
+					{
+						_gitRefreshPending = true;
+						return;
+					}
+
+					// Publish this result even if another notification queued a follow-up lookup.
+					InstanceViewModel.GitBranchName = head?.Name ?? string.Empty;
+					ContentPage?.StatusBarViewModel.UpdateGitInfo(isRepository, path, head);
+				}
+			}
+			finally
+			{
+				_gitRefreshRunning = false;
+			}
 		}
 
 		protected async void GitCheckout_Required(object? sender, string branchName)
@@ -389,13 +403,7 @@ namespace Files.App.Views.Shells
 			}
 			else
 			{
-				var contentPage = ContentPage
-					?? throw new InvalidOperationException("The content page is not available after Git checkout.");
-
-				contentPage.StatusBarViewModel.UpdateGitInfo(
-					InstanceViewModel.IsGitRepository,
-					InstanceViewModel.GitRepositoryPath,
-					await GitHelpers.GetRepositoryHead(InstanceViewModel.GitRepositoryPath));
+				FilesystemViewModel_GitDirectoryUpdated(sender, EventArgs.Empty);
 			}
 		}
 
@@ -984,6 +992,7 @@ namespace Files.App.Views.Shells
 			ItemDisplay.Content = null;
 
 			GitHelpers.GitFetchCompleted -= FilesystemViewModel_GitDirectoryUpdated;
+			GitHelpers.IsExecutingGitActionChanged -= GitHelpers_IsExecutingGitActionChanged;
 
 			App.AppModel.PropertyChanged -= AppModel_PropertyChanged;
 

@@ -43,11 +43,10 @@ namespace Files.App.ViewModels
 		private readonly SemaphoreSlim gitPropertiesSemaphore;
 		private readonly ConcurrentDictionary<IGitItem, byte> pendingGitLoads = new();
 		private readonly ConcurrentDictionary<string, CancellationTokenSource> thumbnailRetryDebounce;
-		private readonly ConcurrentQueue<(uint Action, string FileName)> operationQueue;
-		private readonly ConcurrentQueue<uint> gitChangesQueue;
+		private ConcurrentQueue<(uint Action, string FileName)>? watcherOperations;
 		private readonly ConcurrentDictionary<string, bool> itemLoadQueue;
-		private readonly AsyncManualResetEvent operationEvent;
-		private readonly AsyncManualResetEvent gitChangedEvent;
+		private AsyncManualResetEvent? watcherEvent;
+		private AsyncManualResetEvent? gitWatcherEvent;
 		private readonly DispatcherQueue dispatcherQueue;
 		private readonly string folderTypeTextLocalized = Strings.Folder.GetLocalizedResource();
 
@@ -753,16 +752,12 @@ namespace Files.App.ViewModels
 			folderSettings = folderSettingsViewModel;
 			filesAndFolders = [];
 			FilesAndFolders = [];
-			operationQueue = new ConcurrentQueue<(uint Action, string FileName)>();
-			gitChangesQueue = new ConcurrentQueue<uint>();
 			itemLoadQueue = new ConcurrentDictionary<string, bool>();
 			thumbnailRetryDebounce = new ConcurrentDictionary<string, CancellationTokenSource>();
 			addFilesCTS = new CancellationTokenSource();
 			semaphoreCTS = new CancellationTokenSource();
 			loadPropsCTS = new CancellationTokenSource();
 			watcherCTS = new CancellationTokenSource();
-			operationEvent = new AsyncManualResetEvent();
-			gitChangedEvent = new AsyncManualResetEvent();
 			enumFolderSemaphore = new SemaphoreSlim(1, 1);
 			getFileOrFolderSemaphore = new SemaphoreSlim(50);
 			bulkOperationSemaphore = new SemaphoreSlim(1, 1);
@@ -2619,6 +2614,10 @@ namespace Files.App.ViewModels
 			aProcessQueueAction = null;
 			gitProcessQueueAction = null;
 			watcherCTS?.Cancel();
+			// Old workers can still be completing a read when the next folder starts watching.
+			watcherOperations = null;
+			watcherEvent = null;
+			gitWatcherEvent = null;
 			watcherCTS = new CancellationTokenSource();
 		}
 
@@ -2683,18 +2682,8 @@ namespace Files.App.ViewModels
 			{
 				(hFile, findData, errorCode) = await Task.Run(() =>
 				{
-					WIN32_FIND_DATAW findDataTsk = default;
-					FindCloseSafeHandle hFileTsk;
-					unsafe
-					{
-						hFileTsk = PInvoke.FindFirstFileEx(
-							path + "\\*.*",
-							FINDEX_INFO_LEVELS.FindExInfoBasic,
-							&findDataTsk,
-							FINDEX_SEARCH_OPS.FindExSearchNameMatch,
-							FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH);
-					}
-					return (hFileTsk, findDataTsk, hFileTsk.IsInvalid ? Marshal.GetLastWin32Error() : 0);
+					var handle = FindFirstFileExWithData(path + "\\*.*", FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH, out var data);
+					return (handle, data, handle.IsInvalid ? Marshal.GetLastWin32Error() : 0);
 				})
 				.WithTimeoutAsync(TimeSpan.FromSeconds(5));
 			}
@@ -3202,10 +3191,112 @@ namespace Files.App.ViewModels
 			});
 		}
 
-		private void RefreshAfterWatcherFailure()
+		private static unsafe void RunDirectoryWatcher(
+			SafeFileHandle directory,
+			bool watchSubtree,
+			FILE_NOTIFY_CHANGE notifyFilters,
+			CancellationToken cancellationToken,
+			Action onStarted,
+			Action<ReadOnlySpan<byte>> onChanges)
 		{
-			if (!isDisposed)
-				_ = dispatcherQueue.EnqueueOrInvokeAsync(() => RefreshItems(null));
+			using var eventHandle = PInvoke.CreateEvent(null, true, false, null);
+			if (eventHandle.IsInvalid)
+				return;
+
+			using var registration = cancellationToken.Register(() => PInvoke.CancelIoEx(directory, null));
+			var buffer = new byte[4096];
+			var firstRead = true;
+			int retries = 0;
+
+			while (!cancellationToken.IsCancellationRequested)
+			{
+				var error = ReadDirectoryChanges(directory, eventHandle, buffer, watchSubtree, notifyFilters,
+					cancellationToken, out int bytesRead, firstRead || retries > 0 ? onStarted : null);
+
+				if (cancellationToken.IsCancellationRequested)
+					return;
+
+				if (error == WIN32_ERROR.ERROR_SUCCESS)
+				{
+					firstRead = false;
+					retries = 0;
+					onChanges(buffer.AsSpan(0, bytesRead));
+					continue;
+				}
+
+				// Retrying by reloading the folder would loop on shares without change notifications.
+				if (retries >= 2 || error is not (WIN32_ERROR.ERROR_NOTIFY_ENUM_DIR or WIN32_ERROR.ERROR_RETRY
+					or WIN32_ERROR.ERROR_BUSY or WIN32_ERROR.ERROR_NETWORK_BUSY or WIN32_ERROR.ERROR_SEM_TIMEOUT
+					or WIN32_ERROR.ERROR_TIMEOUT or WIN32_ERROR.ERROR_NO_SYSTEM_RESOURCES))
+				{
+					App.Logger.LogWarning("Directory watcher stopped with error {ErrorCode}.", error);
+					return;
+				}
+
+				if (cancellationToken.WaitHandle.WaitOne(250 << retries))
+					return;
+
+				retries++;
+			}
+		}
+
+		private static unsafe WIN32_ERROR ReadDirectoryChanges(
+			SafeFileHandle directory,
+			SafeFileHandle eventHandle,
+			byte[] buffer,
+			bool watchSubtree,
+			FILE_NOTIFY_CHANGE notifyFilters,
+			CancellationToken cancellationToken,
+			out int bytesRead,
+			Action? onReadStarted = null)
+		{
+			bytesRead = 0;
+
+			var overlapped = new NativeOverlapped { EventHandle = eventHandle.DangerousGetHandle() };
+
+			fixed (byte* pinnedBuffer = buffer)
+			{
+				if (!PInvoke.ReadDirectoryChanges(
+					(HANDLE)directory.DangerousGetHandle(),
+					pinnedBuffer,
+					(uint)buffer.Length,
+					watchSubtree,
+					notifyFilters,
+					null,
+					&overlapped,
+					null))
+					return (WIN32_ERROR)Marshal.GetLastPInvokeError();
+
+				bool completed;
+				uint bytesTransferred;
+				try
+				{
+					// Cancellation may have run just before the read was submitted.
+					if (cancellationToken.IsCancellationRequested)
+						PInvoke.CancelIoEx(directory, null);
+					else
+						onReadStarted?.Invoke();
+				}
+				catch
+				{
+					PInvoke.CancelIoEx(directory, null);
+					throw;
+				}
+				finally
+				{
+					// CancelIoEx only requests cancellation. Keep both the buffer and OVERLAPPED alive until completion.
+					completed = PInvoke.GetOverlappedResult(directory, in overlapped, out bytesTransferred, true);
+				}
+
+				if (!completed)
+					return (WIN32_ERROR)Marshal.GetLastPInvokeError();
+
+				if (bytesTransferred > (uint)buffer.Length)
+					return WIN32_ERROR.ERROR_INVALID_DATA;
+
+				bytesRead = (int)bytesTransferred;
+				return WIN32_ERROR.ERROR_SUCCESS;
+			}
 		}
 
 		private unsafe void WatchForDirectoryChanges(string path, CloudDriveSyncStatus syncStatus)
@@ -3220,28 +3311,22 @@ namespace Files.App.ViewModels
 			if (hWatchDir.IsInvalid)
 			{
 				hWatchDir.Dispose();
+				HasNoWatcher = true;
 				return;
 			}
 
 			var hasSyncStatus = syncStatus != CloudDriveSyncStatus.NotSynced && syncStatus != CloudDriveSyncStatus.Unknown;
 			var cancellationToken = watcherCTS.Token;
-			var watcherLock = new object();
+			var operationQueue = watcherOperations ??= new();
+			var operationEvent = watcherEvent ??= new();
+			aProcessQueueAction ??= Task.Run(() => ProcessOperationQueueAsync(operationQueue, operationEvent, cancellationToken, hasSyncStatus));
 
-			void CancelWatcher()
+			_ = Windows.System.Threading.ThreadPool.RunAsync(workItem =>
 			{
-				lock (watcherLock)
-				{
-					if (!hWatchDir.IsClosed)
-						PInvoke.CancelIoEx(hWatchDir, null);
-				}
-			}
+				using var directory = hWatchDir;
+				if (cancellationToken.IsCancellationRequested)
+					return;
 
-			aProcessQueueAction ??= Task.Run(() => ProcessOperationQueueAsync(cancellationToken, hasSyncStatus));
-
-			var aWatcherAction = Windows.System.Threading.ThreadPool.RunAsync((x) =>
-			{
-				var buff = new byte[4096];
-				var rand = Guid.NewGuid();
 				var notifyFilters = FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_SIZE;
 
 				if (hasSyncStatus)
@@ -3250,141 +3335,48 @@ namespace Files.App.ViewModels
 				if (UserSettingsService.FoldersSettingsService.AreAlternateStreamsVisible)
 					notifyFilters |= (FILE_NOTIFY_CHANGE)(Win32PInvoke.FILE_NOTIFY_CHANGE_STREAM_NAME | Win32PInvoke.FILE_NOTIFY_CHANGE_STREAM_SIZE | Win32PInvoke.FILE_NOTIFY_CHANGE_STREAM_WRITE);
 
-				var overlapped = new NativeOverlapped();
-				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
-				overlapped.EventHandle = eventHandle.DangerousGetHandle();
-				var isFirstRead = true;
-
-				try
+				void QueueLostChanges()
 				{
-					while (!cancellationToken.IsCancellationRequested)
-					{
-						uint bytesTransferred = 0;
-						var refreshAfterFailure = false;
-
-						// The buffer must remain pinned until the overlapped read completes.
-						fixed (byte* pinnedBuffer = buff)
-						{
-							if (cancellationToken.IsCancellationRequested)
-								break;
-
-							if (!PInvoke.ReadDirectoryChanges(
-								(HANDLE)hWatchDir.DangerousGetHandle(),
-								pinnedBuffer,
-								(uint)buff.Length,
-								false,
-								notifyFilters,
-								null,
-								&overlapped,
-								null))
-							{
-								if (!cancellationToken.IsCancellationRequested)
-									RefreshAfterWatcherFailure();
-								break;
-							}
-
-							if (cancellationToken.IsCancellationRequested)
-								CancelWatcher();
-							else if (isFirstRead)
-							{
-								// Changes made while the folder was loading raised no notification
-								QueueLostChanges(path);
-								isFirstRead = false;
-							}
-
-							Debug.WriteLine("waiting: {0}", rand);
-							if (!PInvoke.GetOverlappedResult(
-								hWatchDir,
-								in overlapped,
-								out bytesTransferred,
-								true))
-							{
-								if (!cancellationToken.IsCancellationRequested)
-								{
-									App.Logger.LogWarning("Directory watcher completion failed with error {ErrorCode}.", Marshal.GetLastWin32Error());
-									refreshAfterFailure = true;
-								}
-							}
-							else if (bytesTransferred > (uint)buff.Length)
-							{
-								refreshAfterFailure = !cancellationToken.IsCancellationRequested;
-							}
-							else
-								Debug.WriteLine("wait done: {0}", rand);
-						}
-
-						if (cancellationToken.IsCancellationRequested)
-							break;
-
-						if (refreshAfterFailure)
-						{
-							RefreshAfterWatcherFailure();
-							break;
-						}
-
-						// Nothing is returned when more changes occurred than the buffer can hold
-						if (bytesTransferred == 0)
-						{
-							QueueLostChanges(path);
-							continue;
-						}
-
-						foreach ((uint action, string fileName) in ParseDirectoryChanges(buff.AsSpan(0, (int)bytesTransferred)))
-						{
-							Debug.WriteLine("action: {0}", action);
-							operationQueue.Enqueue((action, Path.Combine(path, fileName)));
-						}
-
-						operationEvent.Set();
-						Debug.WriteLine("Task running...");
-					}
+					operationQueue.Enqueue((FILE_ACTION_LOST_CHANGES, path));
+					operationEvent.Set();
 				}
-				finally
-				{
-					operationQueue.Clear();
 
-					lock (watcherLock)
+				void QueueChanges(ReadOnlySpan<byte> buffer)
+				{
+					if (ParseDirectoryChanges(buffer) is not { } changes)
 					{
-						if (!hWatchDir.IsClosed)
-						{
-							PInvoke.CancelIoEx(hWatchDir, null);
-							hWatchDir.Dispose();
-						}
+						QueueLostChanges();
+						return;
 					}
 
-					Debug.WriteLine("aWatcherAction done: {0}", rand);
-				}
-			});
+					foreach ((uint action, string fileName) in changes)
+						operationQueue.Enqueue((action, Path.Combine(path, fileName)));
 
-			cancellationToken.Register(() =>
-			{
-				if (aWatcherAction is not null)
+					operationEvent.Set();
+				}
+
+				// Avoid a second listing on slow shares unless notifications were actually lost.
+				bool skipInitialCheck = DriveHelpers.IsNetworkPath(path);
+				RunDirectoryWatcher(directory, false, notifyFilters, cancellationToken, () =>
 				{
-					aWatcherAction?.Cancel();
+					if (!skipInitialCheck)
+						QueueLostChanges();
+					skipInitialCheck = false;
+				}, QueueChanges);
 
-					// Prevent duplicate execution of this block
-					aWatcherAction = null;
-
-					Debug.WriteLine("watcher canceled");
+				if (!cancellationToken.IsCancellationRequested)
+				{
+					_ = dispatcherQueue.EnqueueOrInvokeAsync(() =>
+					{
+						if (!isDisposed && !cancellationToken.IsCancellationRequested)
+							HasNoWatcher = true;
+					});
 				}
-
-				CancelWatcher();
 			});
 		}
 
 		// Not a system action, queued by the watcher for the changes it had no notification for
 		private const uint FILE_ACTION_LOST_CHANGES = 0xFFFFFFFE;
-
-		// Changes made while the folder was loading or that overflowed the watcher's buffer raise no notification
-		private void QueueLostChanges(string path)
-		{
-			// A slow share shouldn't be listed a second time
-			if (DriveHelpers.IsNetworkPath(path))
-				return;
-
-			operationQueue.Enqueue((FILE_ACTION_LOST_CHANGES, path));
-			operationEvent.Set();
-		}
 
 		// The watcher of a folder that was left can still queue changes
 		private bool IsShownFolder(string path)
@@ -3450,142 +3442,48 @@ namespace Files.App.ViewModels
 			}
 
 			var cancellationToken = watcherCTS.Token;
-			var watcherLock = new object();
+			var gitChangedEvent = gitWatcherEvent ??= new();
+			gitProcessQueueAction ??= Task.Run(() => ProcessGitChangesQueueAsync(gitChangedEvent, cancellationToken));
 
-			void CancelWatcher()
+			_ = Windows.System.Threading.ThreadPool.RunAsync(workItem =>
 			{
-				lock (watcherLock)
-				{
-					if (!hWatchDir.IsClosed)
-						PInvoke.CancelIoEx(hWatchDir, null);
-				}
-			}
-
-			gitProcessQueueAction ??= Task.Run(() => ProcessGitChangesQueueAsync(cancellationToken));
-
-			var gitWatcherAction = Windows.System.Threading.ThreadPool.RunAsync((x) =>
-			{
-				var buff = new byte[4096];
-				var rand = Guid.NewGuid();
+				using var directory = hWatchDir;
 				var notifyFilters = FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE.FILE_NOTIFY_CHANGE_CREATION;
 
-				var overlapped = new NativeOverlapped();
-				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
-				overlapped.EventHandle = eventHandle.DangerousGetHandle();
-
-				try
-				{
-					while (!cancellationToken.IsCancellationRequested)
-					{
-						uint bytesTransferred = 0;
-						var refreshAfterFailure = false;
-
-						// The buffer must remain pinned until the overlapped read completes.
-						fixed (byte* pinnedBuffer = buff)
-						{
-							if (cancellationToken.IsCancellationRequested)
-								break;
-
-							PInvoke.ReadDirectoryChanges(
-								(HANDLE)hWatchDir.DangerousGetHandle(),
-								pinnedBuffer,
-								(uint)buff.Length,
-								true,
-								notifyFilters,
-								null,
-								&overlapped,
-								null);
-
-							if (cancellationToken.IsCancellationRequested)
-							{
-								CancelWatcher();
-								break;
-							}
-
-							if (!PInvoke.GetOverlappedResult(
-								hWatchDir,
-								in overlapped,
-								out bytesTransferred,
-								true))
-							{
-								if (!cancellationToken.IsCancellationRequested)
-								{
-									App.Logger.LogWarning("Git watcher completion failed with error {ErrorCode}.", Marshal.GetLastWin32Error());
-									refreshAfterFailure = true;
-								}
-							}
-							else if (bytesTransferred == 0 || bytesTransferred > (uint)buff.Length)
-							{
-								refreshAfterFailure = !cancellationToken.IsCancellationRequested;
-							}
-						}
-
-						if (cancellationToken.IsCancellationRequested)
-							break;
-
-						if (refreshAfterFailure)
-						{
-							RefreshAfterWatcherFailure();
-							break;
-						}
-
-						foreach ((uint action, _) in ParseDirectoryChanges(buff.AsSpan(0, (int)bytesTransferred)))
-							gitChangesQueue.Enqueue(action);
-
-						gitChangedEvent.Set();
-					}
-				}
-				finally
-				{
-					gitChangesQueue.Clear();
-
-					lock (watcherLock)
-					{
-						if (!hWatchDir.IsClosed)
-						{
-							PInvoke.CancelIoEx(hWatchDir, null);
-							hWatchDir.Dispose();
-						}
-					}
-				}
-			});
-
-			cancellationToken.Register(() =>
-			{
-				if (gitWatcherAction is not null)
-				{
-					gitWatcherAction?.Cancel();
-
-					// Prevent duplicate execution of this block
-					gitWatcherAction = null;
-				}
-
-				CancelWatcher();
+				// Git only needs a fresh HEAD, including on startup and zero-byte overflows.
+				RunDirectoryWatcher(directory, true, notifyFilters, cancellationToken, gitChangedEvent.Set, _ => gitChangedEvent.Set());
+				if (!cancellationToken.IsCancellationRequested)
+					gitChangedEvent.Set();
 			});
 		}
 
-		private static List<(uint Action, string FileName)> ParseDirectoryChanges(ReadOnlySpan<byte> buffer)
+		private static List<(uint Action, string FileName)>? ParseDirectoryChanges(ReadOnlySpan<byte> buffer)
 		{
+			const int headerSize = 12;
 			var changes = new List<(uint Action, string FileName)>();
-			int offset = 0;
 
-			while (offset + 12 <= buffer.Length)
+			while (buffer.Length >= headerSize)
 			{
-				uint nextEntryOffset = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(offset, 4));
-				uint action = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(offset + 4, 4));
-				uint fileNameLength = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(offset + 8, 4));
-				if ((fileNameLength & 1) != 0 || fileNameLength > buffer.Length - offset - 12)
-					break;
+				uint nextEntryOffset = BinaryPrimitives.ReadUInt32LittleEndian(buffer);
+				uint action = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(4));
+				uint fileNameLength = BinaryPrimitives.ReadUInt32LittleEndian(buffer.Slice(8));
+				if (fileNameLength == 0 || (fileNameLength & 1) != 0 || fileNameLength > buffer.Length - headerSize)
+					return null;
 
-				string fileName = new(MemoryMarshal.Cast<byte, char>(buffer.Slice(offset + 12, (int)fileNameLength)));
+				// A malformed record invalidates the entire batch, including earlier rename pairs.
+				if (nextEntryOffset != 0 && (nextEntryOffset < headerSize + fileNameLength || nextEntryOffset > buffer.Length - headerSize))
+					return null;
+
+				string fileName = new(MemoryMarshal.Cast<byte, char>(buffer.Slice(headerSize, (int)fileNameLength)));
 				changes.Add((action, fileName));
 
-				if (nextEntryOffset == 0 || nextEntryOffset > buffer.Length - offset)
-					break;
-				offset += (int)nextEntryOffset;
+				if (nextEntryOffset == 0)
+					return changes;
+
+				buffer = buffer.Slice((int)nextEntryOffset);
 			}
 
-			return changes;
+			return null;
 		}
 
 		private static async Task<bool> WaitForEventAsync(AsyncManualResetEvent resetEvent, int millisecondsTimeout, CancellationToken cancellationToken)
@@ -3597,35 +3495,42 @@ namespace Files.App.ViewModels
 			return true;
 		}
 
-		private async Task ProcessGitChangesQueueAsync(CancellationToken cancellationToken)
+		private async Task ProcessGitChangesQueueAsync(AsyncManualResetEvent gitChangedEvent, CancellationToken cancellationToken)
 		{
 			const int DELAY = 200;
 			var sampler = new IntervalSampler(100);
-			int changes = 0;
+			bool pending = false;
 
 			try
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
 					// Only a pending report needs a wake-up, so an unchanged repository costs no timer
-					if (await WaitForEventAsync(gitChangedEvent, changes != 0 ? DELAY : Timeout.Infinite, cancellationToken))
+					if (await WaitForEventAsync(gitChangedEvent, pending ? DELAY : Timeout.Infinite, cancellationToken))
 					{
 						gitChangedEvent.Reset();
-						while (gitChangesQueue.TryDequeue(out var _))
-							++changes;
+						pending = true;
 					}
 
-					if (changes != 0 && sampler.CheckNow())
+					if (pending && sampler.CheckNow())
 					{
-						await dispatcherQueue.EnqueueOrInvokeAsync(() => GitDirectoryUpdated?.Invoke(null, null!));
-						changes = 0;
+						await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+						{
+							if (!isDisposed && !cancellationToken.IsCancellationRequested)
+								GitDirectoryUpdated?.Invoke(this, EventArgs.Empty);
+						});
+						pending = false;
 					}
 				}
 			}
-			catch { }
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
 		}
 
-		private async Task ProcessOperationQueueAsync(CancellationToken cancellationToken, bool hasSyncStatus)
+		private async Task ProcessOperationQueueAsync(
+			ConcurrentQueue<(uint Action, string FileName)> operationQueue,
+			AsyncManualResetEvent operationEvent,
+			CancellationToken cancellationToken,
+			bool hasSyncStatus)
 		{
 			const uint FILE_ACTION_ADDED = 0x00000001;
 			const uint FILE_ACTION_REMOVED = 0x00000002;
@@ -3911,24 +3816,17 @@ namespace Files.App.ViewModels
 			enumFolderSemaphore.Release();
 		}
 
-		private static FindCloseSafeHandle FindFirstFileExWithData(string path, out WIN32_FIND_DATAW findData)
+		private static unsafe FindCloseSafeHandle FindFirstFileExWithData(string path, FIND_FIRST_EX_FLAGS flags, out WIN32_FIND_DATAW findData)
 		{
-			WIN32_FIND_DATAW initialFindData = default;
-			FindCloseSafeHandle hFile;
-			unsafe
-			{
-				hFile = PInvoke.FindFirstFileEx(path, FINDEX_INFO_LEVELS.FindExInfoBasic, &initialFindData, FINDEX_SEARCH_OPS.FindExSearchNameMatch,
-					FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_CASE_SENSITIVE);
-			}
-
-			findData = initialFindData;
-			return hFile;
+			WIN32_FIND_DATAW data = default;
+			var handle = PInvoke.FindFirstFileEx(path, FINDEX_INFO_LEVELS.FindExInfoBasic, &data, FINDEX_SEARCH_OPS.FindExSearchNameMatch, flags);
+			findData = handle.IsInvalid ? default : data;
+			return handle;
 		}
 
 		private async Task<ListedItem?> AddFileOrFolderAsync(string fileOrFolderPath, CancellationToken cancellationToken = default)
 		{
-			var hFile = FindFirstFileExWithData(fileOrFolderPath, out var findData);
-			using FindCloseSafeHandle findHandleScope = hFile;
+			using var hFile = FindFirstFileExWithData(fileOrFolderPath, FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_CASE_SENSITIVE, out var findData);
 			if (hFile.IsInvalid)
 			{
 				// If we cannot find the file (probably since it doesn't exist anymore) simply exit without adding it
@@ -3937,7 +3835,8 @@ namespace Files.App.ViewModels
 
 			var isSystem = ((FileAttributes)findData.dwFileAttributes & FileAttributes.System) == FileAttributes.System;
 			var isHidden = ((FileAttributes)findData.dwFileAttributes & FileAttributes.Hidden) == FileAttributes.Hidden;
-			var startWithDot = findData.cFileName.ToString().StartsWith('.');
+			string fileName = findData.cFileName.ToString();
+			var startWithDot = fileName.StartsWith('.');
 			if ((isHidden &&
 			   (!UserSettingsService.FoldersSettingsService.ShowHiddenItems ||
 			   (isSystem && !UserSettingsService.FoldersSettingsService.ShowProtectedSystemFiles))) ||
@@ -3954,9 +3853,9 @@ namespace Files.App.ViewModels
 
 			// FILE_ATTRIBUTE_DIRECTORY
 			if ((findData.dwFileAttributes & 0x10) > 0)
-				listedItem = await Win32StorageEnumerator.GetFolder(findData, parentPath, IsValidGitDirectory, addFilesCTS.Token);
+				listedItem = await Win32StorageEnumerator.GetFolder(findData, parentPath, fileName, IsValidGitDirectory, addFilesCTS.Token);
 			else
-				listedItem = await Win32StorageEnumerator.GetFile(findData, parentPath, IsValidGitDirectory, addFilesCTS.Token);
+				listedItem = await Win32StorageEnumerator.GetFile(findData, parentPath, fileName, IsValidGitDirectory, addFilesCTS.Token);
 
 			if (listedItem is null)
 				return null;

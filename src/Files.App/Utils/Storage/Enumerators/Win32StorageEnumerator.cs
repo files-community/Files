@@ -67,7 +67,7 @@ namespace Files.App.Utils.Storage
 					{
 						if (((FileAttributes)findData.dwFileAttributes & FileAttributes.Directory) != FileAttributes.Directory)
 						{
-							var file = await GetFile(findData, path, isGitRepo, cancellationToken);
+							var file = await GetFile(findData, path, fileName, isGitRepo, cancellationToken);
 							if (file is not null)
 							{
 								var filePath = file.ItemPath!;
@@ -83,7 +83,7 @@ namespace Files.App.Utils.Storage
 						{
 							if (fileName != "." && fileName != "..")
 							{
-								var folder = await GetFolder(findData, path, isGitRepo, cancellationToken);
+								var folder = await GetFolder(findData, path, fileName, isGitRepo, cancellationToken);
 								if (folder is not null)
 								{
 									var folderPath = folder.ItemPath!;
@@ -176,6 +176,7 @@ namespace Files.App.Utils.Storage
 		public static async Task<ListedItem?> GetFolder(
 			WIN32_FIND_DATAW findData,
 			string pathRoot,
+			string fileName,
 			bool isGitRepo,
 			CancellationToken cancellationToken
 		)
@@ -200,7 +201,6 @@ namespace Files.App.Utils.Storage
 				return null;
 			}
 
-			string fileName = findData.cFileName.ToString();
 			var itemPath = Path.Combine(pathRoot, fileName);
 
 			string itemName = await fileListCache.GetDisplayName(itemPath, cancellationToken);
@@ -262,11 +262,11 @@ namespace Files.App.Utils.Storage
 		public static async Task<ListedItem?> GetFile(
 			WIN32_FIND_DATAW findData,
 			string pathRoot,
+			string itemName,
 			bool isGitRepo,
 			CancellationToken cancellationToken
 		)
 		{
-			string itemName = findData.cFileName.ToString();
 			var itemPath = Path.Combine(pathRoot, itemName);
 
 			DateTime itemModifiedDate, itemCreatedDate, itemLastAccessDate;
