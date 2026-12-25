@@ -163,11 +163,18 @@ foreach ($platform in $platformList) {
 
 # --- Collect symbol files and clean up per-platform build folders ---
 
+$uploadFiles = @($organizedBundlePath)
 foreach ($msix in $msixFiles) {
-    Get-ChildItem -Path $msix.DirectoryName -Filter "*.appxsym" -ErrorAction SilentlyContinue | ForEach-Object {
-        $symPlatform = $_.BaseName -replace '.*_(\w+)$','$1'
+    $symbols = Get-ChildItem -LiteralPath $msix.DirectoryName -Filter "*.appxsym" -File
+    if ($BuildMode -eq "StoreUpload" -and -not $symbols) {
+        throw "No .appxsym found for $($msix.Name)"
+    }
+
+    foreach ($symbol in $symbols) {
+        $symPlatform = $symbol.BaseName -replace '.*_(\w+)$','$1'
         $newSymPath = Join-Path $bundleFolderPath "${BundleName}_${Version}_${symPlatform}.appxsym"
-        Move-Item $_.FullName $newSymPath -Force
+        Move-Item $symbol.FullName $newSymPath -Force
+        $uploadFiles += $newSymPath
         Write-Host "Moved symbol file to: $newSymPath"
     }
 }
@@ -191,7 +198,7 @@ if ($BuildMode -eq "StoreUpload") {
 
     Write-Host "Creating msixupload at: $uploadPath"
     $zipPath = "$uploadPath.zip"
-    Compress-Archive -Path $organizedBundlePath -DestinationPath $zipPath -Force
+    Compress-Archive -LiteralPath $uploadFiles -DestinationPath $zipPath -Force
     Move-Item $zipPath $uploadPath -Force
     Write-Host "Successfully created: $uploadPath"
 }
