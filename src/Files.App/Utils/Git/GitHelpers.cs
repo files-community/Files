@@ -321,8 +321,9 @@ namespace Files.App.Utils.Git
 					},
 				};
 
+				// An external checkout can precede the watcher notification that updates the UI.
 				var branch = repository.Branches[branchName];
-				if (branch is null)
+				if (branch is null || !branch.IsCurrentRepositoryHead)
 					return GitOperationResult.GenericError;
 
 				if (!branch.IsTracking)
