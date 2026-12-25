@@ -1,7 +1,7 @@
 ﻿<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Sdk Name="PublishWithSatoriGC" Version="11.0.1-satori.44643583273.1" />
+    <Sdk Name="PublishWithSatoriGC" Version="11.0.2-satori.50427786344.1" />
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
