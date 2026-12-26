@@ -461,7 +461,7 @@ namespace Files.App.Views.Layouts
 				var folderSettings = parentShellPage.InstanceViewModel.FolderSettings;
 				var workingDirectory = shellViewModel.WorkingDirectory
 					?? throw new InvalidOperationException("The shell page does not have a working directory.");
-				var layoutType = folderSettings.GetLayoutType(workingDirectory);
+				var layoutType = folderSettings.GetLayoutType(workingDirectory, predictLayout: !e.IsAdaptiveResult);
 
 				// Columns layout is not supported for search results
 				if (navigationArguments?.IsSearchResultPage is true && layoutType == typeof(ColumnsLayoutPage))
@@ -486,6 +486,11 @@ namespace Files.App.Views.Layouts
 					// Remove old layout from back stack
 					parentShellPage.RemoveLastPageFromBackStack();
 					parentShellPage.ResetNavigationStackLayoutMode();
+				}
+				else
+				{
+					// The items stay hidden while the layout is changing
+					folderSettings.IsLayoutModeChanging = false;
 				}
 
 				shellViewModel.UpdateEmptyTextType();

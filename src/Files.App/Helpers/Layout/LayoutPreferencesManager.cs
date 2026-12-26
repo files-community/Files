@@ -237,14 +237,14 @@ namespace Files.App.Helpers
 
 		// Methods
 
-		public Type GetLayoutType(string? path, bool changeLayoutMode = true)
+		public Type GetLayoutType(string? path, bool changeLayoutMode = true, bool predictLayout = true)
 		{
 			var preferencesItem = GetLayoutPreferencesForPath(path, out var isDefaultLayout);
 			if (preferencesItem is null)
 				return typeof(DetailsLayoutPage);
 
 			// Predicting the adaptive decision at navigation time avoids a post-enumeration page switch
-			if (IsAdaptiveLayoutEnabled && !preferencesItem.IsAdaptiveLayoutOverridden &&
+			if (predictLayout && IsAdaptiveLayoutEnabled && !preferencesItem.IsAdaptiveLayoutOverridden &&
 				isDefaultLayout is not false &&
 				AdaptiveLayoutHelpers.TryPredictLayout(path, out var resolvedLayout) &&
 				(isDefaultLayout ?? IsPathUsingDefaultLayout(path)))
@@ -317,7 +317,7 @@ namespace Files.App.Helpers
 			// Grid View
 			LayoutMode = FolderLayoutModes.GridView;
 
-			LayoutModeChangeRequested?.Invoke(this, new LayoutModeEventArgs(FolderLayoutModes.GridView));
+			LayoutModeChangeRequested?.Invoke(this, new LayoutModeEventArgs(FolderLayoutModes.GridView, !manuallySet));
 		}
 
 		public void ToggleLayoutModeCards(bool manuallySet)
@@ -347,7 +347,7 @@ namespace Files.App.Helpers
 			// Details View
 			LayoutMode = FolderLayoutModes.DetailsView;
 
-			LayoutModeChangeRequested?.Invoke(this, new LayoutModeEventArgs(FolderLayoutModes.DetailsView));
+			LayoutModeChangeRequested?.Invoke(this, new LayoutModeEventArgs(FolderLayoutModes.DetailsView, !manuallySet));
 		}
 
 		public void ToggleLayoutModeAdaptive()
