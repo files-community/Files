@@ -12,7 +12,9 @@ namespace Files.App.Helpers
 		private static IContentPageContext ContentPageContext { get; } = Ioc.Default.GetRequiredService<IContentPageContext>();
 		private static IWindowsIniService WindowsIniService { get; } = Ioc.Default.GetRequiredService<IWindowsIniService>();
 
-		// Predicts the layout from desktop.ini or a small directory sample, so navigation opens in the right layout without a post-enumeration switch
+		private static readonly TimeSpan maxPredictionTime = TimeSpan.FromMilliseconds(20);
+
+		// Predicts the layout from desktop.ini or the items of the folder, so navigation opens in the right layout without a post-enumeration switch
 		public static bool TryPredictLayout(string? path, out FolderLayoutModes layout)
 		{
 			layout = FolderLayoutModes.DetailsView;
@@ -37,11 +39,14 @@ namespace Files.App.Helpers
 				}
 
 				int total = 0, media = 0;
+				var start = Stopwatch.GetTimestamp();
 				foreach (var entry in SystemIO.Directory.EnumerateFileSystemEntries(path))
 				{
 					if (IsMediaExtension(SystemIO.Path.GetExtension(entry)))
 						media++;
-					if (++total >= 200)
+
+					// Stop early so that a very large folder or a slow disk doesn't block the navigation
+					if (++total % 200 == 0 && Stopwatch.GetElapsedTime(start) > maxPredictionTime)
 						break;
 				}
 
