@@ -2479,12 +2479,16 @@ namespace Files.App.ViewModels
 			if (string.IsNullOrEmpty(path))
 				return;
 
+			// Drop the instances that are still waiting, so the folder opened last is the one that is loaded
+			semaphoreCTS.Cancel();
+			var currentSemaphoreCTS = semaphoreCTS = new CancellationTokenSource();
+
 			try
 			{
 				// Only one instance at a time should access this function
 				// Wait here until the previous one has ended
 				// If we're waiting and a new update request comes through simply drop this instance
-				await enumFolderSemaphore.WaitAsync(semaphoreCTS.Token);
+				await enumFolderSemaphore.WaitAsync(currentSemaphoreCTS.Token);
 			}
 			catch (OperationCanceledException)
 			{
@@ -2493,6 +2497,10 @@ namespace Files.App.ViewModels
 
 			try
 			{
+				// Another folder was opened right after the wait ended
+				if (currentSemaphoreCTS.IsCancellationRequested)
+					return;
+
 				// Drop all the other waiting instances
 				semaphoreCTS.Cancel();
 				semaphoreCTS = new CancellationTokenSource();
@@ -2859,6 +2867,10 @@ namespace Files.App.ViewModels
 							await ApplyFilesAndFoldersChangesAsync();
 						});
 
+						// The list now belongs to the folder that was opened next
+						if (cancellationToken.IsCancellationRequested)
+							return;
+
 						filesAndFolders.AddRange(fileList);
 
 						await OrderFilesAndFoldersAsync();
@@ -2870,19 +2882,27 @@ namespace Files.App.ViewModels
 						desktopIniUpdateTask = UpdateDesktopIniAsync(workingDirectory, cancellationToken);
 					});
 
-					// Cache the resolved folder so the post-enum switch reuses it.
-					currentStorageFolder ??= await storageFolderTask;
-					rootFolder ??= currentStorageFolder?.Item;
-					if (rootFolder is not null)
+					try
 					{
-						if (rootFolder.DisplayName is not null)
-							currentFolder.ItemNameRaw = rootFolder.DisplayName;
-
-						if (!string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase))
+						// Cache the resolved folder so the post-enum switch reuses it.
+						currentStorageFolder ??= await storageFolderTask.WaitAsync(cancellationToken);
+						rootFolder ??= currentStorageFolder?.Item;
+						if (rootFolder is not null)
 						{
-							enumeratedCloudSyncStatus = await CheckCloudDriveSyncStatusAsync(rootFolder);
-							currentFolder.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(enumeratedCloudSyncStatus.Value);
+							if (rootFolder.DisplayName is not null)
+								currentFolder.ItemNameRaw = rootFolder.DisplayName;
+
+							if (!string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase))
+							{
+								enumeratedCloudSyncStatus = await CheckCloudDriveSyncStatusAsync(rootFolder).WaitAsync(cancellationToken);
+								currentFolder.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(enumeratedCloudSyncStatus.Value);
+							}
 						}
+					}
+					catch (OperationCanceledException)
+					{
+						// The next folder waits for this one, and cloud providers can take seconds to answer
+						return -1;
 					}
 
 					return 0;
@@ -2929,6 +2949,9 @@ namespace Files.App.ViewModels
 							await ApplyFilesAndFoldersChangesAsync();
 						},
 						folderSizesToken: folderSizesToken);
+
+					if (cancellationToken.IsCancellationRequested)
+						return;
 
 					filesAndFolders.AddRange(finalList);
 

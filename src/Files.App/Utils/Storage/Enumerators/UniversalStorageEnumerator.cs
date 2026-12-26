@@ -37,7 +37,7 @@ namespace Files.App.Utils.Storage
 
 			while (true)
 			{
-				IReadOnlyList<IStorageItem> items;
+				IReadOnlyList<IStorageItem>? items;
 
 				uint maxItemsToRetrieve = 300;
 
@@ -55,13 +55,17 @@ namespace Files.App.Utils.Storage
 
 				try
 				{
-					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve);
+					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve).AsTask().WaitAsync(cancellationToken);
 					if (items is null || items.Count == 0)
 					{
 						break;
 					}
 				}
 				catch (NotImplementedException)
+				{
+					break;
+				}
+				catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) // The folder was left
 				{
 					break;
 				}
@@ -140,7 +144,7 @@ namespace Files.App.Utils.Storage
 					}
 
 					if (cancellationToken.IsCancellationRequested)
-						break;
+						return tempList;
 				}
 
 				count += maxItemsToRetrieve;
