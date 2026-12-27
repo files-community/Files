@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Não calculado</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calcular tamanhos da pasta</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calcular o tamanho de todas as pastas da pasta atual</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Ver tamanho</value>
   </data>
@@ -2020,6 +2026,12 @@
   </data>
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Executar com o PowerShell</value>
+  </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>Não foi possível extrair o script do arquivo.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>O script não foi executado porque a zona de segurança do arquivo não pôde ser lida ou salva.</value>
   </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>O cálculo do tamanho de pastas consome muitos recursos e pode causar aumento no consumo de CPU e energia.</value>
@@ -4065,6 +4077,9 @@
   <data name="Quit" xml:space="preserve">
     <value>Sair</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Fechar aplicativo</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>Falha ao compartilhar itens</value>
   </data>
@@ -4959,5 +4974,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Outros</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Algumas configurações são inválidas</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Redefina todas as configurações ou abra o arquivo de configurações para corrigi-los.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Redefina todas as tags ou abra o arquivo de tags para corrigi-las.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Abrir arquivo de configurações</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Redefinir configurações</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Redefinir todas as tags</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Abrir arquivo de tags</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (linha {1})</value>
   </data>
 </root>

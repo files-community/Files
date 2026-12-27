@@ -23,9 +23,11 @@ namespace Files.App.Utils.Storage
 			int countLimit,
 			uint iconSize,
 			Func<List<ListedItem>, Task> intermediateAction,
-			Dictionary<string, BitmapImage>? defaultIconPairs = null)
+			Dictionary<string, BitmapImage>? defaultIconPairs = null,
+			CancellationToken folderSizesToken = default)
 		{
 			var sampler = new IntervalSampler(500);
+			var hasFlushedFirstBatch = false;
 			var tempList = new List<ListedItem>();
 			uint count = 0;
 			var firstRound = true;
@@ -110,7 +112,7 @@ namespace Files.App.Utils.Storage
 										folder.FileSize = size.ToSizeString();
 									}
 
-									_ = folderSizeProvider.UpdateAsync(folderPath, cancellationToken);
+									_ = folderSizeProvider.UpdateAsync(folderPath, folderSizesToken);
 								}
 							}
 						}
@@ -146,8 +148,9 @@ namespace Files.App.Utils.Storage
 				if (countLimit > -1 && count >= countLimit)
 					break;
 
-				if (intermediateAction is not null && (items.Count == maxItemsToRetrieve || sampler.CheckNow()))
+				if (intermediateAction is not null && (hasFlushedFirstBatch ? sampler.CheckNow() : tempList.Count > 0))
 				{
+					hasFlushedFirstBatch = true;
 					await intermediateAction(tempList);
 
 					// clear the temporary list every time we do an intermediate action

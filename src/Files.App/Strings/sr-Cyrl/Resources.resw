@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Није израчунато</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Рачунај величине фасцикли</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calculate the size of all folders in the current folder</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>View size</value>
   </data>
@@ -2020,6 +2026,12 @@
   </data>
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Run with PowerShell</value>
+  </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>The script couldn't be extracted from the archive.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>The script wasn't run because the security zone of the archive couldn't be read or saved.</value>
   </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Рачунање величина фасцикли је захтевно и можда ће повисити употребу процесора.</value>
@@ -4065,6 +4077,9 @@
   <data name="Quit" xml:space="preserve">
     <value>Quit</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Close app</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>Failed to share items</value>
   </data>
@@ -4959,5 +4974,29 @@
   </data>
   <data name="Other" xml:space="preserve">
     <value>Other</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Some settings are invalid</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Reset all settings or open the settings file to fix them.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Reset all tags or open the tags file to fix them.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Open settings file</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Reset all settings</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Reset all tags</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Open tags file</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (line {1})</value>
   </data>
 </root>

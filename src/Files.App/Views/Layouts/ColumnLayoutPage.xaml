@@ -310,8 +310,8 @@
 									HorizontalAlignment="Stretch"
 									VerticalAlignment="Stretch"
 									BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
-									PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 									IsSpellCheckEnabled="False"
+									PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 									TextAlignment="Left"
 									TextWrapping="Wrap"
 									Visibility="Collapsed">
@@ -412,7 +412,10 @@
 
 					<ListView.ItemsPanel>
 						<ItemsPanelTemplate>
-							<ItemsStackPanel AreStickyGroupHeadersEnabled="True" Orientation="Vertical" />
+							<ItemsStackPanel
+								AreStickyGroupHeadersEnabled="True"
+								CacheLength="2"
+								Orientation="Vertical" />
 						</ItemsPanelTemplate>
 					</ListView.ItemsPanel>
 

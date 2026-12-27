@@ -345,6 +345,7 @@
 								VerticalAlignment="Top"
 								AutomationProperties.Name="{helpers:ResourceString Name=SelectAll}"
 								Checked="SelectAllCheckbox_Checked"
+								RenderTransformOrigin="0.5,0.5"
 								ToolTipService.ToolTip="{helpers:ResourceString Name=SelectAll}"
 								Unchecked="SelectAllCheckbox_Unchecked" />
 
@@ -374,8 +375,6 @@
 										<!--  Thumbnail  -->
 										<Grid
 											x:Name="IconBox"
-											Width="{Binding Path=ColumnsViewModel.IconColumn.LengthPixels, ElementName=PageRoot, Mode=OneWay}"
-											Height="{Binding Path=ColumnsViewModel.IconColumn.LengthPixels, ElementName=PageRoot, Mode=OneWay}"
 											HorizontalAlignment="Center"
 											VerticalAlignment="Center"
 											AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
@@ -430,11 +429,14 @@
 											x:Name="SelectionCheckbox"
 											Width="20"
 											MinWidth="0"
+											MinHeight="0"
 											HorizontalAlignment="Center"
+											x:Load="False"
 											AutomationProperties.AccessibilityView="Raw"
 											Checked="ItemSelected_Checked"
 											DoubleTapped="SelectionCheckbox_DoubleTapped"
 											Opacity="0"
+											RenderTransformOrigin="0.5,0.5"
 											Unchecked="ItemSelected_Unchecked" />
 
 									</Grid>
@@ -463,8 +465,8 @@
 											HorizontalAlignment="Left"
 											VerticalAlignment="Center"
 											BeforeTextChanging="ItemNameTextBox_BeforeTextChanging"
-											PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 											IsSpellCheckEnabled="False"
+											PreviewKeyDown="RenameTextBox_PreviewKeyDown"
 											Visibility="Collapsed">
 											<TextBox.Resources>
 												<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
@@ -486,18 +488,16 @@
 											Height="16"
 											HorizontalAlignment="Left"
 											Style="{x:Bind AsGitItem.UnmergedGitStatusIcon, Mode=OneWay}"
-											ToolTipService.ToolTip="{x:Bind AsGitItem.UnmergedGitStatusName, Mode=OneWay}"
-											Visibility="{Binding Path=ColumnsViewModel.GitStatusColumn.Visibility, ElementName=PageRoot, Mode=OneWay}" />
+											ToolTipService.ToolTip="{x:Bind AsGitItem.UnmergedGitStatusName, Mode=OneWay}" />
 									</Border>
 
 									<!--  Tags That Item Is Labeled  -->
 									<Grid
 										x:Name="ItemTagGrid"
-										Padding="12,0,12,0"
+										Padding="12,2,12,2"
 										HorizontalAlignment="Stretch"
-										VerticalAlignment="Center"
-										ext:DetailsLayoutColumnExtensions.Id="Files.Tags"
-										Visibility="{Binding Path=ColumnsViewModel.TagColumn.Visibility, ElementName=PageRoot, Mode=OneWay}">
+										VerticalAlignment="Stretch"
+										ext:DetailsLayoutColumnExtensions.Id="Files.Tags">
 										<ItemsRepeater
 											x:Name="TagsRepeater"
 											x:Load="{x:Bind HasTags, Mode=OneWay, FallbackValue=False}"
@@ -511,7 +511,7 @@
 													<UserControl PointerEntered="FileTag_PointerEntered" PointerExited="FileTag_PointerExited">
 														<StackPanel
 															x:Name="TagPill"
-															Height="24"
+															MaxHeight="24"
 															Padding="8,0"
 															HorizontalAlignment="Left"
 															x:Phase="2"
@@ -570,8 +570,7 @@
 										Padding="10,0,0,0"
 										HorizontalAlignment="Stretch"
 										VerticalAlignment="Center"
-										ext:DetailsLayoutColumnExtensions.Id="System.Size"
-										Visibility="{Binding Path=ColumnsViewModel.SizeColumn.Visibility, ElementName=PageRoot, Mode=OneWay}">
+										ext:DetailsLayoutColumnExtensions.Id="System.Size">
 										<TextBlock
 											x:Name="ItemSizeTextBlock"
 											DataContextChanged="TextBlock_DataContextChanged"
@@ -600,8 +599,7 @@
 										ext:DetailsLayoutColumnExtensions.Id="System.StorageProviderUIStatus"
 										AutomationProperties.Name="{x:Bind SyncStatusString, Mode=OneWay}"
 										Background="Transparent"
-										ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}"
-										Visibility="{Binding Path=ColumnsViewModel.StatusColumn.Visibility, ElementName=PageRoot, Mode=OneWay}">
+										ToolTipService.ToolTip="{x:Bind SyncStatusUI.SyncStatusString, Mode=OneWay}">
 										<controls:ThemedIcon
 											Width="16"
 											Height="16"
@@ -686,24 +684,16 @@
 													VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
 													VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
 													ZoomMode="{TemplateBinding ScrollViewer.ZoomMode}">
-													<Grid>
-														<Grid.ColumnDefinitions>
-															<ColumnDefinition Width="Auto" />
-															<ColumnDefinition Width="*" />
-														</Grid.ColumnDefinitions>
-
-														<ItemsPresenter
-															Margin="0,0,12,0"
-															Padding="{TemplateBinding Padding}"
-															HorizontalAlignment="Stretch"
-															Footer="{TemplateBinding Footer}"
-															FooterTemplate="{TemplateBinding FooterTemplate}"
-															FooterTransitions="{TemplateBinding FooterTransitions}"
-															Header="{TemplateBinding Header}"
-															HeaderTemplate="{TemplateBinding HeaderTemplate}"
-															HeaderTransitions="{TemplateBinding HeaderTransitions}" />
-
-													</Grid>
+													<ItemsPresenter
+														Margin="0,0,12,0"
+														Padding="{TemplateBinding Padding}"
+														HorizontalAlignment="Left"
+														Footer="{TemplateBinding Footer}"
+														FooterTemplate="{TemplateBinding FooterTemplate}"
+														FooterTransitions="{TemplateBinding FooterTransitions}"
+														Header="{TemplateBinding Header}"
+														HeaderTemplate="{TemplateBinding HeaderTemplate}"
+														HeaderTransitions="{TemplateBinding HeaderTransitions}" />
 												</ScrollViewer>
 											</Border>
 										</ControlTemplate>
@@ -767,7 +757,10 @@
 					<!--  ListView Item Displaying Style  -->
 					<ListView.ItemsPanel>
 						<ItemsPanelTemplate>
-							<ItemsStackPanel AreStickyGroupHeadersEnabled="False" Orientation="Vertical" />
+							<ItemsStackPanel
+								AreStickyGroupHeadersEnabled="False"
+								CacheLength="2"
+								Orientation="Vertical" />
 						</ItemsPanelTemplate>
 					</ListView.ItemsPanel>
 

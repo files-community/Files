@@ -87,6 +87,7 @@ namespace Files.App.Controls
 					border.PointerEntered += ItemBorder_PointerEntered;
 					border.PointerExited += ItemBorder_PointerExited;
 					border.PointerCanceled += ItemBorder_PointerCanceled;
+					border.PointerCaptureLost += ItemBorder_PointerCanceled;
 					border.PointerPressed += ItemBorder_PointerPressed;
 					border.ContextRequested += ItemBorder_ContextRequested;
 					border.DoubleTapped += ItemBorder_DoubleTapped;
@@ -343,6 +344,11 @@ namespace Files.App.Controls
 		{
 			if (Owner is not null)
 				Owner.IsReorderDragActive = false;
+
+			// The drag swallows PointerReleased and PointerExited, which would leave the row highlighted
+			isPointerOver = false;
+			isClicking = false;
+			UpdatePointerState();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
@@ -585,6 +591,8 @@ namespace Files.App.Controls
 
 		private void ItemBorder_PointerCanceled(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
 		{
+			// A touch pan hands the pointer to the ScrollViewer without raising PointerExited
+			isPointerOver = false;
 			isClicking = false;
 			UpdatePointerState();
 		}

@@ -169,6 +169,9 @@ GetModuleHandle
 LoadLibrary
 FreeLibrary
 LoadString
+LCMapStringEx
+LCMAP_SORTKEY
+CompareStringEx
 SHEmptyRecycleBin
 SHFileOperation
 SHGetFolderPath
@@ -227,6 +230,7 @@ FSCTL_SET_COMPRESSION
 FSCTL_DISMOUNT_VOLUME
 FSCTL_LOCK_VOLUME
 FILE_FILE_COMPRESSION
+FILE_NAMED_STREAMS
 WM_WINDOWPOSCHANGING
 WINDOWPOS
 UnregisterClass
@@ -456,3 +460,6 @@ SHELLDETAILS
 SHCOLSTATE
 PSGetNameFromPropertyKey
 StrRetToBuf
+CoInternetCreateSecurityManager
+SetThreadPriority
+GetCurrentThread

@@ -356,6 +356,9 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		protected override bool IsRenameTextBoxCompact
+			=> UserSettingsService.LayoutSettingsService.ColumnsViewSize == ColumnsViewSizeKind.Compact;
+
 		override public void StartRenameItem()
 		{
 			StartRenameItem("ListViewTextBoxItemName");
@@ -519,7 +522,7 @@ namespace Files.App.Views.Layouts
 			var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage)
 				? associatedColumnShellPage.ColumnParams!.Column
 				: 0;
-			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBlades(currentBladeIndex);
+			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBladesInPlace(currentBladeIndex);
 			ClearOpenedFolderSelectionIndicator();
 		}
 

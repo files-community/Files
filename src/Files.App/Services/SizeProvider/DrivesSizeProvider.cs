@@ -34,14 +34,14 @@ namespace Files.App.Services.SizeProvider
 		/// Delegate the update to an instance of CachedSizeProvider.
 		/// This method is reentrant (thread safe) to avoid having to await each result.
 		/// </summary>
-		public Task UpdateAsync(string path, CancellationToken cancellationToken)
+		public Task UpdateAsync(string path, CancellationToken cancellationToken, bool isUserRequested = false)
 		{
 			string driveName = GetDriveName(path);
 			var provider = providers.GetOrAdd(driveName, (key) =>
 			{
 				return CreateProvider();
 			});
-			return provider.UpdateAsync(path, cancellationToken);
+			return provider.UpdateAsync(path, cancellationToken, isUserRequested);
 		}
 
 		public bool TryGetSize(string path, out ulong size)

@@ -10,7 +10,7 @@ namespace Files.App.Services.SizeProvider
 		public Task CleanAsync() => Task.CompletedTask;
 		public Task ClearAsync() => Task.CompletedTask;
 
-		public Task UpdateAsync(string path, CancellationToken cancellationToken)
+		public Task UpdateAsync(string path, CancellationToken cancellationToken, bool isUserRequested = false)
 			=> Task.CompletedTask;
 
 		public bool TryGetSize(string path, out ulong size)

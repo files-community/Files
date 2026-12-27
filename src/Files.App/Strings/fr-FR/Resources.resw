@@ -139,19 +139,19 @@
     <value>Taille</value>
   </data>
   <data name="PropertiesCreated.Text" xml:space="preserve">
-    <value>Créé :</value>
+    <value>Créé le :</value>
   </data>
   <data name="Path" xml:space="preserve">
     <value>Chemin</value>
   </data>
   <data name="SizeLabel" xml:space="preserve">
-    <value>Taille :</value>
+    <value>Taille :</value>
   </data>
   <data name="SizeOnDiskLabel" xml:space="preserve">
-    <value>Taille sur le disque :</value>
+    <value>Taille sur le disque :</value>
   </data>
   <data name="UncompressedSize" xml:space="preserve">
-    <value>Taille décompressée :</value>
+    <value>Taille décompressée :</value>
   </data>
   <data name="ErrorDialogThisActionCannotBeDone" xml:space="preserve">
     <value>Cette action ne peut pas être effectuée</value>
@@ -163,7 +163,7 @@
     <value>est un sous-dossier du dossier source</value>
   </data>
   <data name="Skip" xml:space="preserve">
-    <value>Passer</value>
+    <value>Ignorer</value>
   </data>
   <data name="SelectAll" xml:space="preserve">
     <value>Tout sélectionner</value>
@@ -175,22 +175,22 @@
     <value>Effacer la sélection</value>
   </data>
   <data name="PropertiesModified.Text" xml:space="preserve">
-    <value>Modifié :</value>
+    <value>Modifié le :</value>
   </data>
   <data name="Accessed" xml:space="preserve">
-    <value>Accédé :</value>
+    <value>Dernier accès :</value>
   </data>
   <data name="RecentItemClearAllText" xml:space="preserve">
     <value>Effacer tous les éléments</value>
   </data>
   <data name="NavigationToolbarVisiblePathPlaceholderText" xml:space="preserve">
-    <value>Entrez un chemin pour naviguer ou tapez « &gt; » pour ouvrir la palette de commandes</value>
+    <value>Entrez un chemin pour naviguer ou tapez « &gt; » pour ouvrir la palette de commandes</value>
   </data>
   <data name="Search" xml:space="preserve">
     <value>Rechercher</value>
   </data>
   <data name="SearchSettings" xml:space="preserve">
-    <value>Rechercher dans les paramètres...</value>
+    <value>Rechercher dans les paramètres…</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>Aucun paramètre ne correspond à votre recherche.</value>
@@ -223,7 +223,7 @@
     <value>Afficher les extensions des types de fichiers connus</value>
   </data>
   <data name="SettingsFilesAndFoldersShowHiddenItems" xml:space="preserve">
-    <value>Afficher les fichiers et dossiers cachés</value>
+    <value>Afficher les fichiers et dossiers masqués</value>
   </data>
   <data name="ShowDotFiles" xml:space="preserve">
     <value>Afficher les fichiers dont le nom commence par un point</value>
@@ -232,7 +232,7 @@
     <value>Apparence</value>
   </data>
   <data name="BackgroundColor" xml:space="preserve">
-    <value>Couleurs du fond</value>
+    <value>Couleur d'arrière-plan</value>
   </data>
   <data name="Advanced" xml:space="preserve">
     <value>Avancé</value>
@@ -241,22 +241,22 @@
     <value>Mettre en cache les miniatures</value>
   </data>
   <data name="CacheSizeLimitDescription" xml:space="preserve">
-    <value>Espace disque maximal à utiliser pour le cache des miniatures (100 à 5000 Mio).</value>
+    <value>Espace disque maximal à utiliser pour le cache des miniatures (100 à 5 000 Mio).</value>
   </data>
   <data name="CacheSizeLimit" xml:space="preserve">
     <value>Limite de taille du cache</value>
   </data>
   <data name="ClearCachedThumbnails" xml:space="preserve">
-    <value>Supprimer les miniatures en cache pour libérer de l’espace</value>
+    <value>Supprimer les miniatures en cache pour libérer de l'espace</value>
   </data>
   <data name="CurrentCacheSize" xml:space="preserve">
-    <value>Taille actuelle du cache :</value>
+    <value>Taille actuelle du cache : </value>
   </data>
   <data name="ClearCache" xml:space="preserve">
     <value>Vider le cache</value>
   </data>
   <data name="SettingsOnStartupContinueWhereYouLeftOff.Content" xml:space="preserve">
-    <value>Continuez là où vous vous êtes arrêté</value>
+    <value>Reprendre là où vous vous étiez arrêté</value>
   </data>
   <data name="SettingsOnStartupOpenANewTab.Content" xml:space="preserve">
     <value>Ouvrir un nouvel onglet</value>
@@ -313,13 +313,13 @@
     <value>Épingler à la barre latérale</value>
   </data>
   <data name="WelcomeDialogTitle" xml:space="preserve">
-    <value>Bienvenue dans Files !</value>
+    <value>Bienvenue dans Files !</value>
   </data>
   <data name="WelcomeDialog.PrimaryButtonText" xml:space="preserve">
     <value>Accorder l'autorisation</value>
   </data>
   <data name="WelcomeDialogTextBlockText" xml:space="preserve">
-    <value>Pour commencer, vous devrez nous accorder l'autorisation d'afficher vos fichiers. Cela ouvrira une page de paramètres où vous pourrez nous accorder cette autorisation. Vous devrez relancer l'application une fois cette étape terminée.</value>
+    <value>Pour commencer, vous devrez nous accorder l'autorisation d'afficher vos fichiers. Cela ouvrira une page de paramètres où vous pourrez nous accorder cette autorisation. Vous devrez relancer l'application une fois cette étape terminée. </value>
   </data>
   <data name="Display" xml:space="preserve">
     <value>Affichage</value>
@@ -370,10 +370,10 @@
     <value>Suivant</value>
   </data>
   <data name="Up" xml:space="preserve">
-    <value>Haut</value>
+    <value>Remonter</value>
   </data>
   <data name="Refresh" xml:space="preserve">
-    <value>Rafraîchir</value>
+    <value>Actualiser</value>
   </data>
   <data name="ItemAlreadyExistsDialogContent" xml:space="preserve">
     <value>Un élément avec ce nom existe déjà dans ce dossier.</value>
@@ -382,7 +382,7 @@
     <value>Remplacer l'élément existant</value>
   </data>
   <data name="ItemAlreadyExistsDialogTitle" xml:space="preserve">
-    <value>L‘élément existe déjà</value>
+    <value>L'élément existe déjà</value>
   </data>
   <data name="SetAsLockscreen" xml:space="preserve">
     <value>Définir comme fond d'écran de verrouillage</value>
@@ -403,7 +403,7 @@
     <value>Le fichier auquel vous tentez d'accéder a peut-être été déplacé ou supprimé.</value>
   </data>
   <data name="CannotAccessPropertiesTitle" xml:space="preserve">
-    <value>Impossible d'ouvrir les propriétés pour ce fichier</value>
+    <value>Impossible d'ouvrir les propriétés de ce fichier</value>
   </data>
   <data name="CannotAccessPropertiesContent" xml:space="preserve">
     <value>Le fichier auquel vous tentez d'accéder a peut-être été déplacé ou supprimé.</value>
@@ -412,10 +412,10 @@
     <value>Fichier introuvable</value>
   </data>
   <data name="FolderNotFoundDialogText" xml:space="preserve">
-    <value>Le dossier auquel vous tentez d'accéder peut avoir été déplacé ou supprimé.</value>
+    <value>Le dossier auquel vous tentez d'accéder a peut-être été déplacé ou supprimé.</value>
   </data>
   <data name="FolderNotFoundDialogTitle" xml:space="preserve">
-    <value>Avez-vous supprimé ce dossier ?</value>
+    <value>Avez-vous supprimé ce dossier ?</value>
   </data>
   <data name="FileInUseByDialogText" xml:space="preserve">
     <value>Le fichier auquel vous tentez d'accéder est actuellement utilisé par {0}</value>
@@ -427,10 +427,10 @@
     <value>Le fichier est en cours d'utilisation</value>
   </data>
   <data name="CannotRunFileDialogTitle" xml:space="preserve">
-    <value>Cette application ne peut pas être exécutée sur votre PC</value>
+    <value>Cette application ne peut pas s'exécuter sur votre PC</value>
   </data>
   <data name="CannotRunFileDialogText" xml:space="preserve">
-    <value>Pour trouver une version pour votre PC, vérifier avec l'éditeur du logiciel.</value>
+    <value>Pour trouver une version adaptée à votre PC, renseignez-vous auprès de l'éditeur du logiciel.</value>
   </data>
   <data name="Layout" xml:space="preserve">
     <value>Disposition</value>
@@ -487,7 +487,7 @@
     <value>Envoyer vers</value>
   </data>
   <data name="FileNameTeachingTip.Subtitle" xml:space="preserve">
-    <value>Le nom de l'élément ne doit pas contenir les caractères suivants : \ / : * ? " &lt; &gt; |</value>
+    <value>Le nom de l'élément ne doit pas contenir les caractères suivants : \ / : * ? " &lt; &gt; |</value>
   </data>
   <data name="InvalidFilename.Text" xml:space="preserve">
     <value>Le nom de l'élément spécifié est invalide</value>
@@ -504,7 +504,7 @@
     <value>Oui</value>
   </data>
   <data name="ConfirmEmptyBinDialogContent" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir supprimer définitivement tous les éléments ?</value>
+    <value>Voulez-vous vraiment supprimer définitivement tous les éléments ?</value>
   </data>
   <data name="ConfirmEmptyBinDialogTitle" xml:space="preserve">
     <value>Vider la corbeille</value>
@@ -549,16 +549,16 @@
     <value>Tout dans {0}</value>
   </data>
   <data name="PropertiesDriveUsedSpace.Text" xml:space="preserve">
-    <value>Espace utilisé :</value>
+    <value>Espace utilisé :</value>
   </data>
   <data name="PropertiesDriveFreeSpace.Text" xml:space="preserve">
-    <value>Espace libre :</value>
+    <value>Espace libre :</value>
   </data>
   <data name="PropertiesDriveCapacity.Text" xml:space="preserve">
-    <value>Capacité :</value>
+    <value>Capacité :</value>
   </data>
   <data name="PropertiesDriveFileSystem.Text" xml:space="preserve">
-    <value>Système de fichiers :</value>
+    <value>Système de fichiers :</value>
   </data>
   <data name="JumpListRecentGroupHeader" xml:space="preserve">
     <value>Récent</value>
@@ -591,13 +591,13 @@
     <value>Ouvrir l'emplacement du fichier</value>
   </data>
   <data name="PropertiesShortcutItemArgs.Text" xml:space="preserve">
-    <value>Arguments :</value>
+    <value>Arguments :</value>
   </data>
   <data name="PropertiesShortcutItemPath.Text" xml:space="preserve">
-    <value>Destination :</value>
+    <value>Destination :</value>
   </data>
   <data name="PropertiesShortcutItemType.Text" xml:space="preserve">
-    <value>Type de raccourci :</value>
+    <value>Type de raccourci :</value>
   </data>
   <data name="PropertiesShortcutTypeLink" xml:space="preserve">
     <value>Lien web</value>
@@ -618,19 +618,19 @@
     <value>Files a rencontré un problème auquel les développeurs ne s'attendaient pas.</value>
   </data>
   <data name="ExceptionNotificationHeader" xml:space="preserve">
-    <value>Une erreur s'est produite !</value>
+    <value>Une erreur s'est produite !</value>
   </data>
   <data name="ExceptionNotificationReportButton" xml:space="preserve">
     <value>Signaler ce problème</value>
   </data>
   <data name="InvalidItemDialogContent" xml:space="preserve">
-    <value>L'élément référencé est invalide ou inaccessible.{0}Message d'erreur :{0}{1}</value>
+    <value>L'élément référencé est invalide ou inaccessible.{0}Message d'erreur :{0}{1}</value>
   </data>
   <data name="InvalidItemDialogTitle" xml:space="preserve">
     <value>Élément invalide</value>
   </data>
   <data name="SettingsAboutVersionTitle" xml:space="preserve">
-    <value>Version :</value>
+    <value>Version :</value>
   </data>
   <data name="ShareDialogFailMessage" xml:space="preserve">
     <value>Il n'y a rien à partager pour le moment…</value>
@@ -648,19 +648,19 @@
     <value>Partage de {0} {1}</value>
   </data>
   <data name="RenameErrorItemDeletedText" xml:space="preserve">
-    <value>L'élément que vous tentez de renommer n'existe plus. Veuillez vérifier l'emplacement correct de l'élément que vous avez besoin de renommer.</value>
+    <value>L'élément que vous tentez de renommer n'existe plus. Veuillez vérifier l'emplacement de l'élément que vous souhaitez renommer.</value>
   </data>
   <data name="RenameErrorItemDeletedTitle" xml:space="preserve">
     <value>L'élément n'existe plus</value>
   </data>
   <data name="RenameErrorNameInvalidText" xml:space="preserve">
-    <value>Le nom spécifié est invalide. Veuillez vérifier le nom désiré et essayez à nouveau.</value>
+    <value>Le nom spécifié est invalide. Veuillez vérifier le nom souhaité et réessayer.</value>
   </data>
   <data name="RenameErrorNameInvalidTitle" xml:space="preserve">
     <value>Nom d'élément invalide</value>
   </data>
   <data name="RenameErrorTooLongText" xml:space="preserve">
-    <value>La longueur du nom de l'élément dépasse la limite maximum. Veuillez vérifier le nom désiré et essayer à nouveau.</value>
+    <value>La longueur du nom de l'élément dépasse la limite maximale. Veuillez vérifier le nom souhaité et réessayer.</value>
   </data>
   <data name="RenameErrorTooLongTitle" xml:space="preserve">
     <value>Le nom de l'élément est trop long</value>
@@ -669,13 +669,13 @@
     <value>Afficher plus d'options</value>
   </data>
   <data name="RestartNotificationText.Text" xml:space="preserve">
-    <value>L'application doit être redémarrée pour appliquer ces paramètres, voulez-vous redémarrer l'application ?</value>
+    <value>L'application doit être redémarrée pour appliquer ces paramètres. Voulez-vous redémarrer l'application ?</value>
   </data>
   <data name="SponsorUsOnGitHub" xml:space="preserve">
     <value>Soutenez-nous sur GitHub</value>
   </data>
   <data name="AccessDeniedCreateDialogText" xml:space="preserve">
-    <value>Cet élément n'a pas pu être créé</value>
+    <value>Impossible de créer cet élément</value>
   </data>
   <data name="AccessDenied" xml:space="preserve">
     <value>Accès refusé</value>
@@ -717,7 +717,7 @@
     <value>Langue</value>
   </data>
   <data name="ShowConfirmationWhenDeletingItems" xml:space="preserve">
-    <value>Afficher une boîte de dialogue lors de la suppression d'éléments</value>
+    <value>Afficher une boîte de dialogue de confirmation lors de la suppression d'éléments</value>
   </data>
   <data name="PropertySaveErrorMessageText" xml:space="preserve">
     <value>Il y a eu un problème lors de l'enregistrement de certaines propriétés.</value>
@@ -789,7 +789,7 @@
     <value>Altitude</value>
   </data>
   <data name="PropertyDateTaken" xml:space="preserve">
-    <value>Date de prise</value>
+    <value>Date de prise de vue</value>
   </data>
   <data name="PropertyCameraManufacturer" xml:space="preserve">
     <value>Marque d'appareil</value>
@@ -834,7 +834,7 @@
     <value>Compositeur</value>
   </data>
   <data name="Conductor" xml:space="preserve">
-    <value>Conducteur</value>
+    <value>Chef d'orchestre</value>
   </data>
   <data name="PropertyDiscNumber" xml:space="preserve">
     <value>Numéro du disque</value>
@@ -900,7 +900,7 @@
     <value>URL du site de l'utilisateur</value>
   </data>
   <data name="PropertyWriter" xml:space="preserve">
-    <value>Éditeur</value>
+    <value>Scénariste</value>
   </data>
   <data name="PropertyYear" xml:space="preserve">
     <value>Année</value>
@@ -960,16 +960,16 @@
     <value>Compression</value>
   </data>
   <data name="PropertyFrameWidth" xml:space="preserve">
-    <value>Largeur de cadre</value>
+    <value>Largeur de l'image</value>
   </data>
   <data name="PropertyFrameHeight" xml:space="preserve">
-    <value>Hauteur de cadre</value>
+    <value>Hauteur de l'image</value>
   </data>
   <data name="PropertyOrientation" xml:space="preserve">
     <value>Orientation</value>
   </data>
   <data name="PropertySectionCore" xml:space="preserve">
-    <value>Cœur</value>
+    <value>Général</value>
   </data>
   <data name="PropertySectionImage" xml:space="preserve">
     <value>Image</value>
@@ -1008,7 +1008,7 @@
     <value>Élément de la corbeille</value>
   </data>
   <data name="ShortcutItemAutomation" xml:space="preserve">
-    <value>Raccourci</value>
+    <value>Élément raccourci</value>
   </data>
   <data name="Drives" xml:space="preserve">
     <value>Lecteurs</value>
@@ -1026,7 +1026,7 @@
     <value>Problème lors de l'éjection du périphérique</value>
   </data>
   <data name="EjectNotificationErrorDialogBody" xml:space="preserve">
-    <value>Cet appareil est actuellement utilisé. Fermez tous les programmes, fenêtres ou onglets qui pourraient utiliser l'appareil, puis réessayez.</value>
+    <value>Ce périphérique est actuellement utilisé. Fermez tous les programmes, fenêtres ou onglets qui pourraient l'utiliser, puis réessayez.</value>
   </data>
   <data name="Eject" xml:space="preserve">
     <value>Éjecter</value>
@@ -1056,7 +1056,7 @@
     <value>Résultats de la recherche dans {1} pour {0}</value>
   </data>
   <data name="SearchResultsFor" xml:space="preserve">
-    <value>Résultats de la recherche pour « {0} »</value>
+    <value>Résultats de la recherche pour « {0} »</value>
   </data>
   <data name="Details" xml:space="preserve">
     <value>Détails</value>
@@ -1107,10 +1107,10 @@
     <value>Ouvrir dans un nouveau panneau</value>
   </data>
   <data name="OpenInOtherPane" xml:space="preserve">
-    <value>Ouvrir dans un autre panneau</value>
+    <value>Ouvrir dans l'autre panneau</value>
   </data>
   <data name="OpenCurrentFolderInOtherPane" xml:space="preserve">
-    <value>Ouvrir le dossier actuel dans un autre panneau</value>
+    <value>Ouvrir le dossier actuel dans l'autre panneau</value>
   </data>
   <data name="FilesAndFolders" xml:space="preserve">
     <value>Fichiers et dossiers</value>
@@ -1128,7 +1128,7 @@
     <value>Confirmer</value>
   </data>
   <data name="DesiredName" xml:space="preserve">
-    <value>Nom désiré</value>
+    <value>Nom souhaité</value>
   </data>
   <data name="TogglePreviewPane" xml:space="preserve">
     <value>Afficher/Masquer le panneau d'aperçu</value>
@@ -1143,19 +1143,19 @@
     <value>Afficher/Masquer le panneau d'informations</value>
   </data>
   <data name="ToggleInfoPaneDescription" xml:space="preserve">
-    <value>Activer/Désactiver la visibilité des panneaux de détails/aperçu</value>
+    <value>Afficher/Masquer les panneaux de détails/aperçu</value>
   </data>
   <data name="ToggleToolbar" xml:space="preserve">
     <value>Afficher/Masquer la barre d'outils</value>
   </data>
   <data name="ToggleToolbarDescription" xml:space="preserve">
-    <value>Activer/Désactiver la visibilité de la barre d'outils</value>
+    <value>Afficher/Masquer la barre d'outils</value>
   </data>
   <data name="ToggleFilterHeader" xml:space="preserve">
     <value>Afficher/Masquer l'en-tête de filtrage</value>
   </data>
   <data name="ToggleFilterHeaderDescription" xml:space="preserve">
-    <value>Activer/Désactiver la visibilité de l'en-tête de filtrage</value>
+    <value>Afficher/Masquer l'en-tête de filtrage</value>
   </data>
   <data name="ToggleDualPane" xml:space="preserve">
     <value>Afficher/Masquer le double panneau</value>
@@ -1164,7 +1164,7 @@
     <value>Activer/Désactiver le mode double panneau</value>
   </data>
   <data name="DetailsPanePreviewNotAvaliableText" xml:space="preserve">
-    <value>Pas d'aperçu disponible</value>
+    <value>Aucun aperçu disponible</value>
   </data>
   <data name="PropertyItemName" xml:space="preserve">
     <value>Nom de l'élément</value>
@@ -1211,6 +1211,12 @@
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>Non calculé</value>
   </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calculer la taille des dossiers</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calculer la taille de tous les dossiers du dossier actuel</value>
+  </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Voir la taille</value>
   </data>
@@ -1218,7 +1224,7 @@
     <value>Inconnu</value>
   </data>
   <data name="RenameFileDialogText" xml:space="preserve">
-    <value>Si vous changez l'extension du fichier, celui-ci peut devenir inutilisable. Êtes-vous sûr de vouloir la changer ?</value>
+    <value>Si vous changez l'extension du fichier, celui-ci peut devenir inutilisable. Voulez-vous vraiment la changer ?</value>
   </data>
   <data name="DriveTypeCDRom" xml:space="preserve">
     <value>Lecteur CD-ROM</value>
@@ -1242,7 +1248,7 @@
     <value>Lecteur de disque RAM</value>
   </data>
   <data name="DriveTypeRemovable" xml:space="preserve">
-    <value>Stockage amovible</value>
+    <value>Périphérique de stockage amovible</value>
   </data>
   <data name="DriveTypeUnknown" xml:space="preserve">
     <value>Inconnu</value>
@@ -1284,7 +1290,7 @@
     <value>Cette action nécessite des droits d'administrateur</value>
   </data>
   <data name="ElevateConfirmDialog.Content" xml:space="preserve">
-    <value>Voulez-vous continuer en tant qu'administrateur ?</value>
+    <value>Voulez-vous continuer en tant qu'administrateur ?</value>
   </data>
   <data name="ColumnsShortcutTooltip" xml:space="preserve">
     <value>Colonnes (Ctrl+Maj+6)</value>
@@ -1299,31 +1305,31 @@
     <value>Bibliothèque</value>
   </data>
   <data name="LibraryLocations.Text" xml:space="preserve">
-    <value>Emplacements :</value>
+    <value>Emplacements :</value>
   </data>
   <data name="SetAsDefaultSavePath" xml:space="preserve">
     <value>Définir comme chemin de sauvegarde par défaut</value>
   </data>
   <data name="LibraryNoLocations.Text" xml:space="preserve">
-    <value>Pas d'emplacements</value>
+    <value>Aucun emplacement</value>
   </data>
   <data name="ErrorInputEmpty" xml:space="preserve">
-    <value>Le champ ne peut pas être vide !</value>
+    <value>Le champ ne peut pas être vide !</value>
   </data>
   <data name="ErrorNameInputRestrictedCharacters" xml:space="preserve">
-    <value>Le nom ne doit pas contenir les caractères suivants : \ / : * ? " &lt; &gt; |</value>
+    <value>Le nom ne doit pas contenir les caractères suivants : \ / : * ? " &lt; &gt; |</value>
   </data>
   <data name="ErrorNameInputRestricted" xml:space="preserve">
-    <value>Ce nom n'est pas autorisé !</value>
+    <value>Ce nom n'est pas autorisé !</value>
   </data>
   <data name="CreateLibraryErrorAlreadyExists" xml:space="preserve">
-    <value>Une bibliothèque avec ce nom existe déjà !</value>
+    <value>Une bibliothèque avec ce nom existe déjà !</value>
   </data>
   <data name="OpenStorageSense" xml:space="preserve">
     <value>Ouvrir l'Assistant Stockage</value>
   </data>
   <data name="OpenStorageSenseDescription" xml:space="preserve">
-    <value>Ouvrez la page Assistant Stockage dans les paramètres Windows</value>
+    <value>Ouvrir la page Assistant Stockage dans les paramètres Windows</value>
   </data>
   <data name="Cleanup" xml:space="preserve">
     <value>Nettoyer</value>
@@ -1356,10 +1362,10 @@
     <value>{0, plural, one {Il y a 1 nom de fichier en conflit} other {Il y a # noms de fichiers en conflit}}</value>
   </data>
   <data name="ConflictingItemsDialogSubtitleConflictsNonConflicts" xml:space="preserve">
-    <value>{0, plural, one {Il y a 1 nom de fichier en conflit} other {Il y a # noms de fichiers en conflit}}, et {1, plural, one {1 élément sortant} other {# éléments sortants}}</value>
+    <value>{0, plural, one {Il y a 1 nom de fichier en conflit} other {Il y a # noms de fichiers en conflit}} et {1, plural, one {1 élément sortant} other {# éléments sortants}}</value>
   </data>
   <data name="ConflictingItemsDialogTitle" xml:space="preserve">
-    <value>En conflit {0, plural, one {avec un nom de fichier} other {avec des noms de fichiers}}</value>
+    <value>{0, plural, one {Nom de fichier en conflit} other {Noms de fichiers en conflit}}</value>
   </data>
   <data name="CopyItemsDialogSubtitle" xml:space="preserve">
     <value>{0, plural, one {1 élément sera copié} other {# éléments seront copiés}}</value>
@@ -1383,10 +1389,10 @@
     <value>Créer des raccourcis à partir de la sélection</value>
   </data>
   <data name="ItemType" xml:space="preserve">
-    <value>Type :</value>
+    <value>Type :</value>
   </data>
   <data name="ToolTipDescriptionDate" xml:space="preserve">
-    <value>Date de modification :</value>
+    <value>Date de modification :</value>
   </data>
   <data name="OpenWith" xml:space="preserve">
     <value>Ouvrir avec</value>
@@ -1476,7 +1482,7 @@
     <value>{0} éléments</value>
   </data>
   <data name="ReopenClosedTab" xml:space="preserve">
-    <value>Restaurer l'onglet</value>
+    <value>Rouvrir l'onglet</value>
   </data>
   <data name="Rename" xml:space="preserve">
     <value>Renommer</value>
@@ -1539,10 +1545,10 @@
     <value>Compte inconnu</value>
   </data>
   <data name="SecurityCannotReadPropertiesText" xml:space="preserve">
-    <value>Vous n'avez pas les autorisations pour voir les propriétés de sécurité de cet objet. Cliquez sur « Autorisations avancées » pour continuer.</value>
+    <value>Vous n'avez pas les autorisations pour voir les propriétés de sécurité de cet objet. Cliquez sur « Autorisations avancées » pour continuer.</value>
   </data>
   <data name="SecurityOwnerLabel.Text" xml:space="preserve">
-    <value>Propriétaire :</value>
+    <value>Propriétaire :</value>
   </data>
   <data name="SecurityUnknownOwnerTextText" xml:space="preserve">
     <value>Propriétaire inconnu</value>
@@ -1563,7 +1569,7 @@
     <value>Restaurer les bibliothèques par défaut</value>
   </data>
   <data name="DialogRestoreLibrariesSubtitleText" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir restaurer les bibliothèques par défaut ? Tous vos fichiers resteront sur votre stockage.</value>
+    <value>Voulez-vous vraiment restaurer les bibliothèques par défaut ? Tous vos fichiers resteront sur votre stockage.</value>
   </data>
   <data name="DialogRestoreLibrariesTitleText" xml:space="preserve">
     <value>Restaurer les bibliothèques</value>
@@ -1575,7 +1581,7 @@
     <value>Autorisations spéciales</value>
   </data>
   <data name="Access" xml:space="preserve">
-    <value>Accéder</value>
+    <value>Accès</value>
   </data>
   <data name="SecurityAdvancedAppliesTo" xml:space="preserve">
     <value>S'applique à</value>
@@ -1656,7 +1662,7 @@
     <value>Prendre possession</value>
   </data>
   <data name="SecurityTraverseLabelText" xml:space="preserve">
-    <value>Visiter le dossier</value>
+    <value>Parcourir le dossier</value>
   </data>
   <data name="SecurityWriteAttributesLabelText" xml:space="preserve">
     <value>Écrire les attributs</value>
@@ -1710,7 +1716,7 @@
     <value>Charger l'aperçu complet</value>
   </data>
   <data name="PreviewPaneLoadCloudItemButton.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Télécharger l'élément depuis le cloud et charger l'aperçu</value>
+    <value>Télécharge l'élément depuis le cloud et charge l'aperçu</value>
   </data>
   <data name="DetailsArchiveItems" xml:space="preserve">
     <value>{0, plural, one {# élément} other {# éléments}} ({1, plural, one {# fichier} other {# fichiers}}, {2, plural, one {# dossier} other {# dossiers}})</value>
@@ -1722,7 +1728,7 @@
     <value>WSL</value>
   </data>
   <data name="SideBarHideSectionFromSideBarText" xml:space="preserve">
-    <value>Cacher la section {0}</value>
+    <value>Masquer la section {0}</value>
   </data>
   <data name="AddFile" xml:space="preserve">
     <value>Ajouter un fichier</value>
@@ -1737,19 +1743,19 @@
     <value>Fermer</value>
   </data>
   <data name="ConsentDialogPrimaryButtonText" xml:space="preserve">
-    <value>Mise à jour</value>
+    <value>Mettre à jour</value>
   </data>
   <data name="Home" xml:space="preserve">
     <value>Accueil</value>
   </data>
   <data name="ArchiveExtractionCompletedSuccessfullyText" xml:space="preserve">
-    <value>L'extraction des archives s'est terminée avec succès.</value>
+    <value>L'extraction de l'archive s'est terminée avec succès.</value>
   </data>
   <data name="ExtractingArchiveText" xml:space="preserve">
     <value>Extraction de l'archive</value>
   </data>
   <data name="ExtractingCompleteText" xml:space="preserve">
-    <value>Extraction terminée !</value>
+    <value>Extraction terminée !</value>
   </data>
   <data name="BaseLayoutItemContextFlyoutOpenParentFolderText" xml:space="preserve">
     <value>Ouvrir le dossier parent</value>
@@ -1785,13 +1791,13 @@
     <value>Fournissez votre identifiant :</value>
   </data>
   <data name="CredentialDialogIncorrectPassword" xml:space="preserve">
-    <value>Le mot de passe est incorrect. Veuillez réessayer.</value>
+    <value>Le mot de passe est incorrect. Réessayez.</value>
   </data>
   <data name="PasswordRequired" xml:space="preserve">
     <value>Mot de passe obligatoire</value>
   </data>
   <data name="PasswordRequiredMessage" xml:space="preserve">
-    <value>Cet emplacement est protégé par un mot de passe. Rafraîchissez pour saisir le mot de passe.</value>
+    <value>Cet emplacement est protégé par un mot de passe. Actualisez pour saisir le mot de passe.</value>
   </data>
   <data name="CredentialDialogUserName.PlaceholderText" xml:space="preserve">
     <value>Nom d'utilisateur</value>
@@ -1809,7 +1815,7 @@
     <value>Colonnes</value>
   </data>
   <data name="Cards" xml:space="preserve">
-    <value>Tuiles</value>
+    <value>Cartes</value>
   </data>
   <data name="OpenFoldersInNewTab" xml:space="preserve">
     <value>Ouvrir les dossiers dans un nouvel onglet</value>
@@ -1836,7 +1842,7 @@
     <value>Soumettre un rapport de bug</value>
   </data>
   <data name="SettingsSetAsDefaultFileManager" xml:space="preserve">
-    <value>Définir Files comme explorateur de fichiers par défaut</value>
+    <value>Définir Files comme gestionnaire de fichiers par défaut</value>
   </data>
   <data name="SettingsSetAsOpenDialog" xml:space="preserve">
     <value>Utiliser Files comme sélecteur de fichiers</value>
@@ -1845,7 +1851,7 @@
     <value>Étiquette</value>
   </data>
   <data name="OpenFilesWithOneClick" xml:space="preserve">
-    <value>Ouvrir les fichiers d’un simple clic</value>
+    <value>Ouvrir les fichiers d'un simple clic</value>
   </data>
   <data name="FolderPath" xml:space="preserve">
     <value>Chemin du dossier</value>
@@ -1857,7 +1863,7 @@
     <value>Importer les paramètres</value>
   </data>
   <data name="SettingsImportErrorDescription" xml:space="preserve">
-    <value>Importation des paramètres impossible. Le fichier de paramètres est corrompu.</value>
+    <value>Impossible d'importer les paramètres. Le fichier de paramètres est corrompu.</value>
   </data>
   <data name="SettingsImportErrorTitle" xml:space="preserve">
     <value>Erreur lors de l'importation des paramètres</value>
@@ -1899,10 +1905,10 @@
     <value>Système</value>
   </data>
   <data name="CompatibilitySystemEnhanced" xml:space="preserve">
-    <value>Système (Amélioré)</value>
+    <value>Système (avancé)</value>
   </data>
   <data name="CompatibilityReducedColorModeColor16bit" xml:space="preserve">
-    <value>Couleur 16 bits (65536)</value>
+    <value>Couleur 16 bits (65 536)</value>
   </data>
   <data name="CompatibilityReducedColorModeColor8bit" xml:space="preserve">
     <value>Couleur 8 bits (256)</value>
@@ -1983,7 +1989,7 @@
     <value>Attributs</value>
   </data>
   <data name="Hidden" xml:space="preserve">
-    <value>Caché</value>
+    <value>Masqué</value>
   </data>
   <data name="MoreDetails" xml:space="preserve">
     <value>Plus de détails</value>
@@ -2021,14 +2027,20 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Exécuter avec PowerShell</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>The script couldn't be extracted from the archive.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>The script wasn't run because the security zone of the archive couldn't be read or saved.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Le calcul de la taille des dossiers consomme beaucoup de ressources et peut entraîner une augmentation de l'utilisation du processeur.</value>
   </data>
   <data name="RotateLeft" xml:space="preserve">
-    <value>Tourner à gauche</value>
+    <value>Faire pivoter à gauche</value>
   </data>
   <data name="RotateRight" xml:space="preserve">
-    <value>Tourner à droite</value>
+    <value>Faire pivoter à droite</value>
   </data>
   <data name="Install" xml:space="preserve">
     <value>Installer</value>
@@ -2061,7 +2073,7 @@
     <value>Universel</value>
   </data>
   <data name="DateFormatSample" xml:space="preserve">
-    <value>ex : {0}, {1}</value>
+    <value>ex. : {0}, {1}</value>
   </data>
   <data name="SettingsFilesAndFoldersShowThumbnails" xml:space="preserve">
     <value>Afficher les miniatures</value>
@@ -2070,7 +2082,7 @@
     <value>Réessayer</value>
   </data>
   <data name="ErrorDialogUnsupportedMoveOperation" xml:space="preserve">
-    <value>L'opération de déplacement n'est pas prise en charge dans ce contexte. Voulez-vous copier les éléments ?</value>
+    <value>L'opération de déplacement n'est pas prise en charge dans ce contexte. Voulez-vous copier les éléments ?</value>
   </data>
   <data name="HiddenItems" xml:space="preserve">
     <value>Éléments masqués</value>
@@ -2085,10 +2097,10 @@
     <value>Définir comme diaporama du bureau</value>
   </data>
   <data name="SizeAllColumnsToFit" xml:space="preserve">
-    <value>Adapter la largeur des colonnes</value>
+    <value>Adapter la largeur de toutes les colonnes</value>
   </data>
   <data name="FileExplorerTags" xml:space="preserve">
-    <value>Tags (File Explorer)</value>
+    <value>Étiquettes (Explorateur de fichiers)</value>
     <comment>Header of the Windows Tags column, named this way to tell it apart from the Files Tags column.</comment>
   </data>
   <data name="AutoFitColumns" xml:space="preserve">
@@ -2101,10 +2113,10 @@
     <value>Ajuster automatiquement les colonnes au contenu</value>
   </data>
   <data name="Adaptive" xml:space="preserve">
-    <value>Adaptatif</value>
+    <value>Disposition adaptative</value>
   </data>
   <data name="AdaptiveShortcutTooltip" xml:space="preserve">
-    <value>Adaptatif (Ctrl+Maj+7)</value>
+    <value>Disposition adaptative (Ctrl+Maj+7)</value>
   </data>
   <data name="BaseLayoutContextFlyoutAdaptive.KeyboardAcceleratorTextOverride" xml:space="preserve">
     <value>Ctrl+Maj+7</value>
@@ -2116,13 +2128,13 @@
     <value>Comportements</value>
   </data>
   <data name="Hello" xml:space="preserve">
-    <value>Bonjour !</value>
+    <value>Bonjour !</value>
   </data>
   <data name="ReviewFilesSubtitle" xml:space="preserve">
-    <value>Vous appréciez Files ? Pensez à laisser un avis dans le Microsoft Store.</value>
+    <value>Vous appréciez Files ? Pensez à laisser un avis dans le Microsoft Store.</value>
   </data>
   <data name="SponsorSubtitle" xml:space="preserve">
-    <value>Vous appréciez Files ? Pensez à soutenir le projet sur GitHub.</value>
+    <value>Vous appréciez Files ? Pensez à soutenir le projet sur GitHub.</value>
   </data>
   <data name="Sponsor" xml:space="preserve">
     <value>Sponsor</value>
@@ -2161,16 +2173,16 @@
     <value>Écran de verrouillage</value>
   </data>
   <data name="OpenFolderWithOneClick" xml:space="preserve">
-    <value>Ouvrir les dossiers d'un seul clic</value>
+    <value>Ouvrir les dossiers d'un simple clic</value>
   </data>
   <data name="OpenFolderWithOneClickInColumnsView" xml:space="preserve">
-    <value>Ouvrir les dossiers d’un simple clic en mode colonnes</value>
+    <value>Ouvrir les dossiers d'un simple clic dans la vue colonnes</value>
   </data>
   <data name="SingleClickToOpen" xml:space="preserve">
-    <value>Ouvrir les éléments d’un simple clic</value>
+    <value>Ouvrir les éléments d'un simple clic</value>
   </data>
   <data name="SingleClickFoldersInColumnsViewHeader" xml:space="preserve">
-    <value>Dossiers en mode colonnes</value>
+    <value>Dossiers dans la vue colonnes</value>
   </data>
   <data name="OpeningItems" xml:space="preserve">
     <value>Ouverture des éléments</value>
@@ -2197,13 +2209,13 @@
     <value>Sélectionner les fichiers et dossiers lorsqu'ils sont survolés</value>
   </data>
   <data name="ConfirmRestoreBinDialogContent" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir restaurer tous les éléments de la corbeille ?</value>
+    <value>Voulez-vous vraiment restaurer tous les éléments de la corbeille ?</value>
   </data>
   <data name="ConfirmRestoreBinDialogTitle" xml:space="preserve">
     <value>Restaurer tous les éléments</value>
   </data>
   <data name="ConfirmRestoreSelectionBinDialogContent" xml:space="preserve">
-    <value>Veux-tu restaurer {0, plural, one {l'élément sélectionné} other {{0} éléments sélectionnés}} ?</value>
+    <value>Voulez-vous restaurer {0, plural, one {l'élément sélectionné} other {les {0} éléments sélectionnés}} ?</value>
   </data>
   <data name="ConfirmRestoreSelectionBinDialogTitle" xml:space="preserve">
     <value>Restaurer la sélection</value>
@@ -2218,10 +2230,10 @@
     <value>Le raccourci ne peut pas être ouvert</value>
   </data>
   <data name="DeleteShortcutDescription" xml:space="preserve">
-    <value>La destination cible {0} est introuvable. Voulez-vous supprimer ce raccourci ?</value>
+    <value>La destination cible {0} est introuvable. Voulez-vous supprimer ce raccourci ?</value>
   </data>
   <data name="AccessDeniedToFolder" xml:space="preserve">
-    <value>Vous n'avez pas l'autorisation pour accéder à ce dossier.</value>
+    <value>Vous n'avez pas l'autorisation d'accéder à ce dossier.</value>
   </data>
   <data name="ArchivePassword" xml:space="preserve">
     <value>Mot de passe de l'archive</value>
@@ -2236,7 +2248,7 @@
     <value>Chemin</value>
   </data>
   <data name="SortingAndGrouping" xml:space="preserve">
-    <value>Tri et groupement</value>
+    <value>Tri et regroupement</value>
   </data>
   <data name="CreateArchive" xml:space="preserve">
     <value>Créer une archive</value>
@@ -2245,7 +2257,7 @@
     <value>Certains éléments ne peuvent pas être compressés</value>
   </data>
   <data name="CompressSkippedItemsDialogText" xml:space="preserve">
-    <value>{0, plural,one {L'élement suivant ne peut pas être compressé} other {Les élements suivants ne peuvent pas être compressés}}. Souhaitez-vous ignorer {0, plural,one {cet élément} other {ces éléments}} ?</value>
+    <value>{0, plural, one {L'élément suivant ne peut pas être compressé} other {Les éléments suivants ne peuvent pas être compressés}}. Souhaitez-vous ignorer {0, plural, one {cet élément} other {ces éléments}} ?</value>
   </data>
   <data name="CompressIntoZip" xml:space="preserve">
     <value>Créer une archive ZIP</value>
@@ -2284,7 +2296,7 @@
     <value>Aucun</value>
   </data>
   <data name="SplittingSize" xml:space="preserve">
-    <value>Taille de la division</value>
+    <value>Taille des volumes</value>
   </data>
   <data name="DoNotSplit" xml:space="preserve">
     <value>Ne pas diviser</value>
@@ -2299,10 +2311,10 @@
     <value>Taille des mots</value>
   </data>
   <data name="EstimatedMemoryUsage" xml:space="preserve">
-    <value>Utilisation mémoire estimée : {0}</value>
+    <value>Utilisation mémoire estimée : {0}</value>
   </data>
   <data name="AvailableMemory" xml:space="preserve">
-    <value>Mémoire disponible : {0}</value>
+    <value>Mémoire disponible : {0}</value>
   </data>
   <data name="CD" xml:space="preserve">
     <value>CD</value>
@@ -2329,16 +2341,16 @@
     <value>Statut de la synchronisation</value>
   </data>
   <data name="GroupBy" xml:space="preserve">
-    <value>Grouper par</value>
+    <value>Regrouper par</value>
   </data>
   <data name="SortBy" xml:space="preserve">
     <value>Trier par</value>
   </data>
   <data name="GroupInDescendingOrder" xml:space="preserve">
-    <value>Grouper dans l'ordre descendant</value>
+    <value>Regrouper par ordre décroissant</value>
   </data>
   <data name="SortInDescendingOrder" xml:space="preserve">
-    <value>Trier dans l'ordre descendant</value>
+    <value>Trier par ordre décroissant</value>
   </data>
   <data name="NewShortcutDialogTitle" xml:space="preserve">
     <value>Créer un nouveau raccourci</value>
@@ -2347,16 +2359,16 @@
     <value>Créez des raccourcis vers des programmes locaux ou réseau, des fichiers, des dossiers, des ordinateurs ou des adresses Internet.</value>
   </data>
   <data name="NewShortcutDialogPrompt" xml:space="preserve">
-    <value>Entrez l'emplacement de l'élément :</value>
+    <value>Entrez l'emplacement de l'élément :</value>
   </data>
   <data name="AddDialogListShortcutSubHeader" xml:space="preserve">
     <value>Crée un raccourci</value>
   </data>
   <data name="RecentFilesDisabledOnWindowsWarning" xml:space="preserve">
-    <value>Les fichiers récemment utilisés sont actuellement désactivés dans l'explorateur de fichiers Windows.</value>
+    <value>Les fichiers récemment utilisés sont actuellement désactivés dans l'Explorateur de fichiers Windows.</value>
   </data>
   <data name="EditSettingsFile" xml:space="preserve">
-    <value>Modifier le fichier des paramètres</value>
+    <value>Modifier le fichier de paramètres</value>
   </data>
   <data name="EditSettingsFileDescription" xml:space="preserve">
     <value>Ouvrir le fichier de paramètres dans votre éditeur par défaut</value>
@@ -2368,10 +2380,10 @@
     <value>Ouvrir les notes de version</value>
   </data>
   <data name="CannotCreateShortcutDialogTitle" xml:space="preserve">
-    <value>La création d'un raccourci à cet emplacement nécessite des privilèges administrateur</value>
+    <value>La création d'un raccourci à cet emplacement nécessite des privilèges d'administrateur</value>
   </data>
   <data name="CannotCreateShortcutDialogMessage" xml:space="preserve">
-    <value>Souhaitez-vous plutôt créer le raccourci sur le bureau ?</value>
+    <value>Souhaitez-vous plutôt créer le raccourci sur le bureau ?</value>
   </data>
   <data name="ErrorDialogNameNotAllowed" xml:space="preserve">
     <value>Le nom de l'élément spécifié est invalide</value>
@@ -2386,13 +2398,13 @@
     <value>Voir plus</value>
   </data>
   <data name="ShowEditTagsMenu" xml:space="preserve">
-    <value>Afficher la modification des étiquettes en survolant</value>
+    <value>Afficher le menu de modification des étiquettes</value>
   </data>
   <data name="ShowCompressionOptions" xml:space="preserve">
     <value>Afficher les options de compression</value>
   </data>
   <data name="ShowSendToMenu" xml:space="preserve">
-    <value>Afficher le menu « Envoyer vers »</value>
+    <value>Afficher le menu « Envoyer vers »</value>
   </data>
   <data name="ShowOpenInNewTab" xml:space="preserve">
     <value>Afficher l'option pour ouvrir les dossiers dans un nouvel onglet</value>
@@ -2404,7 +2416,7 @@
     <value>Accès rapide</value>
   </data>
   <data name="NetworkAuthenticationDialogMessage" xml:space="preserve">
-    <value>Entrez vos identifiants afin de vous connecter à : {0}</value>
+    <value>Entrez vos identifiants afin de vous connecter à : {0}</value>
   </data>
   <data name="NetworkAuthenticationDialogTitle" xml:space="preserve">
     <value>Entrez les identifiants réseau</value>
@@ -2440,7 +2452,7 @@
     <value>Créer une nouvelle étiquette</value>
   </data>
   <data name="Loading" xml:space="preserve">
-    <value>Chargement...</value>
+    <value>Chargement…</value>
   </data>
   <data name="ContextMenuOptions" xml:space="preserve">
     <value>Options du menu contextuel</value>
@@ -2458,7 +2470,7 @@
     <value>Plein écran</value>
   </data>
   <data name="ConfirmDeleteTag" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir supprimer cette étiquette ?</value>
+    <value>Voulez-vous vraiment supprimer cette étiquette ?</value>
   </data>
   <data name="PlayAll" xml:space="preserve">
     <value>Tout lire</value>
@@ -2497,7 +2509,7 @@
     <value>Une erreur s'est produite lors du calcul</value>
   </data>
   <data name="CalculationErrorFileIsOpen" xml:space="preserve">
-    <value>Échec du calcul du hachage, veuillez fermer le fichier et réessayer.</value>
+    <value>Impossible de calculer le hachage. Veuillez fermer le fichier et réessayer.</value>
   </data>
   <data name="CalculationOnlineFileHashError" xml:space="preserve">
     <value>Les hachages ne sont pas disponibles pour les fichiers en ligne</value>
@@ -2512,7 +2524,7 @@
     <value>Sélectionnez les hachages à afficher</value>
   </data>
   <data name="Calculating" xml:space="preserve">
-    <value>Calcul en cours...</value>
+    <value>Calcul en cours…</value>
   </data>
   <data name="JumpListPinnedGroupHeader" xml:space="preserve">
     <value>Éléments épinglés</value>
@@ -2545,7 +2557,7 @@
     <value>Ouvrir la page d'aide en ligne dans votre navigateur</value>
   </data>
   <data name="ToggleFullScreenDescription" xml:space="preserve">
-    <value>Basculer en mode plein écran</value>
+    <value>Activer/Désactiver le mode plein écran</value>
   </data>
   <data name="EnterCompactOverlayDescription" xml:space="preserve">
     <value>Entrer en mode compact</value>
@@ -2569,19 +2581,19 @@
     <value>Passer au thème sombre</value>
   </data>
   <data name="SwitchToDefaultThemeDescription" xml:space="preserve">
-    <value>Utiliser le thème système</value>
+    <value>Passer au thème système</value>
   </data>
   <data name="SearchDescription" xml:space="preserve">
     <value>Démarrer la recherche dans l'OmniBar</value>
   </data>
   <data name="ToggleShowHiddenItemsDescription" xml:space="preserve">
-    <value>Activer/Désactiver la visibilité des éléments cachés</value>
+    <value>Afficher/Masquer les éléments masqués</value>
   </data>
   <data name="ToggleDotFilesSettingDescription" xml:space="preserve">
-    <value>Activer/Désactiver la visibilité des fichiers dont le nom commence par un point</value>
+    <value>Afficher/Masquer les fichiers dont le nom commence par un point</value>
   </data>
   <data name="ToggleShowFileExtensionsDescription" xml:space="preserve">
-    <value>Activer/Désactiver la visibilité des extensions de fichiers</value>
+    <value>Afficher/Masquer les extensions de fichiers</value>
   </data>
   <data name="TogglePreviewPaneDescription" xml:space="preserve">
     <value>Afficher/Masquer le panneau d'aperçu pour afficher l'aperçu des fichiers</value>
@@ -2635,7 +2647,7 @@
     <value>Vider le contenu de la corbeille</value>
   </data>
   <data name="FormatDriveDescription" xml:space="preserve">
-    <value>Ouvrir le menu « Formater le lecteur » pour l'élément sélectionné</value>
+    <value>Ouvrir le menu « Formater le lecteur » pour l'élément sélectionné</value>
   </data>
   <data name="RestoreRecycleBinDescription" xml:space="preserve">
     <value>Restaurer {0, plural, one {l'élément sélectionné} other {les éléments sélectionnés}} depuis la corbeille</value>
@@ -2665,13 +2677,13 @@
     <value>Inverser les éléments sélectionnés</value>
   </data>
   <data name="ClearSelectionDescription" xml:space="preserve">
-    <value>Inverser les éléments sélectionnés</value>
+    <value>Désélectionner tous les éléments</value>
   </data>
   <data name="ToggleSelectDescription" xml:space="preserve">
-    <value>Activer/Désactiver la sélection d'éléments</value>
+    <value>Sélectionner/Désélectionner l'élément</value>
   </data>
   <data name="ShareItemDescription" xml:space="preserve">
-    <value>Partager {0, plural, one {le fichier} other {les fichiers}} avec d'autres</value>
+    <value>Partager {0, plural, one {le fichier sélectionné} other {les fichiers sélectionnés}} avec d'autres</value>
   </data>
   <data name="PinToStartDescription" xml:space="preserve">
     <value>Épingler {0, plural, one {l'élément} other {les éléments}} au menu Démarrer</value>
@@ -2746,10 +2758,10 @@
     <value>Extraire {0, plural, one {l'archive sélectionnée} other {les archives sélectionnées}} vers un nouveau dossier</value>
   </data>
   <data name="RotateLeftDescription" xml:space="preserve">
-    <value>Tourner {0, plural, one {l'image sélectionnée} other {les images sélectionnées}} vers la gauche</value>
+    <value>Faire pivoter {0, plural, one {l'image sélectionnée} other {les images sélectionnées}} vers la gauche</value>
   </data>
   <data name="RotateRightDescription" xml:space="preserve">
-    <value>Tourner {0, plural, one {l'image sélectionnée} other {les images sélectionnées}} vers la droite</value>
+    <value>Faire pivoter {0, plural, one {l'image sélectionnée} other {les images sélectionnées}} vers la droite</value>
   </data>
   <data name="OpenSettingsDescription" xml:space="preserve">
     <value>Ouvrir la page des paramètres</value>
@@ -2767,13 +2779,13 @@
     <value>Augmenter la taille des éléments dans la vue actuelle</value>
   </data>
   <data name="LayoutDetailsDescription" xml:space="preserve">
-    <value>Afficher en mode détails</value>
+    <value>Passer à la vue détails</value>
   </data>
   <data name="LayoutCardsDescription" xml:space="preserve">
-    <value>Afficher en mode cartes</value>
+    <value>Passer à la vue cartes</value>
   </data>
   <data name="LayoutListDescription" xml:space="preserve">
-    <value>Afficher en liste</value>
+    <value>Passer à la vue liste</value>
   </data>
   <data name="List" xml:space="preserve">
     <value>Liste</value>
@@ -2782,13 +2794,13 @@
     <value>Grille</value>
   </data>
   <data name="LayoutGridDescription" xml:space="preserve">
-    <value>Afficher en grille</value>
+    <value>Passer à la vue grille</value>
   </data>
   <data name="LayoutColumnsDescription" xml:space="preserve">
-    <value>Afficher en colonnes</value>
+    <value>Passer à la vue colonnes</value>
   </data>
   <data name="LayoutAdaptiveDescription" xml:space="preserve">
-    <value>Adapter automatiquement la vue</value>
+    <value>Changer de vue de manière adaptative</value>
   </data>
   <data name="SortByNameDescription" xml:space="preserve">
     <value>Trier les éléments par nom</value>
@@ -2824,49 +2836,49 @@
     <value>Trier les éléments par ordre décroissant</value>
   </data>
   <data name="ToggleSortDirectionDescription" xml:space="preserve">
-    <value>Activer/Désactiver la direction de tri des éléments</value>
+    <value>Inverser l'ordre de tri des éléments</value>
   </data>
   <data name="GroupByNoneDescription" xml:space="preserve">
     <value>Lister les éléments sans regroupement</value>
   </data>
   <data name="GroupByNameDescription" xml:space="preserve">
-    <value>Grouper les éléments par nom</value>
+    <value>Regrouper les éléments par nom</value>
   </data>
   <data name="GroupByDateModifiedDescription" xml:space="preserve">
-    <value>Grouper les éléments par date de modification</value>
+    <value>Regrouper les éléments par date de modification</value>
   </data>
   <data name="GroupByDateCreatedDescription" xml:space="preserve">
-    <value>Grouper les éléments par date de création</value>
+    <value>Regrouper les éléments par date de création</value>
   </data>
   <data name="GroupBySizeDescription" xml:space="preserve">
-    <value>Grouper les éléments par taille</value>
+    <value>Regrouper les éléments par taille</value>
   </data>
   <data name="GroupByTypeDescription" xml:space="preserve">
-    <value>Grouper les éléments par type</value>
+    <value>Regrouper les éléments par type</value>
   </data>
   <data name="GroupBySyncStatusDescription" xml:space="preserve">
-    <value>Grouper les éléments par statut de synchronisation</value>
+    <value>Regrouper les éléments par statut de synchronisation</value>
   </data>
   <data name="GroupByTagDescription" xml:space="preserve">
-    <value>Grouper les éléments par étiquettes</value>
+    <value>Regrouper les éléments par étiquette</value>
   </data>
   <data name="GroupByOriginalFolderDescription" xml:space="preserve">
-    <value>Grouper les éléments par dossier original</value>
+    <value>Regrouper les éléments par dossier d'origine</value>
   </data>
   <data name="GroupByDateDeletedDescription" xml:space="preserve">
-    <value>Grouper les éléments par date de suppression</value>
+    <value>Regrouper les éléments par date de suppression</value>
   </data>
   <data name="GroupByFolderPathDescription" xml:space="preserve">
-    <value>Grouper les éléments par chemin de dossier</value>
+    <value>Regrouper les éléments par chemin de dossier</value>
   </data>
   <data name="GroupAscendingDescription" xml:space="preserve">
-    <value>Trier les groupes en ordre croissant</value>
+    <value>Trier les groupes par ordre croissant</value>
   </data>
   <data name="GroupDescendingDescription" xml:space="preserve">
-    <value>Trier les groupes en ordre décroissant</value>
+    <value>Trier les groupes par ordre décroissant</value>
   </data>
   <data name="ToggleGroupDirectionDescription" xml:space="preserve">
-    <value>Activer/Désactiver la direction de tri des groupes</value>
+    <value>Inverser l'ordre de tri des groupes</value>
   </data>
   <data name="NewTabDescription" xml:space="preserve">
     <value>Ouvrir un nouvel onglet</value>
@@ -2896,7 +2908,7 @@
     <value>Fermer tous les onglets, y compris l'onglet actuel</value>
   </data>
   <data name="ReopenClosedTabDescription" xml:space="preserve">
-    <value>Restaurer le dernier onglet fermé</value>
+    <value>Rouvrir le dernier onglet fermé</value>
   </data>
   <data name="PreviousTabDescription" xml:space="preserve">
     <value>Passer à l'onglet précédent</value>
@@ -2911,7 +2923,7 @@
     <value>Fermer le panneau actif</value>
   </data>
   <data name="FocusOtherPane" xml:space="preserve">
-    <value>Se focaliser sur un autre panneau</value>
+    <value>Activer l'autre panneau</value>
   </data>
   <data name="FocusOtherPaneDescription" xml:space="preserve">
     <value>Basculer le focus vers l'autre panneau</value>
@@ -2988,11 +3000,11 @@
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.PageDown" xml:space="preserve">
-    <value>Page Bas</value>
+    <value>Pg suiv</value>
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.PageUp" xml:space="preserve">
-    <value>Page Haut</value>
+    <value>Pg préc</value>
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.Separator" xml:space="preserve">
@@ -3040,7 +3052,7 @@
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.Mail" xml:space="preserve">
-    <value>E-Mail</value>
+    <value>E-mail</value>
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.BrowserGoHome" xml:space="preserve">
@@ -3056,7 +3068,7 @@
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.BrowserRefresh" xml:space="preserve">
-    <value>RafraîchirNavigateur</value>
+    <value>ActualiserNavigateur</value>
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.BrowserStop" xml:space="preserve">
@@ -3088,7 +3100,7 @@
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.MediaSelect" xml:space="preserve">
-    <value>SelectionMédia</value>
+    <value>SélectionMédia</value>
     <comment>Key name for hotkeys in menus. Use abbreviation if possible.</comment>
   </data>
   <data name="Key.MediaMute" xml:space="preserve">
@@ -3107,7 +3119,7 @@
     <value>Modifier</value>
   </data>
   <data name="ToggleSelect" xml:space="preserve">
-    <value>Activer/Désactiver la sélection</value>
+    <value>Sélectionner/Désélectionner</value>
   </data>
   <data name="ShowFileExtensionWarning" xml:space="preserve">
     <value>Afficher un avertissement lors du changement d'extensions de fichier</value>
@@ -3143,7 +3155,7 @@
     <value>Emplacement invalide</value>
   </data>
   <data name="CopyFileWithoutProperties" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir copier ces fichiers sans leurs propriétés ?</value>
+    <value>Voulez-vous vraiment copier ces fichiers sans leurs propriétés ?</value>
   </data>
   <data name="FilePropertiesCannotBeCopied" xml:space="preserve">
     <value>Ces fichiers ont des propriétés qui ne peuvent pas être copiées vers le nouvel emplacement</value>
@@ -3152,7 +3164,7 @@
     <value>Ces fichiers ont des propriétés qui ne peuvent pas être déplacées vers le nouvel emplacement</value>
   </data>
   <data name="MoveFileWithoutProperties" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir déplacer ces fichiers sans leurs propriétés ?</value>
+    <value>Voulez-vous vraiment déplacer ces fichiers sans leurs propriétés ?</value>
   </data>
   <data name="ShowCheckboxesWhenSelectingItems" xml:space="preserve">
     <value>Afficher les cases à cocher lors de la sélection des éléments</value>
@@ -3173,7 +3185,7 @@
     <value>Supprimer définitivement</value>
   </data>
   <data name="DeleteItemPermanentlyDescription" xml:space="preserve">
-    <value>Supprimer définitivement {0, plural, one {l'élément} other {les éléments}}</value>
+    <value>Supprimer définitivement {0, plural, one {l'élément sélectionné} other {les éléments sélectionnés}}</value>
   </data>
   <data name="PlayAllDescription" xml:space="preserve">
     <value>Lire les fichiers médias sélectionnés</value>
@@ -3185,13 +3197,13 @@
     <value>Rétablir la dernière opération</value>
   </data>
   <data name="Location" xml:space="preserve">
-    <value>Emplacement :</value>
+    <value>Emplacement :</value>
   </data>
   <data name="GroupByMonthDescription" xml:space="preserve">
-    <value>Grouper les éléments par mois</value>
+    <value>Regrouper les éléments par mois</value>
   </data>
   <data name="GroupByYearDescription" xml:space="preserve">
-    <value>Grouper les éléments par année</value>
+    <value>Regrouper les éléments par année</value>
   </data>
   <data name="Month" xml:space="preserve">
     <value>Mois</value>
@@ -3200,49 +3212,49 @@
     <value>Jour</value>
   </data>
   <data name="ToggleGroupByDateUnitDescription" xml:space="preserve">
-    <value>Activer/Désactiver l'unité de regroupement par date</value>
+    <value>Changer l'unité de regroupement par date</value>
   </data>
   <data name="ToggleGroupingUnit" xml:space="preserve">
-    <value>Activer/Désactiver l'unité de regroupement</value>
+    <value>Changer l'unité de regroupement</value>
   </data>
   <data name="Year" xml:space="preserve">
     <value>Année</value>
   </data>
   <data name="GroupByDateUnit" xml:space="preserve">
-    <value>Grouper par unité de date</value>
+    <value>Regrouper par unité de date</value>
   </data>
   <data name="GroupByDateCreatedDayDescription" xml:space="preserve">
-    <value>Grouper les éléments par jour de création</value>
+    <value>Regrouper les éléments par jour de création</value>
   </data>
   <data name="GroupByDateCreatedMonthDescription" xml:space="preserve">
-    <value>Grouper les éléments par mois de création</value>
+    <value>Regrouper les éléments par mois de création</value>
   </data>
   <data name="GroupByDateCreatedYearDescription" xml:space="preserve">
-    <value>Grouper les éléments par année de création</value>
+    <value>Regrouper les éléments par année de création</value>
   </data>
   <data name="GroupByDateDeletedDayDescription" xml:space="preserve">
-    <value>Grouper les éléments par jour de suppression</value>
+    <value>Regrouper les éléments par jour de suppression</value>
   </data>
   <data name="GroupByDateDeletedMonthDescription" xml:space="preserve">
-    <value>Grouper les éléments par mois de suppression</value>
+    <value>Regrouper les éléments par mois de suppression</value>
   </data>
   <data name="GroupByDateDeletedYearDescription" xml:space="preserve">
-    <value>Grouper les éléments par année de suppression</value>
+    <value>Regrouper les éléments par année de suppression</value>
   </data>
   <data name="GroupByDateModifiedDayDescription" xml:space="preserve">
-    <value>Grouper les éléments par jour de modification</value>
+    <value>Regrouper les éléments par jour de modification</value>
   </data>
   <data name="GroupByDateModifiedMonthDescription" xml:space="preserve">
-    <value>Grouper les éléments par mois de modification</value>
+    <value>Regrouper les éléments par mois de modification</value>
   </data>
   <data name="GroupByDateModifiedYearDescription" xml:space="preserve">
-    <value>Grouper les éléments par année de modification</value>
+    <value>Regrouper les éléments par année de modification</value>
   </data>
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
-    <value>Cliquez sur « Autorisations avancées » pour continuer.</value>
+    <value>Cliquez sur « Autorisations avancées » pour continuer.</value>
   </data>
   <data name="SecurityRequireChangePermissions" xml:space="preserve">
-    <value>You must be the owner of this item, or have permission to change permissions, to edit these entries.</value>
+    <value>Vous devez être le propriétaire de cet élément ou avoir l'autorisation de modifier les autorisations pour pouvoir modifier ces entrées.</value>
   </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Vous devez avoir des autorisations de lecture pour voir les propriétés de cet élément.</value>
@@ -3254,37 +3266,37 @@
     <value>Impossible d'afficher les autorisations.</value>
   </data>
   <data name="SecurityFailedToChangeOwner" xml:space="preserve">
-    <value>Unable to change the owner of this item.</value>
+    <value>Impossible de modifier le propriétaire de cet élément.</value>
   </data>
   <data name="SecurityChangingOwner" xml:space="preserve">
-    <value>Changing owner...</value>
+    <value>Modification du propriétaire…</value>
   </data>
   <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
-    <value>Unable to add the permission entry.</value>
+    <value>Impossible d'ajouter l'entrée d'autorisation.</value>
   </data>
   <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
-    <value>Unable to remove the permission entry.</value>
+    <value>Impossible de supprimer l'entrée d'autorisation.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
-    <value>Laisser mes modifications sur '{0}'</value>
+    <value>Laisser mes modifications sur « {0} »</value>
   </data>
   <data name="DiscardChanges" xml:space="preserve">
-    <value>Annuler mes modifications</value>
+    <value>Abandonner mes modifications</value>
   </data>
   <data name="BringChanges" xml:space="preserve">
-    <value>Apporter mes modifications à '{0}'</value>
+    <value>Apporter mes modifications à « {0} »</value>
   </data>
   <data name="UncommittedChanges" xml:space="preserve">
-    <value>Vous avez des modifications non validées sur cette branche. Que souhaitez-vous faire d'elles ?</value>
+    <value>Vous avez des modifications non validées sur cette branche. Que souhaitez-vous en faire ?</value>
   </data>
   <data name="MergeInProgress" xml:space="preserve">
     <value>Vous avez une fusion en cours avec des conflits non résolus. Veuillez résoudre les conflits ou annuler la fusion pour changer de branche.</value>
   </data>
   <data name="AbortMergeAndSwitch" xml:space="preserve">
-    <value>Annuler la fusion et basculer vers '{0}'</value>
+    <value>Annuler la fusion et basculer vers « {0} »</value>
   </data>
   <data name="StayAndResolveConflicts" xml:space="preserve">
-    <value>Rester sur ‘{0}’ et résoudre les conflits</value>
+    <value>Rester sur « {0} » et résoudre les conflits</value>
   </data>
   <data name="SwitchBranch" xml:space="preserve">
     <value>Changer de branche</value>
@@ -3308,7 +3320,7 @@
     <value>Créer une branche</value>
   </data>
   <data name="BasedOn" xml:space="preserve">
-    <value>Basé sur</value>
+    <value>À partir de</value>
   </data>
   <data name="SwitchToNewBranch" xml:space="preserve">
     <value>Basculer vers une nouvelle branche</value>
@@ -3329,10 +3341,10 @@
     <value>Ouvrir la fenêtre des propriétés de l'Explorateur de fichiers</value>
   </data>
   <data name="Locals" xml:space="preserve">
-    <value>Locaux</value>
+    <value>Locales</value>
   </data>
   <data name="Remotes" xml:space="preserve">
-    <value>Distants</value>
+    <value>Distantes</value>
   </data>
   <data name="ImproveTranslation" xml:space="preserve">
     <value>Traduire sur Crowdin</value>
@@ -3362,10 +3374,10 @@
     <value>Erreur Git</value>
   </data>
   <data name="PullTimeoutError" xml:space="preserve">
-    <value>git pull a échoué en raison d’un délai d’attente dépassé</value>
+    <value>git pull a échoué en raison d'un délai d'attente dépassé</value>
   </data>
   <data name="PullUncommittedChangesError" xml:space="preserve">
-    <value>Impossible de tirer car les modifications non validées seraient écrasées. Commitez, stasher ou annuler les modifications, puis réessayez.</value>
+    <value>Impossible de tirer, car vos modifications non validées seraient écrasées. Validez, remisez ou abandonnez vos modifications, puis réessayez.</value>
   </data>
   <data name="MultipleValues" xml:space="preserve">
     <value>(plusieurs valeurs)</value>
@@ -3399,7 +3411,7 @@
     <value>Arrière-plan</value>
   </data>
   <data name="Solid" xml:space="preserve">
-    <value>Solide</value>
+    <value>Uni</value>
   </data>
   <data name="ManageBranches" xml:space="preserve">
     <value>Gérer les branches</value>
@@ -3459,7 +3471,7 @@
     <value>Impossible d'afficher le propriétaire actuel.</value>
   </data>
   <data name="AuthorizationSucceded" xml:space="preserve">
-    <value>Super ! Vous êtes maintenant autorisé.</value>
+    <value>Super ! Vous êtes maintenant autorisé.</value>
   </data>
   <data name="InitRepo" xml:space="preserve">
     <value>Initialiser le dépôt</value>
@@ -3483,7 +3495,7 @@
     <value>Ouvrir le dossier sélectionné dans un nouveau panneau</value>
   </data>
   <data name="OpenDirectoryInOtherPaneDescription" xml:space="preserve">
-    <value>Ouvrir le répertoire sélectionné dans un autre panneau</value>
+    <value>Ouvrir le dossier sélectionné dans l'autre panneau</value>
   </data>
   <data name="OpenCurrentFolderInOtherPaneDescription" xml:space="preserve">
     <value>Ouvrir le dossier actuel dans l'autre panneau</value>
@@ -3508,13 +3520,13 @@
     <value>Commande invalide</value>
   </data>
   <data name="InvalidCommandContent" xml:space="preserve">
-    <value>'{0}' n'est pas reconnu comme une commande.</value>
+    <value>« {0} » n'est pas reconnu comme une commande.</value>
   </data>
   <data name="CommandNotExecutable" xml:space="preserve">
     <value>Commande non exécutable</value>
   </data>
   <data name="CommandNotExecutableContent" xml:space="preserve">
-    <value>La commande '{0}' n'est pas prête à être exécutée.</value>
+    <value>La commande « {0} » n'est pas prête à être exécutée.</value>
   </data>
   <data name="CommandPalette" xml:space="preserve">
     <value>Palette de commandes</value>
@@ -3523,7 +3535,7 @@
     <value>Ouvrir la palette de commandes dans l'OmniBar</value>
   </data>
   <data name="ShortcutItemWorkingDir" xml:space="preserve">
-    <value>Démarrer dans :</value>
+    <value>Démarrer dans :</value>
   </data>
   <data name="TurnOnBitLocker" xml:space="preserve">
     <value>Activer BitLocker</value>
@@ -3532,7 +3544,7 @@
     <value>Gérer BitLocker</value>
   </data>
   <data name="CopyFailureFileToLarge" xml:space="preserve">
-    <value>Les éléments suivants sont trop volumineux pour être copiés dans ce lecteur</value>
+    <value>Les éléments suivants sont trop volumineux pour être copiés sur ce lecteur</value>
   </data>
   <data name="FormatDrive" xml:space="preserve">
     <value>Formater le lecteur</value>
@@ -3544,7 +3556,7 @@
     <value>Files est exécuté en tant qu'administrateur</value>
   </data>
   <data name="FilesRunningAsAdminContent" xml:space="preserve">
-    <value>En raison d'une limitation avec Windows et WinAppSdk, le glisser-déposer n'est pas disponible lors de l'exécution de Files en tant qu'administrateur. Si vous souhaitez utiliser le glisser-déposer, vous pouvez contourner cette limitation en ouvrant l'UAC (contrôle de compte d'utilisateur) à partir du menu Démarrer et en sélectionnant le troisième niveau, puis en redémarrant Windows. Sinon, vous pouvez continuer à utiliser Files sans glisser-déposer.</value>
+    <value>En raison d'une limitation avec Windows et WinAppSdk, le glisser-déposer n'est pas disponible lors de l'exécution de Files en tant qu'administrateur. Si vous souhaitez utiliser le glisser-déposer, vous pouvez contourner cette limitation en ouvrant l'UAC (Contrôle de compte d'utilisateur) à partir du menu Démarrer et en sélectionnant le troisième niveau, puis en redémarrant Windows. Sinon, vous pouvez continuer à utiliser Files sans glisser-déposer.</value>
   </data>
   <data name="SettingsNaturalLanguageSearch" xml:space="preserve">
     <value>Utiliser la recherche en langage naturel</value>
@@ -3557,7 +3569,7 @@
     <comment>One of the custom color themes</comment>
   </data>
   <data name="BlueGray" xml:space="preserve">
-    <value>Gris bleu</value>
+    <value>Gris-bleu</value>
     <comment>One of the custom color themes</comment>
   </data>
   <data name="BrickRed" xml:space="preserve">
@@ -3632,10 +3644,10 @@
     <value>Effacer les tâches terminées</value>
   </data>
   <data name="NameWithColon" xml:space="preserve">
-    <value>Nom :</value>
+    <value>Nom :</value>
   </data>
   <data name="StatusCenter_ProcessedSize_Header" xml:space="preserve">
-    <value>{0} sur {1} traité(s)</value>
+    <value>{0} traités sur {1}</value>
     <comment>Shown in a StatusCenter card. Used as "64 MB of 1 GB processed"</comment>
   </data>
   <data name="ItemsLower" xml:space="preserve">
@@ -3651,24 +3663,24 @@
     <value>Ajouter une page</value>
   </data>
   <data name="ProcessingItems" xml:space="preserve">
-    <value>Traitement des éléments...</value>
+    <value>Traitement des éléments…</value>
   </data>
   <data name="DiscoveringItems" xml:space="preserve">
-    <value>Préparation des éléments...</value>
+    <value>Recherche des éléments…</value>
   </data>
   <data name="SpeedWithColon" xml:space="preserve">
-    <value>Vitesse :</value>
+    <value>Vitesse :</value>
   </data>
   <data name="StatusCenter_CompressCanceled_Header" xml:space="preserve">
     <value>Compression de {0} élément(s) vers « {1} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressCanceled_SubHeader" xml:space="preserve">
-    <value>Compression annulée de {0} élément(s) depuis « {1} » vers « {2} »</value>
+    <value>Compression de {0} élément(s) depuis « {1} » vers « {2} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressComplete_Header" xml:space="preserve">
-    <value>{0, plural, one {# élément compressé} other {# éléments compressés}} dans « {1} »</value>
+    <value>{0, plural, one {# élément compressé} other {# éléments compressés}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressComplete_SubHeader" xml:space="preserve">
@@ -3676,27 +3688,27 @@
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressFailed_Header" xml:space="preserve">
-    <value>Erreur lors de la compression de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Échec de la compression de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressFailed_SubHeader" xml:space="preserve">
-    <value>Échec de la compression de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Échec de la compression de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressInProgress_Header" xml:space="preserve">
-    <value>Compression de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Compression de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CompressInProgress_SubHeader" xml:space="preserve">
-    <value>Compression de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Compression de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_GitCloneCanceled_Header" xml:space="preserve">
-    <value>Clonage annulé de {0} vers « {1} »</value>
+    <value>Clonage de {0} vers « {1} » annulé</value>
     <comment>Shown in Status Center for Git clone. {0} is the repository and {1} is the destination folder.</comment>
   </data>
   <data name="StatusCenter_GitCloneCanceled_SubHeader" xml:space="preserve">
-    <value>Clonage annulé de {0} depuis « {1} » vers « {2} »</value>
+    <value>Clonage de {0} depuis « {1} » vers « {2} » annulé</value>
     <comment>Shown in Status Center for Git clone. {0} is the Git object count, {1} is the repository, and {2} is the destination path.</comment>
   </data>
   <data name="StatusCenter_GitCloneComplete_Header" xml:space="preserve">
@@ -3708,7 +3720,7 @@
     <comment>Shown in Status Center for Git clone. {0} is the Git object count, {1} is the repository, and {2} is the destination path.</comment>
   </data>
   <data name="StatusCenter_GitCloneFailed_Header" xml:space="preserve">
-    <value>Erreur lors du clonage de « {0} » vers « {1} »</value>
+    <value>Échec du clonage de « {0} » vers « {1} »</value>
     <comment>Shown in Status Center for Git clone. {0} is the repository and {1} is the destination folder.</comment>
   </data>
   <data name="StatusCenter_GitCloneFailed_SubHeader" xml:space="preserve">
@@ -3724,87 +3736,87 @@
     <comment>Shown in Status Center for Git clone. {0} is the Git object count, {1} is the repository, and {2} is the destination path.</comment>
   </data>
   <data name="StatusCenter_GitCheckoutCanceled_Header" xml:space="preserve">
-    <value>Changement vers « {0} » annulé dans « {1} »</value>
+    <value>Basculement vers la branche « {0} » dans « {1} » annulé</value>
     <comment>Shown in Status Center for Git checkout. {0} is the branch and {1} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitCheckoutComplete_Header" xml:space="preserve">
-    <value>Changement effectué vers « {0} » dans « {1} »</value>
+    <value>Basculé vers la branche « {0} » dans « {1} »</value>
     <comment>Shown in Status Center for Git checkout. {0} is the branch and {1} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitCheckoutFailed_Header" xml:space="preserve">
-    <value>Échec du changement vers « {0} » dans « {1} »</value>
+    <value>Échec du basculement vers la branche « {0} » dans « {1} »</value>
     <comment>Shown in Status Center for Git checkout. {0} is the branch and {1} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitCheckoutInProgress_Header" xml:space="preserve">
-    <value>Changement vers « {0} » dans « {1} »</value>
+    <value>Basculement vers la branche « {0} » dans « {1} »</value>
     <comment>Shown in Status Center for Git checkout. {0} is the branch and {1} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitFetchCanceled_Header" xml:space="preserve">
-    <value>Canceled fetching remote changes for "{0}"</value>
+    <value>Récupération des modifications distantes pour « {0} » annulée</value>
     <comment>Shown in Status Center for Git fetch. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitFetchComplete_Header" xml:space="preserve">
-    <value>Modifications distantes récupérées pour « {0} »</value>
+    <value>Modifications distantes récupérées pour « {0} »</value>
     <comment>Shown in Status Center for Git fetch. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitFetchFailed_Header" xml:space="preserve">
-    <value>Failed to fetch remote changes for "{0}"</value>
+    <value>Échec de la récupération des modifications distantes pour « {0} »</value>
     <comment>Shown in Status Center for Git fetch. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitFetchInProgress_Header" xml:space="preserve">
-    <value>Fetching remote changes for "{0}"</value>
+    <value>Récupération des modifications distantes pour « {0} »</value>
     <comment>Shown in Status Center for Git fetch. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitOperationProgress" xml:space="preserve">
-    <value>{0} % effectué</value>
+    <value>{0} % terminé</value>
     <comment>Shown in Status Center during a Git operation. {0} is the percentage from 0 to 100.</comment>
   </data>
   <data name="StatusCenter_GitPullCanceled_Header" xml:space="preserve">
-    <value>Canceled pulling remote changes into "{0}"</value>
+    <value>Pull des modifications distantes dans « {0} » annulé</value>
     <comment>Shown in Status Center for Git pull. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPullComplete_Header" xml:space="preserve">
-    <value>Pulled remote changes into "{0}"</value>
+    <value>Modifications distantes intégrées dans « {0} »</value>
     <comment>Shown in Status Center for Git pull. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPullFailed_Header" xml:space="preserve">
-    <value>Failed to pull remote changes into "{0}"</value>
+    <value>Échec du pull des modifications distantes dans « {0} »</value>
     <comment>Shown in Status Center for Git pull. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPullInProgress_Header" xml:space="preserve">
-    <value>Pulling remote changes into "{0}"</value>
+    <value>Pull des modifications distantes dans « {0} »</value>
     <comment>Shown in Status Center for Git pull. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPushCanceled_Header" xml:space="preserve">
-    <value>Canceled pushing local commits from "{0}"</value>
+    <value>Envoi des commits locaux de « {0} » annulé</value>
     <comment>Shown in Status Center for Git push. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPushComplete_Header" xml:space="preserve">
-    <value>Pushed local commits from "{0}"</value>
+    <value>Commits locaux de « {0} » envoyés</value>
     <comment>Shown in Status Center for Git push. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPushFailed_Header" xml:space="preserve">
-    <value>Failed to push local commits from "{0}"</value>
+    <value>Échec de l'envoi des commits locaux de « {0} »</value>
     <comment>Shown in Status Center for Git push. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitPushInProgress_Header" xml:space="preserve">
-    <value>Pushing local commits from "{0}"</value>
+    <value>Envoi des commits locaux de « {0} »</value>
     <comment>Shown in Status Center for Git push. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitSyncCanceled_Header" xml:space="preserve">
-    <value>Canceled syncing local and remote commits for "{0}"</value>
+    <value>Synchronisation des commits locaux et distants pour « {0} » annulée</value>
     <comment>Shown in Status Center for Git sync. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitSyncComplete_Header" xml:space="preserve">
-    <value>Synced local and remote commits for "{0}"</value>
+    <value>Commits locaux et distants synchronisés pour « {0} »</value>
     <comment>Shown in Status Center for Git sync. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitSyncFailed_Header" xml:space="preserve">
-    <value>Failed to sync local and remote commits for "{0}"</value>
+    <value>Échec de la synchronisation des commits locaux et distants pour « {0} »</value>
     <comment>Shown in Status Center for Git sync. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_GitSyncInProgress_Header" xml:space="preserve">
-    <value>Syncing local and remote commits for "{0}"</value>
+    <value>Synchronisation des commits locaux et distants pour « {0} »</value>
     <comment>Shown in Status Center for Git sync. {0} is the repository.</comment>
   </data>
   <data name="StatusCenter_InstallFontCanceled_Header" xml:space="preserve">
@@ -3812,7 +3824,7 @@
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontCanceled_SubHeader" xml:space="preserve">
-    <value>Installation annulée de {0, plural, one {# police} other {# polices}} depuis « {1} »</value>
+    <value>Installation de {0, plural, one {# police} other {# polices}} depuis « {1} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontComplete_Header" xml:space="preserve">
@@ -3820,15 +3832,15 @@
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontComplete_SubHeader" xml:space="preserve">
-    <value>{0, plural, one {# police installée} other {# polices installées}} depuis « {1} »</value>
+    <value>{0, plural, one {# police installée} other {# polices installées}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontFailed_Header" xml:space="preserve">
-    <value>Erreur lors de l'installation de {0, plural, one {# police} other {# polices}}</value>
+    <value>Échec de l'installation de {0, plural, one {# police} other {# polices}}</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontFailed_SubHeader" xml:space="preserve">
-    <value>Échec de l'installation de {0, plural, one {# police} other {# polices}} depuis « {1} »</value>
+    <value>Échec de l'installation de {0, plural, one {# police} other {# polices}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontInProgress_Header" xml:space="preserve">
@@ -3836,127 +3848,127 @@
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_InstallFontInProgress_SubHeader" xml:space="preserve">
-    <value>Installation de {0, plural, one {# police} other {# polices}} depuis « {1} »</value>
+    <value>Installation de {0, plural, one {# police} other {# polices}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyCanceled_Header" xml:space="preserve">
-    <value>Copie annulée de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Copie de {0, plural, one {# élément} other {# éléments}} vers « {1} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyCanceled_SubHeader" xml:space="preserve">
-    <value>Copie annulée de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Copie de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyComplete_Header" xml:space="preserve">
-    <value>{0, plural, one {# élément copié} other {# éléments copiés}} vers « {1} »</value>
+    <value>{0, plural, one {# élément copié} other {# éléments copiés}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyComplete_SubHeader" xml:space="preserve">
-    <value>{0, plural, one {# élément copié} other {# éléments copiés}} depuis « {1} » vers « {2} »</value>
+    <value>{0, plural, one {# élément copié} other {# éléments copiés}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyFailed_Header" xml:space="preserve">
-    <value>Erreur lors de la copie de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Échec de la copie de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyFailed_SubHeader" xml:space="preserve">
-    <value>Échec de la copie de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Échec de la copie de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyInProgress_Header" xml:space="preserve">
-    <value>Copie de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Copie de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyInProgress_SubHeader" xml:space="preserve">
-    <value>Copie de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Copie de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_CopyDiscovery_Header" xml:space="preserve">
-    <value>{0, plural, one {# élément préparé} other {# éléments préparés}}</value>
+    <value>{0, plural, one {# élément trouvé} other {# éléments trouvés}}</value>
     <comment>Shown in a StatusCenter card during file discovery phase.</comment>
   </data>
   <data name="StatusCenter_DecompressCanceled_Header" xml:space="preserve">
-    <value>Extraction annulée de « {0} » vers « {1} »</value>
+    <value>Extraction de « {0} » vers « {1} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressCanceled_SubHeader" xml:space="preserve">
-    <value>Extraction annulée de « {0} » depuis « {1} » vers « {2} »</value>
+    <value>Extraction de « {0} » depuis « {1} » vers « {2} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressComplete_Header" xml:space="preserve">
-    <value>« {0} » extrait vers « {1} »</value>
+    <value>« {0} » extrait vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressComplete_SubHeader" xml:space="preserve">
-    <value>« {0} » extrait depuis « {1} » vers « {2} »</value>
+    <value>« {0} » extrait depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressFailed_Header" xml:space="preserve">
-    <value>Erreur lors de l'extraction de « {0} » vers « {1} »</value>
+    <value>Échec de l'extraction de « {0} » vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressFailed_SubHeader" xml:space="preserve">
-    <value>Échec de l'extraction de « {0} » depuis « {1} » vers « {2} »</value>
+    <value>Échec de l'extraction de « {0} » depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressInProgress_Header" xml:space="preserve">
-    <value>Extraction de « {0} » vers « {1} »</value>
+    <value>Extraction de « {0} » vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DecompressInProgress_SubHeader" xml:space="preserve">
-    <value>Extraction de « {0} » depuis « {1} » vers « {2} »</value>
+    <value>Extraction de « {0} » depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DeleteCanceled_Header" xml:space="preserve">
-    <value>Suppression annulée de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
+    <value>Suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} » annulée</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DeleteComplete_Header" xml:space="preserve">
-    <value>{0, plural, one {# élément supprimé} other {# éléments supprimés}} depuis « {1} »</value>
+    <value>{0, plural, one {# élément supprimé} other {# éléments supprimés}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DeleteFailed_Header" xml:space="preserve">
-    <value>Erreur lors de la suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
+    <value>Échec de la suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DeleteFailed_SubHeader" xml:space="preserve">
-    <value>Échec de la suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
+    <value>Échec de la suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_DeleteInProgress_Header" xml:space="preserve">
-    <value>Suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
+    <value>Suppression de {0, plural, one {# élément} other {# éléments}} depuis « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveCanceled_Header" xml:space="preserve">
-    <value>Déplacement annulé de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Déplacement de {0, plural, one {# élément} other {# éléments}} vers « {1} » annulé</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveCanceled_SubHeader" xml:space="preserve">
-    <value>Déplacement annulé de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Déplacement de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} » annulé</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveComplete_Header" xml:space="preserve">
-    <value>{0, plural, one {# élément déplacé} other {# éléments déplacés}} vers « {1} »</value>
+    <value>{0, plural, one {# élément déplacé} other {# éléments déplacés}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveComplete_SubHeader" xml:space="preserve">
-    <value>{0, plural, one {# élément déplacé} other {# éléments déplacés}} depuis « {1} » vers « {2} »</value>
+    <value>{0, plural, one {# élément déplacé} other {# éléments déplacés}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveInProgress_Header" xml:space="preserve">
-    <value>Déplacement de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Déplacement de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveInProgress_SubHeader" xml:space="preserve">
-    <value>Déplacement de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Déplacement de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveFailed_Header" xml:space="preserve">
-    <value>Erreur lors du déplacement de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
+    <value>Échec du déplacement de {0, plural, one {# élément} other {# éléments}} vers « {1} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_MoveFailed_SubHeader" xml:space="preserve">
-    <value>Échec du déplacement de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
+    <value>Échec du déplacement de {0, plural, one {# élément} other {# éléments}} depuis « {1} » vers « {2} »</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_EmptyRecycleBinCancel_Header" xml:space="preserve">
@@ -3972,7 +3984,7 @@
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_EmptyRecycleBinFailed_Header" xml:space="preserve">
-    <value>Erreur lors du vidage de la corbeille</value>
+    <value>Échec du vidage de la corbeille</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_EmptyRecycleBinFailed_SubHeader" xml:space="preserve">
@@ -3980,7 +3992,7 @@
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_Prepare_Header" xml:space="preserve">
-    <value>Préparation de l'opération...</value>
+    <value>Préparation de l'opération…</value>
     <comment>Shown in a StatusCenter card.</comment>
   </data>
   <data name="StatusCenter_ProcessedItems_Header" xml:space="preserve">
@@ -3994,22 +4006,22 @@
     <value>Aucune opération en cours</value>
   </data>
   <data name="OpenOnStartupDisabled" xml:space="preserve">
-    <value>L'option pour ouvrir Files au démarrage de Windows n'est pas disponible en raison des paramètres de votre système ou de votre stratégie de groupe. Pour la réactiver, ouvrez la page applications de démarrage dans le gestionnaire des tâches.</value>
+    <value>L'option pour ouvrir Files au démarrage de Windows n'est pas disponible en raison des paramètres de votre système ou de votre stratégie de groupe. Pour la réactiver, ouvrez la page Applications de démarrage dans le Gestionnaire des tâches.</value>
   </data>
   <data name="FailedToRestore" xml:space="preserve">
-    <value>Échec de la restauration des éléments de la corbeille</value>
+    <value>Impossible de restaurer les éléments de la corbeille</value>
   </data>
   <data name="FailedToSetBackground" xml:space="preserve">
-    <value>Échec de la définition du fond d'écran</value>
+    <value>Impossible de définir le fond d'écran</value>
   </data>
   <data name="FailedToOpenSettingsFile" xml:space="preserve">
-    <value>Échec de l'ouverture du fichier de paramètres</value>
+    <value>Impossible d'ouvrir le fichier de paramètres</value>
   </data>
   <data name="GitDeleteBranch" xml:space="preserve">
     <value>Supprimer la branche Git</value>
   </data>
   <data name="GitDeleteBranchSubtitle" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir supprimer définitivement la branche {0} ?</value>
+    <value>Voulez-vous vraiment supprimer définitivement la branche « {0} » ?</value>
   </data>
   <data name="ConnectedToGitHub" xml:space="preserve">
     <value>Connecté à GitHub</value>
@@ -4021,7 +4033,7 @@
     <value>Se connecter à GitHub</value>
   </data>
   <data name="Login" xml:space="preserve">
-    <value>Connexion</value>
+    <value>Se connecter</value>
   </data>
   <data name="ErrorApplyingTagContent" xml:space="preserve">
     <value>Les étiquettes sont actuellement compatibles uniquement avec les lecteurs formatés en NTFS.</value>
@@ -4033,7 +4045,7 @@
     <value>Extraire {0, plural, one {l'archive sélectionnée} other {les archives sélectionnées}} ici pour un seul élément ou dans un nouveau dossier pour plusieurs éléments</value>
   </data>
   <data name="ExtractHereSmart" xml:space="preserve">
-    <value>Extraire ici (Intelligent)</value>
+    <value>Extraire ici (intelligent)</value>
   </data>
   <data name="SortFilesAndFoldersTogether" xml:space="preserve">
     <value>Trier les fichiers et les dossiers ensemble</value>
@@ -4054,10 +4066,10 @@
     <value>Trier les dossiers en premier, puis les fichiers</value>
   </data>
   <data name="SortPriority" xml:space="preserve">
-    <value>Trier par priorité</value>
+    <value>Priorité de tri</value>
   </data>
   <data name="FailedToRotateImage" xml:space="preserve">
-    <value>Échec de la rotation de l'image</value>
+    <value>Impossible de faire pivoter l'image</value>
   </data>
   <data name="Restart" xml:space="preserve">
     <value>Redémarrer</value>
@@ -4065,11 +4077,14 @@
   <data name="Quit" xml:space="preserve">
     <value>Quitter</value>
   </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Fermer l'application</value>
+  </data>
   <data name="FaildToShareItems" xml:space="preserve">
-    <value>Échec du partage d'éléments</value>
+    <value>Impossible de partager les éléments</value>
   </data>
   <data name="ScrollToPreviousFolderWhenNavigatingUp" xml:space="preserve">
-    <value>Défiler vers le dossier précédent lors de la navigation vers le haut</value>
+    <value>Défiler vers le dossier précédent en remontant d'un niveau</value>
   </data>
   <data name="NewWindowDescription" xml:space="preserve">
     <value>Ouvrir une nouvelle fenêtre</value>
@@ -4081,7 +4096,7 @@
     <value>Retirer la pochette de l'album</value>
   </data>
   <data name="ItemRenameFailed" xml:space="preserve">
-    <value>Échec du renommage de l'élément</value>
+    <value>Impossible de renommer l'élément</value>
   </data>
   <data name="HigherPermissionsRequired" xml:space="preserve">
     <value>La modification de « {0} » nécessite des autorisations supplémentaires</value>
@@ -4093,7 +4108,7 @@
     <value>Files est toujours en cours d'exécution en arrière-plan pour améliorer les performances de démarrage.</value>
   </data>
   <data name="BackgroundRunningNotificationHeader" xml:space="preserve">
-    <value>Où est passé Files ?</value>
+    <value>Où est passé Files ?</value>
   </data>
   <data name="QuestionsAndDiscussions" xml:space="preserve">
     <value>Questions et discussions</value>
@@ -4151,7 +4166,7 @@
     <comment>Used to describe layout sizes</comment>
   </data>
   <data name="DetailsView" xml:space="preserve">
-    <value>Vue détaillée</value>
+    <value>Vue détails</value>
   </data>
   <data name="LayoutType" xml:space="preserve">
     <value>Type de disposition</value>
@@ -4175,25 +4190,25 @@
     <value>Choisir une action</value>
   </data>
   <data name="RestoreDefaultKeybindingsConfirmation" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir restaurer les raccourcis clavier par défaut ? Cette action est irréversible.</value>
+    <value>Voulez-vous vraiment restaurer les raccourcis clavier par défaut ? Cette action est irréversible.</value>
   </data>
   <data name="KeybindingAlreadyUsedNotification" xml:space="preserve">
-    <value>Ce raccourci clavier est déjà utilisé, veuillez choisir un autre raccourci pour continuer.</value>
+    <value>Ce raccourci clavier est déjà utilisé. Veuillez choisir un autre raccourci pour continuer.</value>
   </data>
   <data name="KeybindingInvalidKeyNotification" xml:space="preserve">
-    <value>Le raccourci clavier choisi ne peut pas être utilisé, veuillez réessayer avec un autre raccourci clavier.</value>
+    <value>Le raccourci clavier choisi ne peut pas être utilisé. Veuillez réessayer avec un autre raccourci clavier.</value>
   </data>
   <data name="KeyboardShortcuts" xml:space="preserve">
     <value>Raccourcis clavier</value>
   </data>
   <data name="DeleteKeyBindingConfirmation" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir supprimer ce raccourci clavier ?</value>
+    <value>Voulez-vous vraiment supprimer ce raccourci clavier ?</value>
   </data>
   <data name="Customized" xml:space="preserve">
     <value>Personnalisé</value>
   </data>
   <data name="AdaptiveLayoutDisabledNotification" xml:space="preserve">
-    <value>La disposition adaptative n'est pas disponible lorsque les préférences sont synchronisées, la disposition par défaut a été changée en Détails.</value>
+    <value>La disposition adaptative n'est pas disponible lorsque les préférences sont synchronisées. La disposition par défaut a été changée en vue détails.</value>
   </data>
   <data name="BackgroundImage" xml:space="preserve">
     <value>Image de fond</value>
@@ -4203,11 +4218,11 @@
     <comment>Image alignment type</comment>
   </data>
   <data name="Center" xml:space="preserve">
-    <value>Centrer</value>
+    <value>Centre</value>
     <comment>Image alignment type</comment>
   </data>
   <data name="Fill" xml:space="preserve">
-    <value>Remplir</value>
+    <value>Étirer</value>
     <comment>Image stretch type</comment>
   </data>
   <data name="HorizontalAlignment" xml:space="preserve">
@@ -4232,11 +4247,11 @@
     <comment>Image alignment type</comment>
   </data>
   <data name="Uniform" xml:space="preserve">
-    <value>Uniforme</value>
+    <value>Ajuster</value>
     <comment>Image stretch type</comment>
   </data>
   <data name="UniformToFill" xml:space="preserve">
-    <value>Remplissage uniforme</value>
+    <value>Remplir</value>
     <comment>Image stretch type</comment>
   </data>
   <data name="VerticalAlignment" xml:space="preserve">
@@ -4254,10 +4269,10 @@
     <value>Outils de développement</value>
   </data>
   <data name="DisplayOpenIDE" xml:space="preserve">
-    <value>Configurer le bouton « Ouvrir l'IDE » dans la barre d'état</value>
+    <value>Configurer le bouton « Ouvrir l'IDE » dans la barre d'état</value>
   </data>
   <data name="GitRepos" xml:space="preserve">
-    <value>Afficher pour les repos Git</value>
+    <value>Afficher pour les dépôts Git</value>
     <comment>Setting where users can choose to display "Open IDE" button for all locations.</comment>
   </data>
   <data name="ApplicationExtension" xml:space="preserve">
@@ -4277,7 +4292,7 @@
     <comment>This is the friendly name for ZIP files.</comment>
   </data>
   <data name="BitmapFiles" xml:space="preserve">
-    <value>Fichiers Bitmap</value>
+    <value>Fichiers bitmap</value>
     <comment>This is the friendly name for bitmap files.</comment>
   </data>
   <data name="ImageFiles" xml:space="preserve">
@@ -4288,16 +4303,16 @@
     <value>Tous les fichiers pris en charge</value>
   </data>
   <data name="ConvertToIconRequiredMessage" xml:space="preserve">
-    <value>This image needs to be converted into an icon file before it can be used. Choose a location to save the converted icon file.</value>
+    <value>Cette image doit être convertie en fichier d'icône avant de pouvoir être utilisée. Choisissez un emplacement pour enregistrer le fichier d'icône converti.</value>
   </data>
   <data name="ConvertToIconError" xml:space="preserve">
-    <value>Conversion de l'image en fichier d'icône impossible</value>
+    <value>Impossible de convertir l'image en fichier d'icône</value>
   </data>
   <data name="NumPadTypeName" xml:space="preserve">
     <value>Num</value>
   </data>
   <data name="NetworkLocations" xml:space="preserve">
-    <value>Réseau</value>
+    <value>Emplacements réseau</value>
   </data>
   <data name="NoNetworkLocationsInfo" xml:space="preserve">
     <value>Il n'y a pas d'emplacement réseau. Si vous n'en utilisez pas, vous pouvez désactiver le widget.</value>
@@ -4306,16 +4321,16 @@
     <value>Désactiver</value>
   </data>
   <data name="EditInNotepad" xml:space="preserve">
-    <value>Modifier dans Bloc-notes</value>
+    <value>Modifier dans le Bloc-notes</value>
   </data>
   <data name="EditInNotepadDescription" xml:space="preserve">
-    <value>Modifier le fichier sélectionné dans Bloc-notes</value>
+    <value>Modifier le fichier sélectionné dans le Bloc-notes</value>
   </data>
   <data name="PropertyDimensionsColon" xml:space="preserve">
-    <value>Dimensions :</value>
+    <value>Dimensions :</value>
   </data>
   <data name="StatusWithColon" xml:space="preserve">
-    <value>Statut :</value>
+    <value>Statut :</value>
   </data>
   <data name="ShowToolbar" xml:space="preserve">
     <value>Afficher la barre d'outils</value>
@@ -4358,7 +4373,7 @@
     <value>Arranger les panneaux</value>
   </data>
   <data name="DualPaneSplitDirection" xml:space="preserve">
-    <value>Direction par défaut de la division en double panneau</value>
+    <value>Sens de division par défaut du double panneau</value>
   </data>
   <data name="DualPane" xml:space="preserve">
     <value>Mode double panneau</value>
@@ -4373,7 +4388,7 @@
     <value>Afficher l'icône de Files dans la zone de notification</value>
   </data>
   <data name="CPUThreads" xml:space="preserve">
-    <value>Threads du CPU</value>
+    <value>Threads du processeur</value>
   </data>
   <data name="NavigateHomeDescription" xml:space="preserve">
     <value>Naviguer vers la page d'accueil</value>
@@ -4391,7 +4406,7 @@
     <value>Compresser le contenu</value>
   </data>
   <data name="ShowCreateAlternateDataStream" xml:space="preserve">
-    <value>Afficher l'option pour créer un flux de données alternatifs</value>
+    <value>Afficher l'option pour créer un flux de données alternatif</value>
   </data>
   <data name="CreateAlternateDataStream" xml:space="preserve">
     <value>Créer un flux de données alternatif</value>
@@ -4412,7 +4427,7 @@
     <value>Les flux de données alternatifs sont actuellement masqués</value>
   </data>
   <data name="DataStreamsAreHiddenDescription" xml:space="preserve">
-    <value>Souhaitez-vous afficher les flux de données alternatifs ? Vous pouvez modifier ce paramètre à tout moment depuis la page des paramètres de fichiers et dossiers.</value>
+    <value>Souhaitez-vous afficher les flux de données alternatifs ? Vous pouvez modifier ce paramètre à tout moment depuis la page des paramètres de fichiers et dossiers.</value>
   </data>
   <data name="ManageTags" xml:space="preserve">
     <value>Gérer les étiquettes</value>
@@ -4430,16 +4445,16 @@
     <value>Inverser le sens de défilement des onglets</value>
   </data>
   <data name="DownMotionScrollsLeft" xml:space="preserve">
-    <value>Défiler vers le bas va à gauche</value>
+    <value>Le défilement vers le bas fait défiler vers la gauche</value>
   </data>
   <data name="DownMotionScrollsRight" xml:space="preserve">
-    <value>Défiler vers le bas va à droite</value>
+    <value>Le défilement vers le bas fait défiler vers la droite</value>
   </data>
   <data name="ToggleShelfPane" xml:space="preserve">
     <value>Afficher/Masquer le panneau étagère</value>
   </data>
   <data name="ToggleShelfPaneDescription" xml:space="preserve">
-    <value>Activer/désactiver la visibilité du panneau étagère</value>
+    <value>Afficher/Masquer le panneau étagère</value>
   </data>
   <data name="ShowShelfPaneButtonInAddressBar" xml:space="preserve">
     <value>Afficher le bouton du panneau étagère dans la barre d'adresse</value>
@@ -4495,7 +4510,7 @@
     <value>La découverte du réseau est désactivée. Les ordinateurs et les périphériques du réseau ne sont pas visibles.</value>
   </data>
   <data name="FileSharingTurnedOffInfoBarMessage" xml:space="preserve">
-    <value>La partage de fichiers est désactivé. Les ordinateurs et les périphériques du réseau pourraient ne pas être visibles.</value>
+    <value>Le partage de fichiers est désactivé. Certains ordinateurs et périphériques du réseau peuvent ne pas être visibles.</value>
   </data>
   <data name="NetworkDiscoveryAndFileSharingTurnedOffInfoBarMessage" xml:space="preserve">
     <value>La découverte du réseau et le partage de fichiers sont désactivés. Les ordinateurs et les périphériques du réseau ne sont pas visibles.</value>
@@ -4545,13 +4560,13 @@
     <value>Glissez des fichiers ou des dossiers ici pour interagir avec eux entre différents onglets</value>
   </data>
   <data name="OmnibarPathModeTextPlaceholder" xml:space="preserve">
-    <value>Entrez un chemin pour y accéder...</value>
+    <value>Entrez un chemin pour y accéder…</value>
   </data>
   <data name="OmnibarCommandPaletteModeTextPlaceholder" xml:space="preserve">
-    <value>Rechercher des fonctionnalités et des commandes...</value>
+    <value>Rechercher des fonctionnalités et des commandes…</value>
   </data>
   <data name="OmnibarSearchModeTextPlaceholder" xml:space="preserve">
-    <value>Rechercher des fichiers et des dossiers...</value>
+    <value>Rechercher des fichiers et des dossiers…</value>
   </data>
   <data name="DuringOngoingFileOperations" xml:space="preserve">
     <value>Pendant les opérations sur les fichiers</value>
@@ -4564,14 +4579,14 @@
     <comment>Screen reader name for the status center progress ring</comment>
   </data>
   <data name="IconFiles" xml:space="preserve">
-    <value>Fichiers ICON</value>
+    <value>Fichiers d'icône</value>
     <comment>This is the friendly name for a variety of different icon files.</comment>
   </data>
   <data name="BreadcrumbBarEllipsisButtonToolTip" xml:space="preserve">
     <value>Afficher le fil d'Ariane du chemin réduit</value>
   </data>
   <data name="BreadcrumbBarChevronButtonToolTip" xml:space="preserve">
-    <value>Afficher les dossiers dans {0} </value>
+    <value>Afficher les dossiers dans {0}</value>
   </data>
   <data name="BreadcrumbBarRootChevronButtonToolTip" xml:space="preserve">
     <value>Afficher les dossiers dans Accueil</value>
@@ -4583,7 +4598,7 @@
     <value>Voir plus</value>
   </data>
   <data name="FilteringFor" xml:space="preserve">
-    <value>Filtrer par</value>
+    <value>Filtrage pour</value>
   </data>
   <data name="Filename" xml:space="preserve">
     <value>Nom du fichier</value>
@@ -4601,10 +4616,10 @@
     <value>Délivré à :</value>
   </data>
   <data name="ValidFrom" xml:space="preserve">
-    <value>Valable à partir du :</value>
+    <value>Valable à partir du :</value>
   </data>
   <data name="ValidTo" xml:space="preserve">
-    <value>Valable jusqu'au :</value>
+    <value>Valable jusqu'au :</value>
   </data>
   <data name="NoSignatureFound" xml:space="preserve">
     <value>Aucune signature n'a été trouvée.</value>
@@ -4625,22 +4640,22 @@
     <value>Impossible d'ouvrir le fichier journal</value>
   </data>
   <data name="ShowStatusBar" xml:space="preserve">
-    <value>Afficher la barre de statut</value>
+    <value>Afficher la barre d'état</value>
   </data>
   <data name="ItemCountFormat" xml:space="preserve">
-    <value>Item count format</value>
+    <value>Format du nombre d'éléments</value>
   </data>
   <data name="TotalCount" xml:space="preserve">
-    <value>Total count</value>
+    <value>Nombre total</value>
   </data>
   <data name="SeparateFileAndFolderCounts" xml:space="preserve">
-    <value>Separate file and folder counts</value>
+    <value>Séparer le nombre de fichiers et de dossiers</value>
   </data>
   <data name="OnlyForTouch" xml:space="preserve">
-    <value>Lors de l’utilisation tactile</value>
+    <value>Avec un écran tactile</value>
   </data>
   <data name="OnlyForMouse" xml:space="preserve">
-    <value>Lors de l’utilisation de la souris</value>
+    <value>Avec une souris</value>
   </data>
   <data name="CreateNewFile" xml:space="preserve">
     <value>Nouveau {0}</value>
@@ -4652,7 +4667,7 @@
     <value>Défilement</value>
   </data>
   <data name="ShowPinToSideBar" xml:space="preserve">
-    <value>Afficher l'option pour épingler sur la barre latérale</value>
+    <value>Afficher l'option pour épingler à la barre latérale</value>
   </data>
   <data name="ShowPinToStart" xml:space="preserve">
     <value>Afficher l'option pour épingler au menu Démarrer</value>
@@ -4664,7 +4679,7 @@
     <value>Personnaliser la barre d'outils</value>
   </data>
   <data name="CustomizeToolbarDescription" xml:space="preserve">
-    <value>Personnaliser les boutons de la barre d’outils</value>
+    <value>Personnaliser les boutons de la barre d'outils</value>
   </data>
   <data name="ChooseToolbarModeToCustomize" xml:space="preserve">
     <value>Choisir le mode de la barre d'outils à personnaliser</value>
@@ -4733,10 +4748,10 @@
     <value>Icône</value>
   </data>
   <data name="Label" xml:space="preserve">
-    <value>Étiquette</value>
+    <value>Libellé</value>
   </data>
   <data name="ShowToolbarLabels" xml:space="preserve">
-    <value>Afficher l'étiquette</value>
+    <value>Afficher le libellé</value>
   </data>
   <data name="ShowToolbarIconOnly" xml:space="preserve">
     <value>Afficher l'icône</value>
@@ -4766,61 +4781,61 @@
     <value>Supprimer les étiquettes des éléments sélectionnés</value>
   </data>
   <data name="ConfirmRemoveTagsDialogContent" xml:space="preserve">
-    <value>Êtes-vous sûr de vouloir supprimer les étiquettes des éléments sélectionnés ?</value>
+    <value>Voulez-vous vraiment supprimer les étiquettes des éléments sélectionnés ?</value>
   </data>
   <data name="SearchForQuery" xml:space="preserve">
-    <value>Search for `{0}`</value>
+    <value>Rechercher « {0} »</value>
   </data>
   <data name="FolderAliases" xml:space="preserve">
-    <value>Folder aliases</value>
+    <value>Alias de dossiers</value>
   </data>
   <data name="AddAlias" xml:space="preserve">
-    <value>Add alias</value>
+    <value>Ajouter un alias</value>
   </data>
   <data name="FolderAliasNameInvalid" xml:space="preserve">
     <value>Le nom ne peut pas contenir \ ou /.</value>
   </data>
   <data name="FolderAliasesEmptyState" xml:space="preserve">
-    <value>There are no folder aliases. Add one, then type @ followed by its name in the Omnibar to go to the folder.</value>
+    <value>Il n'y a aucun alias de dossier. Ajoutez-en un, puis tapez @ suivi de son nom dans l'OmniBar pour accéder au dossier.</value>
   </data>
   <data name="NoFolderAliasesDialogContent" xml:space="preserve">
-    <value>There are no folder aliases. Do you want to open Settings to add one?</value>
+    <value>Il n'y a aucun alias de dossier. Voulez-vous ouvrir les paramètres pour en ajouter un ?</value>
   </data>
   <data name="FolderAliasPathNotFound" xml:space="preserve">
-    <value>This folder doesn't exist.</value>
+    <value>Ce dossier n'existe pas.</value>
   </data>
   <data name="NoFolderAliasesSuggestion" xml:space="preserve">
-    <value>There are no folder aliases. Open Settings to add one.</value>
+    <value>Il n'y a aucun alias de dossier. Ouvrez les paramètres pour en ajouter un.</value>
   </data>
   <data name="NoMatchingFolderAliasesSuggestion" xml:space="preserve">
-    <value>No matching folder aliases</value>
+    <value>Aucun alias de dossier correspondant</value>
   </data>
   <data name="FolderAliasNotFoundDialogTitle" xml:space="preserve">
-    <value>Folder alias not found</value>
+    <value>Alias de dossier introuvable</value>
   </data>
   <data name="FolderAliasNotFoundDialogContent" xml:space="preserve">
-    <value>There's no folder alias named "{0}".</value>
+    <value>Il n'existe aucun alias de dossier nommé « {0} ».</value>
   </data>
   <data name="FolderAliasNameRequiredDialogContent" xml:space="preserve">
-    <value>Type a folder alias name after @.</value>
+    <value>Tapez un nom d'alias de dossier après @.</value>
   </data>
   <data name="RestoreDefaultFolderAliasesConfirmation" xml:space="preserve">
-    <value>Are you sure you want to restore the default aliases? This action cannot be undone.</value>
+    <value>Voulez-vous vraiment restaurer les alias par défaut ? Cette action est irréversible.</value>
   </data>
   <data name="DeleteFolderAliasConfirmation" xml:space="preserve">
-    <value>Are you sure you want to delete this alias?</value>
+    <value>Voulez-vous vraiment supprimer cet alias ?</value>
   </data>
   <data name="FolderAliasNameInUse" xml:space="preserve">
-    <value>An alias with this name already exists.</value>
+    <value>Un alias portant ce nom existe déjà.</value>
   </data>
   <data name="EnterFolderPath" xml:space="preserve">
-    <value>Enter a folder path</value>
+    <value>Entrez le chemin d'un dossier</value>
   </data>
   <data name="GoToFolderAlias" xml:space="preserve">
-    <value>Go to folder alias</value>
+    <value>Accéder à un alias de dossier</value>
   </data>
   <data name="GoToFolderAliasDescription" xml:space="preserve">
-    <value>Go to a folder alias in the Omnibar</value>
+    <value>Accéder à un alias de dossier dans l'OmniBar</value>
   </data>
   <data name="Unspecified" xml:space="preserve">
     <value>Non spécifié</value>
@@ -4831,133 +4846,157 @@
     <comment>Name of a group of columns in the window for choosing Details layout columns, such as title, rating and comments.</comment>
   </data>
   <data name="Unrated" xml:space="preserve">
-    <value>Unrated</value>
+    <value>Non noté</value>
     <comment>Name of the group for items without a rating when grouping by rating.</comment>
   </data>
   <data name="OrderGroupsAscending" xml:space="preserve">
-    <value>Order groups ascending</value>
+    <value>Trier les groupes par ordre croissant</value>
   </data>
   <data name="OrderGroupsDescending" xml:space="preserve">
-    <value>Order groups descending</value>
+    <value>Trier les groupes par ordre décroissant</value>
   </data>
   <data name="GroupOrder" xml:space="preserve">
-    <value>Group order</value>
+    <value>Ordre des groupes</value>
   </data>
   <data name="SortItemsAscending" xml:space="preserve">
-    <value>Sort items ascending</value>
+    <value>Trier les éléments par ordre croissant</value>
   </data>
   <data name="SortItemsDescending" xml:space="preserve">
-    <value>Sort items descending</value>
+    <value>Trier les éléments par ordre décroissant</value>
   </data>
   <data name="DayTaken" xml:space="preserve">
-    <value>Day taken</value>
+    <value>Jour de prise de vue</value>
   </data>
   <data name="MonthTaken" xml:space="preserve">
-    <value>Month taken</value>
+    <value>Mois de prise de vue</value>
   </data>
   <data name="YearTaken" xml:space="preserve">
-    <value>Year taken</value>
+    <value>Année de prise de vue</value>
   </data>
   <data name="DayRecorded" xml:space="preserve">
-    <value>Day recorded</value>
+    <value>Jour d'enregistrement</value>
   </data>
   <data name="MonthRecorded" xml:space="preserve">
-    <value>Month recorded</value>
+    <value>Mois d'enregistrement</value>
   </data>
   <data name="YearRecorded" xml:space="preserve">
-    <value>Year recorded</value>
+    <value>Année d'enregistrement</value>
   </data>
   <data name="DayDeleted" xml:space="preserve">
-    <value>Day deleted</value>
+    <value>Jour de suppression</value>
   </data>
   <data name="MonthDeleted" xml:space="preserve">
-    <value>Month deleted</value>
+    <value>Mois de suppression</value>
   </data>
   <data name="YearDeleted" xml:space="preserve">
-    <value>Year deleted</value>
+    <value>Année de suppression</value>
   </data>
   <data name="DayUpdated" xml:space="preserve">
-    <value>Day updated</value>
+    <value>Jour de modification</value>
   </data>
   <data name="MonthUpdated" xml:space="preserve">
-    <value>Month updated</value>
+    <value>Mois de modification</value>
   </data>
   <data name="YearUpdated" xml:space="preserve">
-    <value>Year updated</value>
+    <value>Année de modification</value>
   </data>
   <data name="DayCommitted" xml:space="preserve">
-    <value>Day committed</value>
+    <value>Jour de validation</value>
   </data>
   <data name="MonthCommitted" xml:space="preserve">
-    <value>Month committed</value>
+    <value>Mois de validation</value>
   </data>
   <data name="YearCommitted" xml:space="preserve">
-    <value>Year committed</value>
+    <value>Année de validation</value>
   </data>
   <data name="NoneInParentheses" xml:space="preserve">
-    <value>(None)</value>
+    <value>(Aucun)</value>
   </data>
   <data name="MoreColumns" xml:space="preserve">
-    <value>More</value>
+    <value>Plus</value>
   </data>
   <data name="DayCreated" xml:space="preserve">
-    <value>Day created</value>
+    <value>Jour de création</value>
   </data>
   <data name="MonthCreated" xml:space="preserve">
-    <value>Month created</value>
+    <value>Mois de création</value>
   </data>
   <data name="YearCreated" xml:space="preserve">
-    <value>Year created</value>
+    <value>Année de création</value>
   </data>
   <data name="CustomizeColumns" xml:space="preserve">
-    <value>Choose columns</value>
+    <value>Choisir les colonnes</value>
   </data>
   <data name="CustomizeColumnsDescription" xml:space="preserve">
-    <value>Choose columns to add to the view</value>
+    <value>Choisir les colonnes à ajouter à la vue</value>
   </data>
   <data name="SearchColumns" xml:space="preserve">
-    <value>Find a column</value>
+    <value>Rechercher une colonne</value>
   </data>
   <data name="Column" xml:space="preserve">
-    <value>Column</value>
+    <value>Colonne</value>
   </data>
   <data name="Sorting" xml:space="preserve">
-    <value>Sorting</value>
+    <value>Tri</value>
   </data>
   <data name="MoreColumnsEllipsis" xml:space="preserve">
-    <value>More columns…</value>
+    <value>Plus de colonnes…</value>
   </data>
   <data name="Select" xml:space="preserve">
     <value>Sélectionner</value>
   </data>
   <data name="ChooseGrouping" xml:space="preserve">
-    <value>Choose grouping</value>
+    <value>Choisir le regroupement</value>
   </data>
   <data name="ChooseGroupingDescription" xml:space="preserve">
-    <value>Choose a category to use for grouping</value>
+    <value>Choisir une catégorie à utiliser pour le regroupement</value>
   </data>
   <data name="SearchGroupingCategories" xml:space="preserve">
-    <value>Find a grouping category</value>
+    <value>Rechercher une catégorie de regroupement</value>
   </data>
   <data name="ChooseSorting" xml:space="preserve">
-    <value>Choose sorting</value>
+    <value>Choisir le tri</value>
   </data>
   <data name="ChooseSortingDescription" xml:space="preserve">
-    <value>Choose a category to use for sorting</value>
+    <value>Choisir une catégorie à utiliser pour le tri</value>
   </data>
   <data name="SearchSortingCategories" xml:space="preserve">
-    <value>Find a sorting category</value>
+    <value>Rechercher une catégorie de tri</value>
   </data>
   <data name="MoreSortOptionsEllipsis" xml:space="preserve">
-    <value>More sort options…</value>
+    <value>Plus d'options de tri…</value>
   </data>
   <data name="MoreGroupsEllipsis" xml:space="preserve">
-    <value>More groups…</value>
+    <value>Plus de groupes…</value>
   </data>
   <data name="Storage" xml:space="preserve">
-    <value>Storage</value>
+    <value>Stockage</value>
   </data>
   <data name="Other" xml:space="preserve">
-    <value>Other</value>
+    <value>Autre</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Certains paramètres sont invalides</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Réinitialisez tous les paramètres ou ouvrez le fichier de paramètres pour les corriger.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Réinitialisez toutes les étiquettes ou ouvrez le fichier des étiquettes pour les corriger.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Ouvrir le fichier de paramètres</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Réinitialiser tous les paramètres</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Réinitialiser toutes les étiquettes</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Ouvrir le fichier des étiquettes</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (ligne {1})</value>
   </data>
 </root>

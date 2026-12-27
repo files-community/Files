@@ -4,6 +4,7 @@
 using Files.Shared.Helpers;
 using Microsoft.UI.Xaml.Controls;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Windows.Foundation.Metadata;
 using Windows.Storage;
@@ -17,6 +18,12 @@ namespace Files.App.Utils.Storage
 	public sealed partial class FilesystemOperations : IFilesystemOperations
 	{
 		private readonly IStorageTrashBinService StorageTrashBinService = Ioc.Default.GetRequiredService<IStorageTrashBinService>();
+
+		// The credentials shared by the archive items of one copy, so the password is requested once
+		private static readonly AsyncLocal<StorageCredential?> archiveCredentials = new();
+
+		// Set when the password request of one copy is canceled, so the copy stops
+		private static readonly AsyncLocal<StrongBox<bool>?> archivePasswordCanceled = new();
 
 		private IShellPage? _associatedInstance;
 		private IShellPage AssociatedInstance
@@ -128,6 +135,9 @@ namespace Files.App.Utils.Storage
 		}
 
 		public async Task<IStorageHistory?> CopyAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
+			=> (await CopyItemAsync(source, destination, collision, progress, cancellationToken)).Result;
+
+		private async Task<FilesystemResult<IStorageHistory>> CopyItemAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
 		{
 			StatusCenterItemProgressModel fsProgress = new(
 				progress,
@@ -135,6 +145,9 @@ namespace Files.App.Utils.Storage
 				FileSystemStatusCode.InProgress);
 
 			fsProgress.Report();
+
+			FilesystemResult<IStorageHistory> Result(IStorageHistory? history)
+				=> new(history, fsProgress.Status ?? FileSystemStatusCode.Generic);
 
 			if (destination.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal))
 			{
@@ -145,7 +158,7 @@ namespace Files.App.Utils.Storage
 					Strings.ErrorDialogThisActionCannotBeDone.GetLocalizedResource(),
 					Strings.ErrorDialogUnsupportedOperation.GetLocalizedResource());
 
-				return null;
+				return Result(null);
 			}
 
 			IStorageItem? copiedItem = null;
@@ -176,7 +189,7 @@ namespace Files.App.Utils.Storage
 					else
 						fsProgress.ReportStatus(FileSystemStatusCode.InProgress | FileSystemStatusCode.Generic);
 
-					return null;
+					return Result(null);
 				}
 				else
 				{
@@ -190,7 +203,10 @@ namespace Files.App.Utils.Storage
 						fsDestinationFolder.Result is BaseStorageFolder destinationFolder)
 					{
 						if (sourceFolder is IPasswordProtectedItem ppis)
-							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+						{
+							ppis.PasswordRequestedCallback = RequestArchivePasswordAsync;
+							ShareArchiveCredentials(ppis);
+						}
 
 						var fsCopyResult = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
 
@@ -201,7 +217,7 @@ namespace Files.App.Utils.Storage
 						{
 							fsProgress.ReportStatus(FileSystemStatusCode.AlreadyExists);
 
-							return null;
+							return Result(null);
 						}
 
 						if (fsCopyResult && fsCopyResult.Result is null)
@@ -233,7 +249,7 @@ namespace Files.App.Utils.Storage
 					fsProgress.ReportStatus(fsResult.ErrorCode);
 
 					if (!fsResult)
-						return null;
+						return Result(null);
 				}
 			}
 			else if (source.ItemType == FilesystemItemType.File)
@@ -253,7 +269,10 @@ namespace Files.App.Utils.Storage
 						destinationResult.Result is { } destinationFolder)
 					{
 						if (file is IPasswordProtectedItem ppis)
-							ppis.PasswordRequestedCallback = UIFilesystemHelpers.RequestPassword;
+						{
+							ppis.PasswordRequestedCallback = RequestArchivePasswordAsync;
+							ShareArchiveCredentials(ppis);
+						}
 
 						var fsResultCopy = new FilesystemResult<BaseStorageFile>(null, FileSystemStatusCode.Generic);
 						if (string.IsNullOrEmpty(file.Path) && collision == NameCollisionOption.GenerateUniqueName)
@@ -284,7 +303,7 @@ namespace Files.App.Utils.Storage
 						{
 							fsProgress.ReportStatus(FileSystemStatusCode.AlreadyExists);
 
-							return null;
+							return Result(null);
 						}
 
 						if (fsResultCopy && fsResultCopy.Result is null)
@@ -309,7 +328,7 @@ namespace Files.App.Utils.Storage
 				fsProgress.ReportStatus(fsResult.ErrorCode);
 
 				if (!fsResult)
-					return null;
+					return Result(null);
 			}
 
 			if (collision == NameCollisionOption.ReplaceExisting)
@@ -317,12 +336,12 @@ namespace Files.App.Utils.Storage
 				fsProgress.ReportStatus(FileSystemStatusCode.Success);
 
 				// Cannot undo overwrite operation
-				return null;
+				return Result(null);
 			}
 
 			var pathWithType = copiedItem.FromStorageItem(destination, source.ItemType);
 
-			return new StorageHistory(FileOperationType.Copy, source, pathWithType);
+			return Result(new StorageHistory(FileOperationType.Copy, source, pathWithType));
 		}
 
 		public Task<IStorageHistory?> MoveAsync(IStorageItem source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
@@ -332,6 +351,9 @@ namespace Files.App.Utils.Storage
 		}
 
 		public async Task<IStorageHistory?> MoveAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
+			=> (await MoveItemAsync(source, destination, collision, progress, cancellationToken)).Result.Result;
+
+		private async Task<(FilesystemResult<IStorageHistory> Result, bool IsMoved)> MoveItemAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel>? progress, CancellationToken cancellationToken)
 		{
 			StatusCenterItemProgressModel fsProgress = new(
 				progress,
@@ -340,11 +362,14 @@ namespace Files.App.Utils.Storage
 
 			fsProgress.Report();
 
+			(FilesystemResult<IStorageHistory> Result, bool IsMoved) Result(IStorageHistory? history, bool isMoved = false)
+				=> (new(history, fsProgress.Status ?? FileSystemStatusCode.Generic), isMoved && fsProgress.Status == FileSystemStatusCode.Success);
+
 			if (source.Path == destination)
 			{
 				fsProgress.ReportStatus(FileSystemStatusCode.Success);
 
-				return null;
+				return Result(null);
 			}
 
 			if (string.IsNullOrWhiteSpace(source.Path))
@@ -352,7 +377,7 @@ namespace Files.App.Utils.Storage
 				// Cannot move (only copy) files from MTP devices because:
 				// StorageItems returned in DataPackageView are read-only
 				// The item.Path property will be empty and there's no way of retrieving a new StorageItem with R/W access
-				return await CopyAsync(source, destination, collision, progress, cancellationToken);
+				return (await CopyItemAsync(source, destination, collision, progress, cancellationToken), false);
 			}
 
 			if (destination.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal))
@@ -364,10 +389,11 @@ namespace Files.App.Utils.Storage
 					Strings.ErrorDialogThisActionCannotBeDone.GetLocalizedResource(),
 					Strings.ErrorDialogUnsupportedOperation.GetLocalizedResource());
 
-				return null;
+				return Result(null);
 			}
 
 			IStorageItem? movedItem = null;
+			var isCopiedInstead = false;
 
 			if (source.ItemType == FilesystemItemType.Directory)
 			{
@@ -396,7 +422,7 @@ namespace Files.App.Utils.Storage
 					else
 						fsProgress.ReportStatus(FileSystemStatusCode.InProgress | FileSystemStatusCode.Generic);
 
-					return null;
+					return Result(null);
 				}
 				else
 				{
@@ -425,7 +451,11 @@ namespace Files.App.Utils.Storage
 								//var fsResultMove = await FilesystemTasks.Wrap(() => MoveDirectoryAsync((BaseStorageFolder)fsSourceFolder, (BaseStorageFolder)fsDestinationFolder, fsSourceFolder.Result.Name, collision.Convert(), true));
 
 								if (await DialogDisplayHelper.ShowDialogAsync(Strings.ErrorDialogThisActionCannotBeDone.GetLocalizedResource(), Strings.ErrorDialogUnsupportedMoveOperation.GetLocalizedResource(), "OK", Strings.Cancel.GetLocalizedResource()))
+								{
+									// The source folder is kept
+									isCopiedInstead = true;
 									fsResultMove = await FilesystemTasks.Wrap(() => CloneDirectoryAsync(sourceFolder, destinationFolder, sourceFolder.Name, collision.Convert()));
+								}
 							}
 
 							if (sourceFolder is IPasswordProtectedItem ppiu)
@@ -435,7 +465,7 @@ namespace Files.App.Utils.Storage
 							{
 								fsProgress.ReportStatus(FileSystemStatusCode.AlreadyExists);
 
-								return null;
+								return Result(null);
 							}
 
 							if (fsResultMove && fsResultMove.Result is null)
@@ -494,7 +524,7 @@ namespace Files.App.Utils.Storage
 						{
 							fsProgress.ReportStatus(FileSystemStatusCode.AlreadyExists);
 
-							return null;
+							return Result(null);
 						}
 
 						if (fsResultMove)
@@ -517,7 +547,7 @@ namespace Files.App.Utils.Storage
 			if (collision == NameCollisionOption.ReplaceExisting)
 			{
 				// Cannot undo overwrite operation
-				return null;
+				return Result(null, !isCopiedInstead);
 			}
 
 			bool sourceInCurrentFolder = PathNormalization.TrimPath(ShellViewModel.CurrentFolder?.ItemPath) == PathNormalization.GetParentDir(source.Path);
@@ -529,7 +559,7 @@ namespace Files.App.Utils.Storage
 
 			var pathWithType = movedItem.FromStorageItem(destination, source.ItemType);
 
-			return new StorageHistory(FileOperationType.Move, source, pathWithType);
+			return Result(fsProgress.Status == FileSystemStatusCode.Success ? new StorageHistory(FileOperationType.Move, source, pathWithType) : null, !isCopiedInstead);
 		}
 
 		public Task<IStorageHistory?> DeleteAsync(IStorageItem source, IProgress<StatusCenterItemProgressModel>? progress, bool permanently, CancellationToken cancellationToken)
@@ -925,6 +955,35 @@ namespace Files.App.Utils.Storage
 			return createdRoot;
 		}
 
+		private static void ShareArchiveCredentials(IPasswordProtectedItem item)
+		{
+			if (item is not (ZipStorageFile or ZipStorageFolder) || archiveCredentials.Value is not { } shared)
+				return;
+
+			// Keeps a password already entered for the item, e.g. while browsing the archive
+			if (!shared.HasPassword && item.Credentials?.HasPassword is true)
+				(shared.UserName, shared.Password) = (item.Credentials.UserName, item.Credentials.Password);
+
+			item.Credentials = shared;
+		}
+
+		private static async Task<StorageCredential> RequestArchivePasswordAsync(IPasswordProtectedItem item)
+		{
+			var canceled = archivePasswordCanceled.Value;
+			if (canceled?.Value is true)
+				throw new OperationCanceledException();
+
+			try
+			{
+				return await UIFilesystemHelpers.RequestPassword(item);
+			}
+			catch (OperationCanceledException) when (canceled is not null)
+			{
+				canceled.Value = true;
+				throw;
+			}
+		}
+
 		public async Task<IStorageHistory?> CopyItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
 		{
 			return await CopyItemsAsync(await source.Select(item => item.FromStorageItem()
@@ -936,11 +995,13 @@ namespace Files.App.Utils.Storage
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
 
+			archiveCredentials.Value = new();
+			archivePasswordCanceled.Value = new();
 			var rawStorageHistory = new List<IStorageHistory?>();
 
 			for (int i = 0; i < source.Count; i++)
 			{
-				if (token.IsCancellationRequested)
+				if (token.IsCancellationRequested || archivePasswordCanceled.Value.Value)
 				{
 					break;
 				}
@@ -960,6 +1021,9 @@ namespace Files.App.Utils.Storage
 
 			}
 
+			if (archivePasswordCanceled.Value.Value)
+				throw new OperationCanceledException();
+
 			if (rawStorageHistory.Count > 0 && rawStorageHistory.All(item => item is not null))
 			{
 				var storageHistory = rawStorageHistory.WhereNotNull().ToList();
@@ -971,34 +1035,51 @@ namespace Files.App.Utils.Storage
 			return null;
 		}
 
-		public async Task<IStorageHistory?> MoveItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
+		public async Task<MoveResult> MoveItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
 		{
 			return await MoveItemsAsync(await source.Select(item => item.FromStorageItem()
 				?? throw new InvalidOperationException("A storage item could not be converted for moving.")).ToListAsync(), destination, collisions, progress, cancellationToken);
 		}
 
-		public async Task<IStorageHistory?> MoveItemsAsync(IList<IStorageItemWithPath> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken token, bool asAdmin = false)
+		public async Task<MoveResult> MoveItemsAsync(IList<IStorageItemWithPath> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken token, bool asAdmin = false)
 		{
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
 
 			var rawStorageHistory = new List<IStorageHistory?>();
+			var allItemsTransferred = true;
+			FileSystemStatusCode? failureStatus = null;
 
 			for (int i = 0; i < source.Count; i++)
 			{
 				if (token.IsCancellationRequested)
 				{
+					allItemsTransferred = false;
 					break;
 				}
 
 				if (collisions[i] != FileNameConflictResolveOptionType.Skip)
 				{
-					rawStorageHistory.Add(await MoveAsync(
+					var (result, isMoved) = await MoveItemAsync(
 						source[i],
 						destination[i],
 						collisions[i].Convert(),
 						null,
-						token));
+						token);
+
+					// An item moved onto itself stays at the source
+					if (result && source[i].Path != destination[i])
+						rawStorageHistory.Add(result.Result);
+
+					if (!isMoved)
+						allItemsTransferred = false;
+
+					if (!result)
+						failureStatus ??= result.ErrorCode;
+				}
+				else
+				{
+					allItemsTransferred = false;
 				}
 
 				fsProgress.AddProcessedItemsCount(1);
@@ -1008,12 +1089,12 @@ namespace Files.App.Utils.Storage
 			if (rawStorageHistory.Count > 0 && rawStorageHistory.All(item => item is not null))
 			{
 				var storageHistory = rawStorageHistory.WhereNotNull().ToList();
-				return new StorageHistory(
+				return new(new StorageHistory(
 					storageHistory[0].OperationType,
 					await storageHistory.SelectMany(item => item.Source).ToListAsync(),
-					await storageHistory.SelectMany(item => item.Destination!).ToListAsync());
+					await storageHistory.SelectMany(item => item.Destination!).ToListAsync()), allItemsTransferred, failureStatus);
 			}
-			return null;
+			return new(null, allItemsTransferred, failureStatus);
 		}
 
 		public async Task<IStorageHistory?> DeleteItemsAsync(IList<IStorageItem> source, IProgress<StatusCenterItemProgressModel>? progress, bool permanently, CancellationToken cancellationToken)

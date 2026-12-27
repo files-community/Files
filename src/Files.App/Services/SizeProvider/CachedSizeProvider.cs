@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using Windows.Win32;
 using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Threading;
 
 namespace Files.App.Services.SizeProvider
 {
@@ -12,97 +13,233 @@ namespace Files.App.Services.SizeProvider
 	{
 		private readonly ConcurrentDictionary<string, ulong> sizes = new();
 
+		// Folders of this drive are sized in request order by a few low priority threads, user requests first
+		private const int MaxWorkers = 4;
+		private readonly Queue<SizeRequest> userRequests = new();
+		private readonly Queue<SizeRequest> requests = new();
+		private readonly object requestsLock = new();
+		private CancellationTokenSource clearCTS = new();
+		private int workerCount;
+		private int idleWorkerCount;
+
+		[ThreadStatic]
+		private static bool isInBackgroundMode;
+
 		public event EventHandler<SizeChangedEventArgs>? SizeChanged;
 
 		public Task CleanAsync() => Task.CompletedTask;
 
 		public Task ClearAsync()
 		{
+			lock (requestsLock)
+			{
+				clearCTS.Cancel();
+				clearCTS = new();
+			}
+
 			sizes.Clear();
 			return Task.CompletedTask;
 		}
 
-		public async Task UpdateAsync(string path, CancellationToken cancellationToken)
+		public Task UpdateAsync(string path, CancellationToken cancellationToken, bool isUserRequested = false)
 		{
-			await Task.Yield();
 			if (!sizes.ContainsKey(path))
 				RaiseSizeChanged(path, 0, SizeChangedValueState.None);
 
+			var startWorker = false;
+			SizeRequest request;
+			lock (requestsLock)
+			{
+				request = new(path, cancellationToken, clearCTS.Token);
+				(isUserRequested ? userRequests : requests).Enqueue(request);
+				if (idleWorkerCount > 0)
+				{
+					Monitor.Pulse(requestsLock);
+				}
+				// A user request never waits for a running scan to finish
+				else if (workerCount < MaxWorkers || isUserRequested)
+				{
+					workerCount++;
+					startWorker = true;
+				}
+			}
+
+			if (startWorker)
+				new Thread(ProcessRequests) { IsBackground = true, Name = "Folder size" }.Start();
+
+			return request.Completion.Task;
+		}
+
+		private void ProcessRequests()
+		{
+			while (true)
+			{
+				SizeRequest? request;
+				var isUserRequested = false;
+				lock (requestsLock)
+				{
+					// Waits briefly for the next folder of the listing before letting the thread end
+					while (true)
+					{
+						if (userRequests.TryDequeue(out request))
+						{
+							isUserRequested = true;
+							break;
+						}
+
+						if (requests.TryDequeue(out request))
+							break;
+
+						idleWorkerCount++;
+						var isSignaled = Monitor.Wait(requestsLock, 1000);
+						idleWorkerCount--;
+						if (!isSignaled && userRequests.Count is 0 && requests.Count is 0)
+						{
+							workerCount--;
+							return;
+						}
+					}
+				}
+
+				try
+				{
+					// Low CPU and disk priority so automatic sizing never competes with loading the folder
+					SetBackgroundMode(!isUserRequested);
+					Calculate(request);
+					request.Completion.TrySetResult();
+				}
+				catch (Exception ex)
+				{
+					request.Completion.TrySetException(ex);
+				}
+			}
+		}
+
+		private void Calculate(SizeRequest request)
+		{
+			if (request.IsCancelled)
+				return;
+
 			var stopwatch = Stopwatch.StartNew();
-			ulong size = await Calculate(path);
+			ulong sizeSoFar = 0;
+			var isCancelled = false;
 
-			sizes[path] = size;
-			RaiseSizeChanged(path, size, SizeChangedValueState.Final);
+			var size = CalculateFolder(request.Path, 0);
 
-			async Task<ulong> Calculate(string path, int level = 0)
+			// A cancelled total is partial, so it is neither kept nor shown
+			if (isCancelled || request.IsCancelled)
+				return;
+
+			sizes[request.Path] = size;
+			RaiseSizeChanged(request.Path, size, SizeChangedValueState.Final);
+
+			ulong CalculateFolder(string path, int level)
 			{
 				if (string.IsNullOrEmpty(path))
 					return 0;
 
-				static unsafe (FindCloseSafeHandle, WIN32_FIND_DATAW) FindFirstFileEx(string path)
-				{
-					WIN32_FIND_DATAW initialFindData = default;
-					var hFile = PInvoke.FindFirstFileEx($"{path}{Path.DirectorySeparatorChar}*.*", FINDEX_INFO_LEVELS.FindExInfoBasic,
-						&initialFindData, FINDEX_SEARCH_OPS.FindExSearchNameMatch, FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH);
-					var findData = initialFindData;
-					return (hFile, findData);
-				}
-				(FindCloseSafeHandle hFile, WIN32_FIND_DATAW findData) = FindFirstFileEx(path);
-				using FindCloseSafeHandle findHandleScope = hFile;
+				using var hFile = FindFirstFileEx(path, out var findData);
+				if (hFile.IsInvalid)
+					return 0;
 
 				ulong size = 0;
-				ulong localSize = 0;
-				string localPath = string.Empty;
-
-				if (!hFile.IsInvalid)
+				do
 				{
-					do
+					if (request.IsCancelled)
 					{
-						if (((FileAttributes)findData.dwFileAttributes & FileAttributes.ReparsePoint) == FileAttributes.ReparsePoint)
-							// Skip symbolic links and junctions
-							continue;
+						isCancelled = true;
+						break;
+					}
 
-						bool isDirectory = ((FileAttributes)findData.dwFileAttributes & FileAttributes.Directory) is FileAttributes.Directory;
-						if (!isDirectory)
+					if (((FileAttributes)findData.dwFileAttributes & FileAttributes.ReparsePoint) == FileAttributes.ReparsePoint)
+						// Skip symbolic links and junctions
+						continue;
+
+					if (((FileAttributes)findData.dwFileAttributes & FileAttributes.Directory) != FileAttributes.Directory)
+					{
+						var fileSize = (ulong)findData.GetSize();
+						size += fileSize;
+						sizeSoFar += fileSize;
+					}
+					else
+					{
+						string fileName = findData.cFileName.ToString();
+						if (fileName is not "." and not "..")
 						{
-							size += (ulong)findData.GetSize();
-						}
-						else
-						{
-							string fileName = findData.cFileName.ToString();
-							if (fileName is not "." and not "..")
+							var folderPath = Path.Combine(path, fileName);
+							var folderSize = CalculateFolder(folderPath, level + 1);
+							if (isCancelled || request.IsCancelled)
 							{
-								localPath = Path.Combine(path, fileName);
-								localSize = await Calculate(localPath, level + 1);
-								size += localSize;
+								isCancelled = true;
+								break;
 							}
-						}
 
-						if (level <= 3)
-						{
-							await Task.Yield();
-							sizes[localPath] = localSize;
+							size += folderSize;
+							if (level <= 3)
+								sizes[folderPath] = folderSize;
 						}
-						if (level is 0 && stopwatch.ElapsedMilliseconds > 500)
-						{
-							// Limit updates to every 0.5 seconds to prevent crashes due to frequent updates
-							stopwatch.Restart();
-							RaiseSizeChanged(path, size, SizeChangedValueState.Intermediate);
-						}
+					}
 
-						if (cancellationToken.IsCancellationRequested)
-							break;
-					} while (PInvoke.FindNextFile(hFile, out findData));
-				}
+					if (stopwatch.ElapsedMilliseconds > 500 && !request.IsCancelled)
+					{
+						// Limit updates to every 0.5 seconds to prevent crashes due to frequent updates
+						stopwatch.Restart();
+						RaiseSizeChanged(request.Path, sizeSoFar, SizeChangedValueState.Intermediate);
+					}
+				} while (PInvoke.FindNextFile(hFile, out findData));
+
 				return size;
 			}
 		}
 
+		private static unsafe FindCloseSafeHandle FindFirstFileEx(string path, out WIN32_FIND_DATAW findData)
+		{
+			WIN32_FIND_DATAW data = default;
+			var hFile = PInvoke.FindFirstFileEx($"{path}{Path.DirectorySeparatorChar}*.*", FINDEX_INFO_LEVELS.FindExInfoBasic,
+				&data, FINDEX_SEARCH_OPS.FindExSearchNameMatch, FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH);
+			findData = data;
+			return hFile;
+		}
+
 		public bool TryGetSize(string path, out ulong size) => sizes.TryGetValue(path, out size);
 
-		public void Dispose() { }
+		public void Dispose()
+		{
+			lock (requestsLock)
+				clearCTS.Cancel();
+		}
 
 		private void RaiseSizeChanged(string path, ulong newSize, SizeChangedValueState valueState)
-			=> SizeChanged?.Invoke(this, new SizeChangedEventArgs(path, newSize, valueState));
+		{
+			// Handlers can take locks the UI thread waits on, so they must not run at the scan's low priority
+			var wasInBackgroundMode = isInBackgroundMode;
+			SetBackgroundMode(false);
+			try
+			{
+				SizeChanged?.Invoke(this, new SizeChangedEventArgs(path, newSize, valueState));
+			}
+			finally
+			{
+				SetBackgroundMode(wasInBackgroundMode);
+			}
+		}
+
+		private static void SetBackgroundMode(bool enable)
+		{
+			if (enable == isInBackgroundMode)
+				return;
+
+			PInvoke.SetThreadPriority(PInvoke.GetCurrentThread(), enable ? THREAD_PRIORITY.THREAD_MODE_BACKGROUND_BEGIN : THREAD_PRIORITY.THREAD_MODE_BACKGROUND_END);
+			isInBackgroundMode = enable;
+		}
+
+		private sealed class SizeRequest(string path, CancellationToken cancellationToken, CancellationToken clearToken)
+		{
+			public string Path { get; } = path;
+
+			public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+			public bool IsCancelled => cancellationToken.IsCancellationRequested || clearToken.IsCancellationRequested;
+		}
 	}
 }

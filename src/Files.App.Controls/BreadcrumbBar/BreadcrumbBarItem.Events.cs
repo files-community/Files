@@ -46,6 +46,25 @@ namespace Files.App.Controls
 		private void ChevronDropDownMenuFlyout_Opened(object? sender, object e)
 		{
 			VisualStateManager.GoToState(this, "ChevronNormalOn", true);
+
+			// A menu opened with the pointer focuses its first item without a focus visual, so the first Down key would skip that item
+			if (_itemChevronDropDownMenuFlyout.Items.FirstOrDefault() is { } firstItem)
+			{
+				firstItem.PreviewKeyDown += FirstFlyoutItem_PreviewKeyDown;
+				firstItem.PointerEntered += (_, _) => firstItem.PreviewKeyDown -= FirstFlyoutItem_PreviewKeyDown;
+			}
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(MenuFlyoutItemBase))]
+		private void FirstFlyoutItem_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+		{
+			if (sender is not MenuFlyoutItemBase item)
+				return;
+
+			item.PreviewKeyDown -= FirstFlyoutItem_PreviewKeyDown;
+
+			if (e.Key is VirtualKey.Down && item.FocusState is FocusState.Pointer)
+				e.Handled = item.Focus(FocusState.Keyboard);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]

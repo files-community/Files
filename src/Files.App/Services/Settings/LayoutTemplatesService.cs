@@ -23,8 +23,6 @@ namespace Files.App.Services.Settings
 			"SyncFolderPreferencesAcrossDirectories",
 		];
 
-		private const long LegacyAdaptiveLayoutMode = 5;
-
 		private static readonly string PictureAndVideoExtensions = string.Join(", ", FileExtensionHelpers.PictureExtensions.Concat(FileExtensionHelpers.VideoExtensions));
 		private static readonly string MusicExtensions = string.Join(", ", FileExtensionHelpers.AudioExtensions);
 
@@ -244,36 +242,40 @@ namespace Files.App.Services.Settings
 			LayoutTemplate[] generalTemplates = [defaultTemplate, .. _templates.Where(template => template.Id is LayoutTemplateIds.GroupedByDate)];
 			foreach (var template in generalTemplates)
 			{
-				if (TryGetNumber("DefaultLayoutMode") is { } layoutMode && layoutMode is not LegacyAdaptiveLayoutMode)
-					template.LayoutMode = (FolderLayoutModes)layoutMode;
+				if (TryGetEnum<FolderLayoutModes>("DefaultLayoutMode") is { } layoutMode)
+					template.LayoutMode = layoutMode;
 			}
 
 			foreach (var template in _templates)
 			{
-				if (TryGetNumber("DefaultSortOption") is { } sortOption)
-					template.SortOption = (SortOption)sortOption;
-				if (TryGetNumber("DefaultDirectorySortDirection") is { } sortDirection)
-					template.SortDirection = (SortDirection)sortDirection;
+				if (TryGetEnum<SortOption>("DefaultSortOption") is { } sortOption)
+					template.SortOption = sortOption;
+				if (TryGetEnum<SortDirection>("DefaultDirectorySortDirection") is { } sortDirection)
+					template.SortDirection = sortDirection;
 				if (TryGetBoolean("DefaultSortDirectoriesAlongsideFiles") is { } sortDirectoriesAlongsideFiles)
 					template.SortDirectoriesAlongsideFiles = sortDirectoriesAlongsideFiles;
 				if (TryGetBoolean("DefaultSortFilesFirst") is { } sortFilesFirst)
 					template.SortFilesFirst = sortFilesFirst;
 			}
 
-			if (TryGetNumber("DefaultGroupOption") is { } groupOption)
-				defaultTemplate.GroupOption = (GroupOption)groupOption;
-			if (TryGetNumber("DefaultDirectoryGroupDirection") is { } groupDirection)
-				defaultTemplate.GroupDirection = (SortDirection)groupDirection;
-			if (TryGetNumber("DefaultGroupByDateUnit") is { } groupByDateUnit)
-				defaultTemplate.GroupByDateUnit = (GroupByDateUnit)groupByDateUnit;
+			if (TryGetEnum<GroupOption>("DefaultGroupOption") is { } groupOption)
+				defaultTemplate.GroupOption = groupOption;
+			if (TryGetEnum<SortDirection>("DefaultDirectoryGroupDirection") is { } groupDirection)
+				defaultTemplate.GroupDirection = groupDirection;
+			if (TryGetEnum<GroupByDateUnit>("DefaultGroupByDateUnit") is { } groupByDateUnit)
+				defaultTemplate.GroupByDateUnit = groupByDateUnit;
 
 			_clearFolderPreferences = TryGetBoolean("SyncFolderPreferencesAcrossDirectories") is true;
 
-			var isAdaptiveLayoutEnabled = TryGetNumber("DefaultLayoutMode") is null or LegacyAdaptiveLayoutMode;
+			var isAdaptiveLayoutEnabled = TryGetEnum<FolderLayoutModes>("DefaultLayoutMode") is null;
 			return CreateBuiltInRules(isAdaptiveLayoutEnabled);
 
 			long? TryGetNumber(string name)
 				=> legacySettings.TryGetValue(name, out var value) && value.ValueKind is JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
+
+			// A saved number that isn't one of the values of the enum is left out
+			TEnum? TryGetEnum<TEnum>(string name) where TEnum : struct, Enum
+				=> TryGetNumber(name) is { } number && Enum.ToObject(typeof(TEnum), number) is TEnum value && Enum.IsDefined(value) && Convert.ToInt64(value) == number ? value : null;
 
 			bool? TryGetBoolean(string name)
 				=> legacySettings.TryGetValue(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;

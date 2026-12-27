@@ -615,7 +615,8 @@ namespace Files.App.ViewModels.UserControls
 			// Copy be default when dragging from zip
 			else if (storageItems.Any(x =>
 					x.Item is ZipStorageFile ||
-					x.Item is ZipStorageFolder) ||
+					x.Item is ZipStorageFolder ||
+					ZipStorageFolder.IsZipPath(x.Path, false)) ||
 					ZipStorageFolder.IsZipPath(pathBoxItem.Path))
 			{
 				e.DragUIOverride.Caption = string.Format(Strings.CopyToFolderCaptionText.GetLocalizedResource(), pathBoxItem.Title);
@@ -803,6 +804,15 @@ namespace Files.App.ViewModels.UserControls
 								? Constants.UserEnvironmentPaths.HomePath
 								: shellViewModel.WorkingDirectory;
 						var pathText = PathText ?? path;
+
+						// A folder name typed without its path is opened from the current folder, like in File Explorer
+						var relativeFolderPath = Path.Combine(workingDir, normalizedInput);
+						if (!Path.IsPathRooted(normalizedInput) && FolderHelpers.CheckFolderAccessWithWin32(relativeFolderPath))
+						{
+							SavePathToHistory(relativeFolderPath);
+							shellPage.NavigateToPath(relativeFolderPath);
+							return true;
+						}
 
 						if (await LaunchApplicationFromPath(pathText, workingDir))
 							return true;
@@ -1011,6 +1021,10 @@ namespace Files.App.ViewModels.UserControls
 
 		private static string NormalizePathInput(string currentInput, bool isFtp)
 		{
+			// Paths copied with "Copy as path" are wrapped in quotes
+			if (currentInput.Length > 2 && currentInput[0] == '"' && currentInput.IndexOf('"', 1) == currentInput.Length - 1)
+				currentInput = currentInput[1..^1];
+
 			if (currentInput.StartsWith(CommandLineParser.PowerShellFileSystemPrefix, StringComparison.OrdinalIgnoreCase))
 				currentInput = currentInput[CommandLineParser.PowerShellFileSystemPrefix.Length..];
 

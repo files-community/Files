@@ -25,7 +25,8 @@ namespace Files.App.Utils.Storage
 				propertiesToRetrieve.ForEach(x => props[x] = null);
 
 				// Fill out common properties
-				var ret = _item.AsBaseStorageFile()?.GetBasicPropertiesAsync() ?? _item.AsBaseStorageFolder()?.GetBasicPropertiesAsync();
+				var needsBasicProps = props.ContainsKey("System.DateCreated") || props.ContainsKey("System.DateModified");
+				var ret = needsBasicProps ? _item.AsBaseStorageFile()?.GetBasicPropertiesAsync() ?? _item.AsBaseStorageFolder()?.GetBasicPropertiesAsync() : null;
 
 				var basicProps = ret is not null ? await ret : null;
 

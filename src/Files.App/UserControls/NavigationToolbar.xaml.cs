@@ -280,8 +280,19 @@ namespace Files.App.UserControls
 						? x.Name
 						: args.Text;
 
-					shellPage?.SubmitSearch(searchQuery); // use the resolved shellPage for consistency
-					viewModel.SaveSearchQueryToList(searchQuery);
+					if (!string.IsNullOrWhiteSpace(searchQuery))
+					{
+						shellPage?.SubmitSearch(searchQuery); // use the resolved shellPage for consistency
+						viewModel.SaveSearchQueryToList(searchQuery);
+					}
+					// An empty search goes back from the results to the folder
+					else if (shellPage?.ShellViewModel is { IsSearchResults: true, WorkingDirectory: { Length: > 0 } folder })
+					{
+						if (folder is "Home")
+							shellPage.NavigateHome();
+						else
+							shellPage.NavigateToPath(folder);
+					}
 				}
 
 				// The shell page can be torn down during the awaited navigation above; skip focusing if its pane holder is gone
@@ -442,7 +453,15 @@ namespace Files.App.UserControls
 				// Initialize with current working directory or fallback to home path
 				viewModel.PathText = pendingText ?? TakePendingPathModeInput(viewModel) ?? GetDefaultPathText();
 
-				await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
+				// Path suggestions only show while the Omnibar is focused, and gaining focus populates them;
+				// until then the previous list is cleared so it can't show stale items
+				if (Omnibar.IsFocused)
+					await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
+				else
+				{
+					viewModel.PathModeSuggestionItems.Clear();
+					viewModel.IsPathModeSuggestionAutoSelected = false;
+				}
 			}
 			else if (e.NewMode == OmnibarCommandPaletteMode)
 			{

@@ -486,18 +486,18 @@ namespace Files.App.Utils.Storage
 				?? throw new InvalidOperationException("The storage item could not be converted for moving."), destination, collision, progress, cancellationToken);
 		}
 
-		public Task<IStorageHistory?> MoveAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
+		public async Task<IStorageHistory?> MoveAsync(IStorageItemWithPath source, string destination, NameCollisionOption collision, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
 		{
-			return MoveItemsAsync(source.CreateList(), destination.CreateList(), collision.ConvertBack().CreateList(), progress, cancellationToken);
+			return (await MoveItemsAsync(source.CreateList(), destination.CreateList(), collision.ConvertBack().CreateList(), progress, cancellationToken)).History;
 		}
 
-		public async Task<IStorageHistory?> MoveItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
+		public async Task<MoveResult> MoveItemsAsync(IList<IStorageItem> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken)
 		{
 			return await MoveItemsAsync(await source.Select(item => item.FromStorageItem()
 				?? throw new InvalidOperationException("A storage item could not be converted for moving.")).ToListAsync(), destination, collisions, progress, cancellationToken);
 		}
 
-		public async Task<IStorageHistory?> MoveItemsAsync(IList<IStorageItemWithPath> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken, bool asAdmin = false)
+		public async Task<MoveResult> MoveItemsAsync(IList<IStorageItemWithPath> source, IList<string> destination, IList<FileNameConflictResolveOptionType> collisions, IProgress<StatusCenterItemProgressModel> progress, CancellationToken cancellationToken, bool asAdmin = false)
 		{
 			if (source.Any(x => string.IsNullOrWhiteSpace(x.Path) || x.Path.StartsWith(@"\\?\", StringComparison.Ordinal)) || destination.Any(x => string.IsNullOrWhiteSpace(x) || x.StartsWith(@"\\?\", StringComparison.Ordinal) || FtpHelpers.IsFtpPath(x) || ZipStorageFolder.IsZipPath(x, false)))
 			{
@@ -545,24 +545,39 @@ namespace Files.App.Utils.Storage
 
 			result &= (FilesystemResult)moveResult.Items.All(x => x.Succeeded);
 
+			// Every requested item has to be reported as moved, apart from the ones retried by another operation
+			bool AreOtherItemsTransferred(IEnumerable<ShellOperationItemResult> retried)
+			{
+				if (!sourceNoSkip.Any() || collisions.Contains(FileNameConflictResolveOptionType.Skip) || cancellationToken.IsCancellationRequested)
+					return false;
+
+				var transferred = new HashSet<string?>(retried.Select(x => x.Source), StringComparer.OrdinalIgnoreCase);
+				transferred.UnionWith(moveResult.Final
+					.Where(x => x.Succeeded && x.HResult is not (CopyEngineResult.COPYENGINE_S_USER_IGNORED or CopyEngineResult.COPYENGINE_S_PENDING))
+					.Select(x => x.Source));
+
+				return sourceNoSkip.All(item => transferred.Contains(item.Path));
+			}
+
 			if (result)
 			{
 				fsProgress.ReportStatus(FileSystemStatusCode.Success);
 
+				var allItemsTransferred = AreOtherItemsTransferred([]);
 				var movedSources = GetSuccessfulResults(moveResult.Items);
 				if (movedSources.Any())
 				{
 					var sourceMatch = await movedSources.Select(x => sourceRename
 						.SingleOrDefault(s => s.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
 
-					return new StorageHistory(FileOperationType.Move,
+					return new(new StorageHistory(FileOperationType.Move,
 						sourceMatch,
 						await movedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
-							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc.ItemType)).ToListAsync());
+							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc.ItemType)).ToListAsync()), allItemsTransferred);
 				}
 
 				// Cannot undo overwrite operation
-				return null;
+				return new(null, allItemsTransferred);
 			}
 			else
 			{
@@ -591,10 +606,12 @@ namespace Files.App.Utils.Storage
 							var moveZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
 							var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
 
-							return await MoveItemsAsync(
+							var retryResult = await MoveItemsAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
 								await sourceMatch.Select(x => x.dest).ToListAsync(),
 								await sourceMatch.Select(x => x.coll).ToListAsync(), progress, cancellationToken);
+
+							return retryResult with { AllItemsTransferred = retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources) };
 					}
 				}
 				else if (moveResult.Items.Any(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NameTooLong))
@@ -604,10 +621,12 @@ namespace Files.App.Utils.Storage
 					var moveZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
 					var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
 
-					return await _filesystemOperations.MoveItemsAsync(
+					var retryResult = await _filesystemOperations.MoveItemsAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
 						await sourceMatch.Select(x => x.dest).ToListAsync(),
 						await sourceMatch.Select(x => x.coll).ToListAsync(), progress, cancellationToken);
+
+					return retryResult with { AllItemsTransferred = retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources) };
 				}
 				else if (moveResult.Items.Any(x => CopyEngineResult.Convert(x.HResult) == FileSystemStatusCode.NotFound))
 				{
@@ -626,12 +645,13 @@ namespace Files.App.Utils.Storage
 						case DialogResult.Primary:
 							var copyZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
 							var sourceMatch = await failedSources.Select(x => copyZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
-							return await CopyItemsAsync(
+							// The sources of a copy are kept
+							return new(await CopyItemsAsync(
 								await sourceMatch.Select(x => x.src).ToListAsync(),
 								await sourceMatch.Select(x => x.dest).ToListAsync(),
 								// Force collision option to "replace" to accept moving with property loss
 								// Ok since property loss error is raised after checking if the destination already exists
-								await sourceMatch.Select(x => FileNameConflictResolveOptionType.ReplaceExisting).ToListAsync(), progress, cancellationToken);
+								await sourceMatch.Select(x => FileNameConflictResolveOptionType.ReplaceExisting).ToListAsync(), progress, cancellationToken), false);
 					}
 				}
 				else if (moveResult.Items.All(x => x.HResult == -1)) // ADS
@@ -641,13 +661,15 @@ namespace Files.App.Utils.Storage
 					var moveZip = sourceNoSkip.Zip(destinationNoSkip, (src, dest) => new { src, dest }).Zip(collisionsNoSkip, (z1, coll) => new { z1.src, z1.dest, coll });
 					var sourceMatch = await failedSources.Select(x => moveZip.SingleOrDefault(s => s.src.Path.Equals(x.Source, StringComparison.OrdinalIgnoreCase))).WhereNotNull().ToListAsync();
 
-					return await _filesystemOperations.MoveItemsAsync(
+					var retryResult = await _filesystemOperations.MoveItemsAsync(
 						await sourceMatch.Select(x => x.src).ToListAsync(),
 						await sourceMatch.Select(x => x.dest).ToListAsync(),
 						await sourceMatch.Select(x => x.coll).ToListAsync(), progress, cancellationToken);
+
+					return retryResult with { AllItemsTransferred = retryResult.AllItemsTransferred && AreOtherItemsTransferred(failedSources) };
 				}
 
-				return null;
+				return new(null, false);
 			}
 		}
 
