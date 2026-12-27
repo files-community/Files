@@ -4038,8 +4038,9 @@ namespace Files.App.ViewModels
 				? string.Format(Strings.SearchResultsFor.GetLocalizedResource(), search.Query)
 				: string.Empty;
 
+			// Load the header icon alongside the search instead of before it
 			if (SearchIconBitmapImage is null)
-				SearchIconBitmapImage ??= await UIHelpers.GetSearchIconResource();
+				_ = LoadSearchIconAsync();
 
 			ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.InProgress });
 
@@ -4074,6 +4075,11 @@ namespace Files.App.ViewModels
 				ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete });
 				IsLoadingItems = false;
 			}
+		}
+
+		private async Task LoadSearchIconAsync()
+		{
+			SearchIconBitmapImage ??= await UIHelpers.GetSearchIconResource();
 		}
 
 		private async Task AppendSearchResultsAsync(IReadOnlyList<ListedItem> newItems, CancellationToken token)
