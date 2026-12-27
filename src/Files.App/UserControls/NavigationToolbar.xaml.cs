@@ -280,8 +280,19 @@ namespace Files.App.UserControls
 						? x.Name
 						: args.Text;
 
-					shellPage?.SubmitSearch(searchQuery); // use the resolved shellPage for consistency
-					viewModel.SaveSearchQueryToList(searchQuery);
+					if (!string.IsNullOrWhiteSpace(searchQuery))
+					{
+						shellPage?.SubmitSearch(searchQuery); // use the resolved shellPage for consistency
+						viewModel.SaveSearchQueryToList(searchQuery);
+					}
+					// An empty search goes back from the results to the folder
+					else if (shellPage?.ShellViewModel is { IsSearchResults: true, WorkingDirectory: { Length: > 0 } folder })
+					{
+						if (folder is "Home")
+							shellPage.NavigateHome();
+						else
+							shellPage.NavigateToPath(folder);
+					}
 				}
 
 				// The shell page can be torn down during the awaited navigation above; skip focusing if its pane holder is gone
