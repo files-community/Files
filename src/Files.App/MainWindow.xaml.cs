@@ -24,6 +24,8 @@ namespace Files.App
 		private static MainWindow? _Instance;
 		public static MainWindow Instance => _Instance ??= new();
 
+		private static (string Path, Task<FilesystemResult<StorageFolder>> Folder)? _preResolvedActivationFolder;
+
 		private bool CanWindowToFront { get; set; } = true;
 		private readonly Lock _canWindowToFrontLock = new();
 		private bool _isWindowIconInitialized;
@@ -98,9 +100,37 @@ namespace Files.App
 				new MainPageNavigationArguments { DeferInitialization = true }, new SuppressNavigationTransitionInfo());
 		}
 
+		/// <summary>
+		/// Starts resolving the folder that a protocol activation opens, so the lookup runs while the main page lays out.
+		/// </summary>
+		internal static void PreResolveActivationFolder(object? activatedEventArgs)
+		{
+			if (activatedEventArgs is not IProtocolActivatedEventArgs eventArgs || !eventArgs.Uri.Query.Contains('='))
+				return;
+
+			var parsedArgs = eventArgs.Uri.Query.TrimStart('?').Split('=');
+			if (parsedArgs[0] != "folder")
+				return;
+
+			var path = Uri.UnescapeDataString(parsedArgs[1].Split('&')[0]);
+			_preResolvedActivationFolder = (path, Task.Run(() => FilesystemTasks.Wrap(() => StorageFolder.GetFolderFromPathAsync(path).AsTask())));
+		}
+
+		private static Task<FilesystemResult<StorageFolder>> ResolveActivationFolderAsync(string path, (string Path, Task<FilesystemResult<StorageFolder>> Folder)? preResolved)
+		{
+			if (preResolved is { } folder && folder.Path == path)
+				return folder.Folder;
+
+			return FilesystemTasks.Wrap(() => StorageFolder.GetFolderFromPathAsync(path).AsTask());
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(OverlappedPresenter))]
 		public async Task InitializeApplicationAsync(object? activatedEventArgs)
 		{
+			// The pre-resolved folder only applies to this activation
+			var preResolvedFolder = _preResolvedActivationFolder;
+			_preResolvedActivationFolder = null;
+
 			var rootFrame = EnsureWindowIsInitialized();
 
 			if (rootFrame is null)
@@ -159,7 +189,7 @@ namespace Files.App
 							int.TryParse(parsedArgs[2].Split('&')[0], out var dx) &&
 							int.TryParse(parsedArgs[3], out var dy))
 							AppWindow?.Move(new(dx - 100, dy - 16));
-						var folderResult = await FilesystemTasks.Wrap(() => StorageFolder.GetFolderFromPathAsync(unescapedValue).AsTask());
+						var folderResult = await ResolveActivationFolderAsync(unescapedValue, preResolvedFolder);
 						if (folderResult.Result is { } folder && !string.IsNullOrEmpty(folder.Path))
 						{
 							// Convert short name to long name (#6190)
