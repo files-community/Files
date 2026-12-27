@@ -356,6 +356,9 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		protected override bool IsRenameTextBoxCompact
+			=> UserSettingsService.LayoutSettingsService.ColumnsViewSize == ColumnsViewSizeKind.Compact;
+
 		override public void StartRenameItem()
 		{
 			StartRenameItem("ListViewTextBoxItemName");

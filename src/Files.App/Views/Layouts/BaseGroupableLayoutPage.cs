@@ -326,6 +326,37 @@ namespace Files.App.Views.Layouts
 		protected static bool ShouldShowExtensionInRename(ListedItem item) =>
 			(!item.IsFolder || item.IsArchive) && !item.IsShortcut && item is not AlternateStreamItem;
 
+		/// <summary>
+		/// Gets whether the rows are shorter than the default rename text box
+		/// </summary>
+		protected virtual bool IsRenameTextBoxCompact => false;
+
+		protected void SetRenameTextBoxSize(TextBox textBox)
+		{
+			if (IsRenameTextBoxCompact)
+			{
+				textBox.MinHeight = 20;
+				textBox.Padding = new Thickness(10, 0, 6, 0);
+			}
+			else
+			{
+				textBox.ClearValue(FrameworkElement.MinHeightProperty);
+				textBox.ClearValue(Control.PaddingProperty);
+			}
+		}
+
+		/// <summary>
+		/// Shrinks the selection checkbox to fit compact rows
+		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(ScaleTransform))]
+		protected static void SetSelectionCheckboxSize(CheckBox? checkbox, bool isCompact)
+		{
+			if (checkbox is null || isCompact == (checkbox.RenderTransform is ScaleTransform))
+				return;
+
+			checkbox.RenderTransform = isCompact ? new ScaleTransform() { ScaleX = 0.8, ScaleY = 0.8 } : null;
+		}
+
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
@@ -350,6 +381,7 @@ namespace Files.App.Views.Layouts
 			string editText = ShouldShowExtensionInRename(renamingItem) ? renamingItem.ItemNameRaw! : textBlock.Text;
 			textBox.Text = editText;
 			OldItemName = editText;
+			SetRenameTextBoxSize(textBox);
 			textBlock.Visibility = Visibility.Collapsed;
 			textBox.Visibility = Visibility.Visible;
 
