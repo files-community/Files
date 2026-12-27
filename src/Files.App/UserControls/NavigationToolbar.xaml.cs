@@ -442,7 +442,15 @@ namespace Files.App.UserControls
 				// Initialize with current working directory or fallback to home path
 				viewModel.PathText = pendingText ?? TakePendingPathModeInput(viewModel) ?? GetDefaultPathText();
 
-				await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
+				// Path suggestions only show while the Omnibar is focused, and gaining focus populates them;
+				// until then the previous list is cleared so it can't show stale items
+				if (Omnibar.IsFocused)
+					await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
+				else
+				{
+					viewModel.PathModeSuggestionItems.Clear();
+					viewModel.IsPathModeSuggestionAutoSelected = false;
+				}
 			}
 			else if (e.NewMode == OmnibarCommandPaletteMode)
 			{
