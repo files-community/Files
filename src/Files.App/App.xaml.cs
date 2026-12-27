@@ -130,11 +130,12 @@ namespace Files.App
 				var serviceProvider = await servicesTask;
 
 				var userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
-				var serverInitialization = SafetyExtensions.IgnoreExceptions(async () =>
+				// The server call blocks its calling thread, so it's made off the UI thread to keep the first frame from waiting on it
+				var serverInitialization = SafetyExtensions.IgnoreExceptions(() => Task.Run(async () =>
 				{
 					await ServerSession;
 					await Server.AppService.InitializeAsync();
-				}, Logger);
+				}), Logger);
 				if (isStartupTask && userSettingsService.GeneralSettingsService.CloseToBackground)
 				{
 					await serverInitialization;
