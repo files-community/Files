@@ -718,7 +718,7 @@ namespace Files.App.Utils.Storage
 				{
 					using var link = resolveTarget
 						? new ShellLink(linkPath, SLR_FLAGS.SLR_NO_UI_WITH_MSG_PUMP, timeout: TimeSpan.FromMilliseconds(100))
-						: new ShellLink(linkPath, resolve: false);
+						: ShellLink.LoadLinkData(linkPath);
 					targetPath = link.TargetPath;
 
 					// Broken shortcut (rooted target that's gone) keeps the delete prompt; app/shell targets aren't rooted
@@ -728,7 +728,8 @@ namespace Files.App.Utils.Storage
 						return new ShellLinkItem { TargetPath = targetPath, InvalidTarget = true };
 					}
 
-					return ShellFolderExtensions.GetShellLinkItem(link);
+					// Listing only shows what the link file stores, so the link file's own shell properties aren't read
+					return resolveTarget ? ShellFolderExtensions.GetShellLinkItem(link) : ShellFolderExtensions.GetShellLinkData(link);
 				}
 				else if (FileExtensionHelpers.IsWebLinkFile(linkPath))
 				{
