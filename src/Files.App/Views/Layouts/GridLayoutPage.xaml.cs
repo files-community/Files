@@ -426,6 +426,9 @@ namespace Files.App.Views.Layouts
 				SetCheckboxSelectionState(item);
 		}
 
+		protected override bool IsRenameTextBoxCompact
+			=> LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact;
+
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		[DynamicWindowsRuntimeCast(typeof(Popup))]
@@ -476,6 +479,7 @@ namespace Files.App.Views.Layouts
 
 				textBox.Text = editText;
 				OldItemName = editText;
+				SetRenameTextBoxSize(textBox);
 				textBlock.Visibility = Visibility.Collapsed;
 				textBox.Visibility = Visibility.Visible;
 
@@ -869,6 +873,8 @@ namespace Files.App.Views.Layouts
 			if (rowGrid.Height != rowHeight)
 				rowGrid.Height = rowHeight;
 
+			SetSelectionCheckboxSize(GetSelectionCheckbox(container), LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact);
+
 			if (rowGrid.FindName("IconBox") is Grid iconBox)
 			{
 				double iconBoxSize = IconBoxSizeListView;
@@ -976,6 +982,9 @@ namespace Files.App.Views.Layouts
 				checkbox.Checked += ItemSelected_Checked;
 				checkbox.Unchecked += ItemSelected_Unchecked;
 				HookSelectionCheckbox(checkbox);
+
+				if (FolderSettings?.LayoutMode is FolderLayoutModes.ListView)
+					SetSelectionCheckboxSize(checkbox, LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact);
 			}
 
 			UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
