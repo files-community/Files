@@ -118,6 +118,7 @@ namespace Files.App.Views.Layouts
 		public IShellPage? ParentShellPageInstance { get; private set; }
 
 		public bool IsRenamingItem { get; set; }
+		public bool IsRenameRestartPending { get; protected set; }
 		public bool LockPreviewPaneContent { get; set; }
 
 		protected static TimeSpan RenameDoubleClickGuardDuration
