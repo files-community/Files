@@ -119,7 +119,7 @@ namespace Files.App.Utils.Storage
 							sampler.Reset();
 
 						hasFlushedFirstBatch = true;
-						await WhenIconsSetAsync(pendingIcons);
+						await WhenIconsSetAsync(pendingIcons, cancellationToken);
 						await intermediateAction(tempList);
 
 						// clear the temporary list every time we do an intermediate action
@@ -132,7 +132,7 @@ namespace Files.App.Utils.Storage
 				hFile.Dispose();
 			}
 
-			await WhenIconsSetAsync(pendingIcons);
+			await WhenIconsSetAsync(pendingIcons, cancellationToken);
 
 			return tempList;
 		}
@@ -149,18 +149,18 @@ namespace Files.App.Utils.Storage
 				=> item.PreloadedIconData = await iconTask;
 		}
 
-		// Every row in a batch has its icon before the batch is shown, unless the server is too slow to answer;
+		// Every row in a batch has its icon before the batch is shown, unless the server is too slow to answer or the listing is cancelled;
 		// a late icon still lands on its row, and the row's own icon load follows as usual
-		private static async Task WhenIconsSetAsync(List<Task> pendingIcons)
+		private static async Task WhenIconsSetAsync(List<Task> pendingIcons, CancellationToken cancellationToken)
 		{
 			if (pendingIcons.Count is 0)
 				return;
 
 			try
 			{
-				await Task.WhenAll(pendingIcons).WaitAsync(TimeSpan.FromSeconds(3));
+				await Task.WhenAll(pendingIcons).WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
 			}
-			catch (TimeoutException)
+			catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
 			{
 			}
 
