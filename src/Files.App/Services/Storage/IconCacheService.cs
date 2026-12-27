@@ -15,17 +15,36 @@ namespace Files.App.Services
 	{
 		private readonly ConcurrentDictionary<string, byte[]?> _cache = new();
 		private readonly ConcurrentDictionary<string, BitmapImage> _imageCache = new();
+		private readonly ConcurrentDictionary<string, Task<byte[]?>> _pending = new();
 
-		public async Task<byte[]?> GetIconAsync(string? itemPath, string? extension, bool isFolder, uint size)
+		// Folders with many new types must not flood the server with requests
+		private readonly SemaphoreSlim _serverRequests = new(6);
+
+		public Task<byte[]?> GetIconAsync(string? itemPath, string? extension, bool isFolder, uint size)
 		{
 			var key = $"{(isFolder ? ":folder:" : (extension?.ToLowerInvariant() ?? ":noext:"))}:{size}:{App.AppModel.AppWindowDPI}";
 
 			if (_cache.TryGetValue(key, out var cached))
-				return cached;
+				return Task.FromResult(cached);
 
+			// Callers that ask for the same type while it is being fetched share one server call
+			if (_pending.TryGetValue(key, out var inFlight))
+				return inFlight;
+
+			var fetch = FetchIconAsync(key, extension, isFolder, size);
+			var winner = _pending.GetOrAdd(key, fetch);
+			if (winner == fetch)
+				_ = fetch.ContinueWith(task => _pending.TryRemove(new(key, task)), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+			return winner;
+		}
+
+		private async Task<byte[]?> FetchIconAsync(string key, string? extension, bool isFolder, uint size)
+		{
 			var scaledSize = size * App.AppModel.AppWindowDPI;
 			var pixels = new[] { 16, 24, 32, 48, 64, 96, 128, 256 }.FirstOrDefault(value => value >= scaledSize, 256);
 			byte[]? icon;
+			await _serverRequests.WaitAsync();
 			try
 			{
 				var buffer = await Server.IconService.GetGenericIconAsync(extension ?? string.Empty, isFolder, pixels);
@@ -35,6 +54,10 @@ namespace Files.App.Services
 			{
 				App.Logger.LogInformation(ex, "Could not load a generic icon from the server.");
 				return null;
+			}
+			finally
+			{
+				_serverRequests.Release();
 			}
 
 			_cache.TryAdd(key, icon);
@@ -66,6 +89,7 @@ namespace Files.App.Services
 		{
 			_cache.Clear();
 			_imageCache.Clear();
+			_pending.Clear();
 		}
 	}
 }
