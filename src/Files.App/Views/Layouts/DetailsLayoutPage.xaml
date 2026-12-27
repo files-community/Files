@@ -496,9 +496,9 @@
 									<!--  Tags That Item Is Labeled  -->
 									<Grid
 										x:Name="ItemTagGrid"
-										Padding="12,2,12,2"
+										Padding="12,0,12,0"
 										HorizontalAlignment="Stretch"
-										VerticalAlignment="Stretch"
+										VerticalAlignment="Center"
 										ext:DetailsLayoutColumnExtensions.Id="Files.Tags">
 										<ItemsRepeater
 											x:Name="TagsRepeater"
@@ -513,7 +513,7 @@
 													<UserControl PointerEntered="FileTag_PointerEntered" PointerExited="FileTag_PointerExited">
 														<StackPanel
 															x:Name="TagPill"
-															MaxHeight="24"
+															Height="24"
 															Padding="8,0"
 															HorizontalAlignment="Left"
 															x:Phase="2"

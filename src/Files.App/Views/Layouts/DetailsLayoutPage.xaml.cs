@@ -493,9 +493,6 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
-		protected override bool IsRenameTextBoxCompact
-			=> UserSettingsService.LayoutSettingsService.DetailsViewSize == DetailsViewSizeKind.Compact;
-
 		override public void StartRenameItem()
 		{
 			StartRenameItem("ItemNameTextBox");
