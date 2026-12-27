@@ -12,7 +12,6 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Windows.Foundation;
 using Windows.Storage;
@@ -3214,122 +3213,60 @@ namespace Files.App.ViewModels
 
 			aProcessQueueAction ??= Task.Run(() => ProcessOperationQueueAsync(watcherCTS.Token, hasSyncStatus));
 
-			var aWatcherAction = Windows.System.Threading.ThreadPool.RunAsync((x) =>
+			var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
+
+			if (hasSyncStatus)
+				notifyFilters |= FILE_NOTIFY_CHANGE_ATTRIBUTES;
+
+			if (UserSettingsService.FoldersSettingsService.AreAlternateStreamsVisible)
+				notifyFilters |= FILE_NOTIFY_CHANGE_STREAM_NAME | FILE_NOTIFY_CHANGE_STREAM_SIZE | FILE_NOTIFY_CHANGE_STREAM_WRITE;
+
+			var reader = new DirectoryChangesReader(hWatchDir, false, (uint)notifyFilters, changes =>
 			{
-				var buff = new byte[4096];
-				var rand = Guid.NewGuid();
-				var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
-
-				if (hasSyncStatus)
-					notifyFilters |= FILE_NOTIFY_CHANGE_ATTRIBUTES;
-
-				if (UserSettingsService.FoldersSettingsService.AreAlternateStreamsVisible)
-					notifyFilters |= FILE_NOTIFY_CHANGE_STREAM_NAME | FILE_NOTIFY_CHANGE_STREAM_SIZE | FILE_NOTIFY_CHANGE_STREAM_WRITE;
-
-				var overlapped = new NativeOverlapped();
-				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
-				overlapped.EventHandle = eventHandle.DangerousGetHandle();
-				const uint INFINITE = 0xFFFFFFFF;
-				var isFirstRead = true;
-
-				while (x.Status != AsyncStatus.Canceled)
+				// Nothing is returned when more changes occurred than the buffer can hold
+				if (changes.IsEmpty)
 				{
-					unsafe
-					{
-						fixed (byte* pBuff = buff)
-						{
-							ref var notifyInformation = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[0]);
-							if (x.Status != AsyncStatus.Canceled)
-							{
-								PInvoke.ReadDirectoryChanges(
-									new Windows.Win32.Foundation.HANDLE(hWatchDir),
-									pBuff,
-									4096,
-									false,
-									(Windows.Win32.Storage.FileSystem.FILE_NOTIFY_CHANGE)notifyFilters,
-									null,
-									&overlapped,
-									null);
-							}
-							else
-							{
-								break;
-							}
-
-							// Changes made while the folder was loading raised no notification
-							if (isFirstRead)
-								QueueLostChanges(path);
-							isFirstRead = false;
-
-							Debug.WriteLine("waiting: {0}", rand);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							var rc = WaitForSingleObjectEx(overlapped.EventHandle, INFINITE, true);
-							Debug.WriteLine("wait done: {0}", rand);
-
-							uint offset = 0;
-							ref var notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							// Nothing is returned when more changes occurred than the buffer can hold
-							if (overlapped.InternalHigh == IntPtr.Zero)
-							{
-								QueueLostChanges(path);
-								continue;
-							}
-
-							do
-							{
-								notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-								string? FileName = null;
-								unsafe
-								{
-									fixed (char* name = notifyInfo.FileName)
-									{
-										FileName = Path.Combine(path, new string(name, 0, (int)notifyInfo.FileNameLength / 2));
-									}
-								}
-
-								uint action = notifyInfo.Action;
-
-								Debug.WriteLine("action: {0}", action);
-
-								operationQueue.Enqueue((action, FileName));
-
-								offset += notifyInfo.NextEntryOffset;
-							}
-							while (notifyInfo.NextEntryOffset != 0 && x.Status != AsyncStatus.Canceled);
-
-							operationEvent.Set();
-
-							//ResetEvent(overlapped.hEvent);
-							Debug.WriteLine("Task running...");
-						}
-					}
+					QueueLostChanges(path);
+					return;
 				}
 
-				operationQueue.Clear();
+				foreach (var (action, name) in ReadChanges(changes))
+					operationQueue.Enqueue((action, Path.Combine(path, name)));
 
-				Debug.WriteLine("aWatcherAction done: {0}", rand);
+				operationEvent.Set();
 			});
 
 			watcherCTS.Token.Register(() =>
 			{
-				if (aWatcherAction is not null)
-				{
-					aWatcherAction?.Cancel();
-
-					// Prevent duplicate execution of this block
-					aWatcherAction = null;
-
-					Debug.WriteLine("watcher canceled");
-				}
-
-				CancelIoEx(hWatchDir, IntPtr.Zero);
-				CloseHandle(hWatchDir);
+				reader.Stop();
+				operationQueue.Clear();
 			});
+
+			reader.Start();
+
+			// Changes made while the folder was loading raised no notification
+			QueueLostChanges(path);
+		}
+
+		// Reads the action and the relative name of each change record
+		private static List<(uint Action, string Name)> ReadChanges(ReadOnlySpan<byte> changes)
+		{
+			var result = new List<(uint, string)>();
+			var offset = 0;
+			while (true)
+			{
+				// FILE_NOTIFY_INFORMATION: NextEntryOffset, Action and FileNameLength, then the name
+				var record = changes[offset..];
+				var nextEntryOffset = MemoryMarshal.Read<uint>(record);
+				var action = MemoryMarshal.Read<uint>(record[4..]);
+				var nameLength = MemoryMarshal.Read<uint>(record[8..]);
+				result.Add((action, new string(MemoryMarshal.Cast<byte, char>(record.Slice(12, (int)nameLength)))));
+
+				if (nextEntryOffset == 0)
+					return result;
+
+				offset += (int)nextEntryOffset;
+			}
 		}
 
 		// Not a system action, queued by the watcher for the changes it had no notification for
@@ -3408,80 +3345,27 @@ namespace Files.App.ViewModels
 
 			gitProcessQueueAction ??= Task.Run(() => ProcessGitChangesQueueAsync(watcherCTS.Token));
 
-			var gitWatcherAction = Windows.System.Threading.ThreadPool.RunAsync((x) =>
+			var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_CREATION;
+
+			var reader = new DirectoryChangesReader(hWatchDir, true, (uint)notifyFilters, changes =>
 			{
-				var buff = new byte[4096];
-				var rand = Guid.NewGuid();
-				var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_CREATION;
+				// The repository is checked again when more changes occurred than the buffer can hold
+				if (changes.IsEmpty)
+					gitChangesQueue.Enqueue(FILE_ACTION_LOST_CHANGES);
+				else
+					foreach (var (action, _) in ReadChanges(changes))
+						gitChangesQueue.Enqueue(action);
 
-				var overlapped = new NativeOverlapped();
-				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
-				overlapped.EventHandle = eventHandle.DangerousGetHandle();
-				const uint INFINITE = 0xFFFFFFFF;
-
-				while (x.Status != AsyncStatus.Canceled)
-				{
-					unsafe
-					{
-						fixed (byte* pBuff = buff)
-						{
-							ref var notifyInformation = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[0]);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							PInvoke.ReadDirectoryChanges(
-								new Windows.Win32.Foundation.HANDLE(hWatchDir),
-								pBuff,
-								4096,
-								true,
-								(Windows.Win32.Storage.FileSystem.FILE_NOTIFY_CHANGE)notifyFilters,
-								null,
-								&overlapped,
-								null);
-
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							var rc = WaitForSingleObjectEx(overlapped.EventHandle, INFINITE, true);
-
-							uint offset = 0;
-							ref var notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							do
-							{
-								notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-
-								uint action = notifyInfo.Action;
-
-								gitChangesQueue.Enqueue(action);
-
-								offset += notifyInfo.NextEntryOffset;
-							}
-							while (notifyInfo.NextEntryOffset != 0 && x.Status != AsyncStatus.Canceled);
-
-							gitChangedEvent.Set();
-						}
-					}
-				}
-
-				gitChangesQueue.Clear();
+				gitChangedEvent.Set();
 			});
 
 			watcherCTS.Token.Register(() =>
 			{
-				if (gitWatcherAction is not null)
-				{
-					gitWatcherAction?.Cancel();
-
-					// Prevent duplicate execution of this block
-					gitWatcherAction = null;
-				}
-
-				CancelIoEx(hWatchDir, IntPtr.Zero);
-				CloseHandle(hWatchDir);
+				reader.Stop();
+				gitChangesQueue.Clear();
 			});
+
+			reader.Start();
 		}
 
 		private static async Task<bool> WaitForEventAsync(AsyncManualResetEvent resetEvent, int millisecondsTimeout, CancellationToken cancellationToken)
