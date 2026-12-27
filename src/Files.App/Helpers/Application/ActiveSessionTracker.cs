@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using Sentry;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using Windows.Storage;
 
 namespace Files.App.Helpers
@@ -65,6 +67,9 @@ namespace Files.App.Helpers
 			transaction.SetMeasurement("active_time", activeTimeSeconds, MeasurementUnit.Duration.Second);
 			if (values.TryGetValue(StretchCountKey, out var totalStretches) && totalStretches is int stretchCount)
 				transaction.SetMeasurement("active_stretches", stretchCount);
+			// .NET 11 requires x86-64-v2 on x64
+			if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+				transaction.SetTag("cpu.x86_64_v2", Sse42.IsSupported && Popcnt.IsSupported ? "true" : "false");
 			transaction.Finish();
 
 			values.Remove(ActiveTimeKey);
