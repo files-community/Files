@@ -8,7 +8,7 @@ using Windows.Win32.UI.Shell;
 
 namespace Files.Storage
 {
-	public unsafe class TaskbarManager : IDisposable
+	public unsafe partial class TaskbarManager : IDisposable
 	{
 		private ITaskbarList3? taskbarList;
 

@@ -9,7 +9,7 @@ using Windows.Win32.UI.Shell;
 
 namespace Files.Storage
 {
-	public abstract class WindowsStorable : IWindowsStorable
+	public abstract partial class WindowsStorable : IWindowsStorable
 	{
 		/// <inheritdoc/>
 		public IShellItem ThisPtr

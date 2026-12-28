@@ -233,7 +233,7 @@ namespace Files.Storage
 			return tcs.Task;
 		}
 
-		private sealed class StaSynchronizationContext : SynchronizationContext, IDisposable
+		private sealed partial class StaSynchronizationContext : SynchronizationContext, IDisposable
 		{
 			private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = new();
 			private readonly Lock _queueLock = new();

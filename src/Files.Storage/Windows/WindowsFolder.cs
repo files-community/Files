@@ -10,7 +10,7 @@ using Windows.Win32.UI.Shell;
 namespace Files.Storage
 {
 	[DebuggerDisplay("{" + nameof(ToString) + "()}")]
-	public unsafe class WindowsFolder : WindowsStorable, IWindowsFolder
+	public unsafe partial class WindowsFolder : WindowsStorable, IWindowsFolder
 	{
 		/// <inheritdoc/>
 		public IContextMenu? ShellNewMenu

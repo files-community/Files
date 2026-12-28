@@ -7,7 +7,7 @@ using System.Security.Principal;
 namespace Files.Storage
 {
 	[Obsolete]
-	public class RecycleBinWatcher : ITrashWatcher
+	public partial class RecycleBinWatcher : ITrashWatcher
 	{
 		private readonly List<SystemIO.FileSystemWatcher> _watchers = [];
 

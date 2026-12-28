@@ -11,7 +11,7 @@ using WNDPROC = Windows.Win32.Extras.ManagedWNDPROC;
 
 namespace Files.Storage
 {
-	internal unsafe sealed class WindowsFolderChangeWatcher : IDisposable
+	internal unsafe sealed partial class WindowsFolderChangeWatcher : IDisposable
 	{
 		private const int MaxPath = 260;
 		private const string WindowClassPrefix = "FilesFolderChangeNotificationWindow";

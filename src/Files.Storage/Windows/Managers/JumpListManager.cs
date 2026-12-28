@@ -3,7 +3,7 @@
 
 namespace Files.Storage
 {
-	public unsafe class JumpListManager : IDisposable
+	public unsafe partial class JumpListManager : IDisposable
 	{
 		public string AppId { get; }
 
