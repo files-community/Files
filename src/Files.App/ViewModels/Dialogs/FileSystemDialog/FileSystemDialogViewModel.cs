@@ -76,7 +76,7 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 
 		public bool IsNameAvailableForItem(BaseFileSystemDialogItemViewModel item, string name)
 		{
-			return Items.Where(x => !x.SourcePath!.Equals(item.SourcePath)).Cast<FileSystemDialogConflictItemViewModel>().All(x => x.DestinationDisplayName != name);
+			return !string.IsNullOrWhiteSpace(name) && Items.Where(x => !x.SourcePath!.Equals(item.SourcePath)).Cast<FileSystemDialogConflictItemViewModel>().All(x => x.DestinationDisplayName != name);
 		}
 
 		public void ApplyConflictOptionToAll(FileNameConflictResolveOptionType e)
@@ -90,8 +90,17 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 						conflictItem.ConflictResolveOption = e;
 				}
 
-				PrimaryButtonEnabled = true;
+				UpdatePrimaryButton();
 			}
+		}
+
+		public void UpdatePrimaryButton()
+		{
+			// The names being edited must all be available to continue
+			PrimaryButtonEnabled = Items
+				.OfType<FileSystemDialogConflictItemViewModel>()
+				.Where(x => x.IsTextBoxVisible)
+				.All(x => IsNameAvailableForItem(x, x.CustomName!));
 		}
 
 		public IEnumerable<IFileSystemDialogConflictItemViewModel> GetItemsResult()
@@ -112,6 +121,8 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 					=> (x as FileSystemDialogConflictItemViewModel)!.ConflictResolveOption == first)
 						? first
 						: FileNameConflictResolveOptionType.None;
+
+				UpdatePrimaryButton();
 			}
 		}
 
