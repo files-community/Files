@@ -123,6 +123,17 @@ namespace Files.App.ViewModels.Dialogs
 					}
 					else
 					{
+						// Try to parse the whole text as path first, since it can contain spaces
+						if (IsValidAbsolutePath(trimmed))
+						{
+							DestinationPathExists = true;
+							IsLocationValid = true;
+							FullPath = Path.GetFullPath(trimmed);
+							Arguments = string.Empty;
+							_previousShortcutTargetPath = string.Empty;
+							return;
+						}
+
 						var filePath = trimmed.Split(' ')[0];
 
 						if (filePath == _previousShortcutTargetPath)
@@ -138,17 +149,6 @@ namespace Files.App.ViewModels.Dialogs
 							FullPath = Path.GetFullPath(filePath);
 							Arguments = !Directory.Exists(FullPath) ? trimmed.Split(' ')[1..].Aggregate(string.Empty, (current, arg) => current + arg + " ") : string.Empty;
 							_previousShortcutTargetPath = filePath;
-							return;
-						}
-
-						// Try to parse the whole text as path
-						if (IsValidAbsolutePath(trimmed))
-						{
-							DestinationPathExists = true;
-							IsLocationValid = true;
-							FullPath = Path.GetFullPath(trimmed);
-							Arguments = string.Empty;
-							_previousShortcutTargetPath = string.Empty;
 							return;
 						}
 
