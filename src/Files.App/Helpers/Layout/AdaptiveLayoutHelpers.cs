@@ -39,14 +39,17 @@ namespace Files.App.Helpers
 				}
 
 				int total = 0, media = 0;
-				var start = Stopwatch.GetTimestamp();
+				long start = 0;
 				foreach (var entry in SystemIO.Directory.EnumerateFileSystemEntries(path))
 				{
 					if (IsMediaExtension(SystemIO.Path.GetExtension(entry)))
 						media++;
 
-					// Stop early so that a very large folder or a slow disk doesn't block the navigation
-					if (++total % 200 == 0 && Stopwatch.GetElapsedTime(start) > maxPredictionTime)
+					// Stop early so that a very large folder or a slow disk doesn't block the navigation.
+					// The time is counted from the first item, so that a slow start doesn't leave only one item to decide.
+					if (total++ is 0)
+						start = Stopwatch.GetTimestamp();
+					else if (Stopwatch.GetElapsedTime(start) > maxPredictionTime)
 						break;
 				}
 
