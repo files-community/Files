@@ -89,7 +89,11 @@ namespace Files.App.Views.Layouts
 
 		public ScrollViewer? ContentScroller { get; private set; }
 
+		// The list scrolls sideways while bringing the zoomed-in item into view, so the offset is restored after
+		private double horizontalOffsetBeforeZoomIn;
+
 		private double maxWidthForRenameTextbox;
+
 		public double MaxWidthForRenameTextbox
 		{
 			get => maxWidthForRenameTextbox;
@@ -1071,7 +1075,6 @@ namespace Files.App.Views.Layouts
 		private void FileList_Loaded(object sender, RoutedEventArgs e)
 		{
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
-			const double OffsetCorrection = 88; // HeaderGrid (40) + ListViewHeaderItem (44 + 4 margin)
 
 			if (FileList.ItemsPanelRoot is { } itemsPanel)
 			{
@@ -1079,17 +1082,30 @@ namespace Files.App.Views.Layouts
 				itemsPanel.BringIntoViewRequested += ItemsPanel_BringIntoViewRequested;
 			}
 
-			RootGridZoom.ViewChangeStarted += (_, args) =>
-			{
-				if (args.IsSourceZoomedInView || ContentScroller is not { } scroller)
-					return;
-				void OnZoomScrolled(object? s, ScrollViewerViewChangedEventArgs ve)
-				{
-					scroller.ViewChanged -= OnZoomScrolled; 
-					scroller.ChangeView(0, Math.Max(0, scroller.VerticalOffset - OffsetCorrection), null, true);
-				}
-				scroller.ViewChanged += OnZoomScrolled;
-			};
+			// The list is loaded again every time the tab is shown
+			RootGridZoom.ViewChangeStarted -= RootGridZoom_ViewChangeStarted;
+			RootGridZoom.ViewChangeStarted += RootGridZoom_ViewChangeStarted;
+			RootGridZoom.ViewChangeCompleted -= RootGridZoom_ViewChangeCompleted;
+			RootGridZoom.ViewChangeCompleted += RootGridZoom_ViewChangeCompleted;
+		}
+
+		private void RootGridZoom_ViewChangeStarted(object sender, SemanticZoomViewChangedEventArgs args)
+		{
+			if (!args.IsSourceZoomedInView && ContentScroller is not null)
+				horizontalOffsetBeforeZoomIn = ContentScroller.HorizontalOffset;
+		}
+
+		private void RootGridZoom_ViewChangeCompleted(object sender, SemanticZoomViewChangedEventArgs args)
+		{
+			const double OffsetCorrection = 88; // HeaderGrid (40) + ListViewHeaderItem (44 + 4 margin)
+
+			// No destination when zooming in because grouping was turned off
+			if (args.IsSourceZoomedInView || args.DestinationItem?.Item is null || ContentScroller is not { } scroller)
+				return;
+
+			// Runs after the list has finished bringing the group's first item to the top, under the headers
+			DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+				scroller.ChangeView(horizontalOffsetBeforeZoomIn, Math.Max(0, scroller.VerticalOffset - OffsetCorrection), null, true));
 		}
 
 		// Keeps a row that is brought into view from ending up under the sticky header
