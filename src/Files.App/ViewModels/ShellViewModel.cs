@@ -2554,7 +2554,17 @@ namespace Files.App.ViewModels
 
 			var isRecycleBin = path.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal);
 			var cancellationToken = addFilesCTS.Token;
-			var enumerated = await EnumerateItemsFromStandardFolderAsync(path, cancellationToken, library);
+			int enumerated;
+
+			try
+			{
+				enumerated = await EnumerateItemsFromStandardFolderAsync(path, cancellationToken, library);
+			}
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+			{
+				// The next folder waits for this one, and phones, servers or cloud providers can take seconds to answer
+				enumerated = -1;
+			}
 
 			// A cancelled load must not start watching the folder that was left
 			if (cancellationToken.IsCancellationRequested)
@@ -2764,7 +2774,7 @@ namespace Files.App.ViewModels
 				// The handle from the open above is unused on the storage-folder path.
 				hFile?.Dispose();
 
-				var basicProps = await rootFolder?.GetBasicPropertiesAsync();
+				var basicProps = await rootFolder!.GetBasicPropertiesAsync().AsCancelableTask(cancellationToken);
 				var currentFolder = library ?? new ListedItem(rootFolder?.FolderRelativeId ?? string.Empty)
 				{
 					PrimaryItemAttribute = StorageItemTypes.Folder,
@@ -2851,7 +2861,7 @@ namespace Files.App.ViewModels
 				else
 				{
 					// Resolved while the folder is listed
-					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
+					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path, cancellationToken: cancellationToken));
 
 					var folderSizesToken = folderSizesCTS.Token;
 					await Task.Run(async () =>
@@ -2882,27 +2892,19 @@ namespace Files.App.ViewModels
 						desktopIniUpdateTask = UpdateDesktopIniAsync(workingDirectory, cancellationToken);
 					});
 
-					try
+					// Cache the resolved folder so the post-enum switch reuses it.
+					currentStorageFolder ??= await storageFolderTask;
+					rootFolder ??= currentStorageFolder?.Item;
+					if (rootFolder is not null)
 					{
-						// Cache the resolved folder so the post-enum switch reuses it.
-						currentStorageFolder ??= await storageFolderTask.WaitAsync(cancellationToken);
-						rootFolder ??= currentStorageFolder?.Item;
-						if (rootFolder is not null)
-						{
-							if (rootFolder.DisplayName is not null)
-								currentFolder.ItemNameRaw = rootFolder.DisplayName;
+						if (rootFolder.DisplayName is not null)
+							currentFolder.ItemNameRaw = rootFolder.DisplayName;
 
-							if (!string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase))
-							{
-								enumeratedCloudSyncStatus = await CheckCloudDriveSyncStatusAsync(rootFolder).WaitAsync(cancellationToken);
-								currentFolder.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(enumeratedCloudSyncStatus.Value);
-							}
+						if (!string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase))
+						{
+							enumeratedCloudSyncStatus = await CheckCloudDriveSyncStatusAsync(rootFolder, cancellationToken);
+							currentFolder.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(enumeratedCloudSyncStatus.Value);
 						}
-					}
-					catch (OperationCanceledException)
-					{
-						// The next folder waits for this one, and cloud providers can take seconds to answer
-						return -1;
 					}
 
 					return 0;
@@ -3059,12 +3061,12 @@ namespace Files.App.ViewModels
 				FolderBackgroundImageHorizontalAlignment = HorizontalAlignment.Center;
 		}
 
-		public async Task<CloudDriveSyncStatus> CheckCloudDriveSyncStatusAsync(IStorageItem? item)
+		public async Task<CloudDriveSyncStatus> CheckCloudDriveSyncStatusAsync(IStorageItem? item, CancellationToken cancellationToken = default)
 		{
 			int? syncStatus = null;
 			if (item is BaseStorageFile file && file.Properties is not null)
 			{
-				var extraProperties = await FilesystemTasks.Wrap(() => file.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus"]).AsTask());
+				var extraProperties = await FilesystemTasks.Wrap(() => file.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus"]).AsTask(cancellationToken));
 				if (extraProperties)
 				{
 					var properties = extraProperties.Result
@@ -3074,7 +3076,7 @@ namespace Files.App.ViewModels
 			}
 			else if (item is BaseStorageFolder folder && folder.Properties is not null)
 			{
-				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderSyncStatusProperties).AsTask());
+				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderSyncStatusProperties).AsTask(cancellationToken));
 				if (extraProperties)
 				{
 					var properties = extraProperties.Result

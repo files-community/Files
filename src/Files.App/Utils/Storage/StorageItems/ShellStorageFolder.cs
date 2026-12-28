@@ -111,9 +111,9 @@ namespace Files.App.Utils.Storage
 			});
 		}
 
-		protected static async Task<(ShellFileItem? Folder, List<ShellFileItem>? Items)> GetFolderAndItems(string path, bool enumerate, int startIndex = 0, int maxItemsToRetrieve = int.MaxValue)
+		protected static async Task<(ShellFileItem? Folder, List<ShellFileItem>? Items)> GetFolderAndItems(string path, bool enumerate, int startIndex = 0, int maxItemsToRetrieve = int.MaxValue, CancellationToken cancellationToken = default)
 		{
-			return await Win32Helper.GetShellFolderAsync(path, !enumerate, enumerate, startIndex, maxItemsToRetrieve);
+			return await Win32Helper.GetShellFolderAsync(path, !enumerate, enumerate, startIndex, maxItemsToRetrieve, cancellationToken);
 		}
 
 		public override IAsyncOperation<StorageFolder> ToStorageFolderAsync() => throw new NotSupportedException();
@@ -183,7 +183,7 @@ namespace Files.App.Utils.Storage
 		{
 			return AsyncInfo.Run<IReadOnlyList<IStorageItem>?>(async (cancellationToken) =>
 			{
-				var res = await GetFolderAndItems(Path, true, (int)startIndex, (int)maxItemsToRetrieve);
+				var res = await GetFolderAndItems(Path, true, (int)startIndex, (int)maxItemsToRetrieve, cancellationToken);
 				if (res.Items is null)
 				{
 					return null;

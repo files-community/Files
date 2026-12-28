@@ -55,7 +55,7 @@ namespace Files.App.Utils.Storage
 
 				try
 				{
-					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve).AsTask().WaitAsync(cancellationToken);
+					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve).AsCancelableTask(cancellationToken);
 					if (items is null || items.Count == 0)
 					{
 						break;
