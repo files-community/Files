@@ -855,7 +855,8 @@ namespace Files.App.Views.Layouts
 		// A recycled container measures as an empty placeholder, and the panel takes the size of every cell from the first item
 		private void FileList_ChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
 		{
-			if (args.ItemIndex == 0 && args.ItemContainer is not null)
+			// Replacing a row while a rename is open crashes the panel when the list resets
+			if (args.ItemIndex == 0 && args.ItemContainer is not null && !IsRenamingItem)
 				args.ItemContainer = new GridViewItem();
 		}
 
