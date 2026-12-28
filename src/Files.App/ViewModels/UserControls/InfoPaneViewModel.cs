@@ -167,6 +167,12 @@ namespace Files.App.ViewModels.UserControls
 			});
 		}
 
+		// When the selection or folder last changed, to tell a single change from a rapid series
+		private long lastSelectionChangeTime;
+
+		// The item last shown without waiting, so a Folder change raised right after it doesn't load it again
+		private ListedItem? lastImmediateSelectedItem;
+
 		[DynamicWindowsRuntimeCast(typeof(Frame))]
 		private async void ContentPageContext_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
@@ -178,7 +184,23 @@ namespace Files.App.ViewModels.UserControls
 					// Don't update preview pane when the selected item changes too frequently
 					var tempSelectedItem = contentPageContext.SelectedItem;
 					const int delayBeforeUpdatingPreviewPane = 100;
-					await Task.Delay(delayBeforeUpdatingPreviewPane);
+
+					// A selection made after a pause is shown right away; only rapid changes, e.g. holding an arrow key, wait to settle
+					var now = Environment.TickCount64;
+					var isSelectionSettled = now - lastSelectionChangeTime >= delayBeforeUpdatingPreviewPane;
+					var isImmediate = isSelectionSettled && tempSelectedItem is not null && e.PropertyName is nameof(IContentPageContext.SelectedItem);
+
+					// Switching panes or tabs raises Folder right after SelectedItem
+					var followsImmediateUpdate = !isImmediate && !isSelectionSettled && tempSelectedItem is not null && ReferenceEquals(tempSelectedItem, lastImmediateSelectedItem);
+
+					lastSelectionChangeTime = now;
+					lastImmediateSelectedItem = isImmediate ? tempSelectedItem : null;
+
+					if (followsImmediateUpdate)
+						return;
+
+					if (!isImmediate)
+						await Task.Delay(delayBeforeUpdatingPreviewPane);
 
 					// Skip if the selection changed while waiting (e.g. right-click clears then adds the item)
 					if (tempSelectedItem != contentPageContext.SelectedItem)
