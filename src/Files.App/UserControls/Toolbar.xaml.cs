@@ -28,6 +28,7 @@ namespace Files.App.UserControls
 		private readonly IContentPageContext PageContext = Ioc.Default.GetRequiredService<IContentPageContext>();
 		private UserControls.Menus.FileTagsContextMenu? editTagsMenu;
 		private OpenWithMenu? openWithMenu;
+		private CurrentInstanceViewModel? subscribedInstanceViewModel;
 		private int openWithFlyoutRequestId;
 		private readonly List<Action> toggleButtonDetachActions = new();
 
@@ -78,9 +79,22 @@ namespace Files.App.UserControls
 
 		partial void OnViewModelChanged(NavigationToolbarViewModel? newValue)
 		{
-			if (newValue?.InstanceViewModel is not null)
+			// This also runs when MainPage sets the same view model again, which it does on every navigation.
+			// The toolbar is then still refreshed, but once the navigation is done instead of in the middle of it.
+			if (newValue?.InstanceViewModel is { } instanceViewModel && instanceViewModel == subscribedInstanceViewModel)
 			{
-				newValue.InstanceViewModel.PropertyChanged += InstanceViewModel_PropertyChanged;
+				RequestToolbarRefresh(false);
+				return;
+			}
+
+			if (subscribedInstanceViewModel is not null)
+				subscribedInstanceViewModel.PropertyChanged -= InstanceViewModel_PropertyChanged;
+
+			subscribedInstanceViewModel = newValue?.InstanceViewModel;
+
+			if (subscribedInstanceViewModel is not null)
+			{
+				subscribedInstanceViewModel.PropertyChanged += InstanceViewModel_PropertyChanged;
 				RequestToolbarRefresh(true);
 			}
 		}
