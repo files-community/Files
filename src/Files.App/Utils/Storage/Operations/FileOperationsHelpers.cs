@@ -442,14 +442,16 @@ namespace Files.App.Utils.Storage
 
 				op.Options |= !overwriteOnMove ? FILEOPERATION_FLAGS.FOFX_PRESERVEFILEEXTENSIONS | FILEOPERATION_FLAGS.FOF_RENAMEONCOLLISION : FILEOPERATION_FLAGS.FOF_NOCONFIRMATION;
 
+				using var folders = new OperationFolders();
+
 				for (var i = 0; i < fileToMovePath.Length; i++)
 				{
 					if (!SafetyExtensions.IgnoreExceptions(() =>
 					{
-						using ShellItem shi = new(fileToMovePath[i]);
+						using ShellItem shi = folders.GetItem(fileToMovePath[i]);
 						var destinationFolderPath = Path.GetDirectoryName(moveDestination[i])
 							?? throw new ArgumentException("The move destination must include a parent folder.", nameof(moveDestination));
-						using ShellFolder shd = new(destinationFolderPath);
+						var shd = folders.GetFolder(destinationFolderPath);
 
 						op.QueueMoveOperation(shi, shd, Path.GetFileName(moveDestination[i]));
 					}))
@@ -581,14 +583,16 @@ namespace Files.App.Utils.Storage
 
 				op.Options |= !overwriteOnCopy ? FILEOPERATION_FLAGS.FOFX_PRESERVEFILEEXTENSIONS | FILEOPERATION_FLAGS.FOF_RENAMEONCOLLISION : FILEOPERATION_FLAGS.FOF_NOCONFIRMATION;
 
+				using var folders = new OperationFolders();
+
 				for (var i = 0; i < fileToCopyPath.Length; i++)
 				{
 					if (!SafetyExtensions.IgnoreExceptions(() =>
 					{
-						using ShellItem shi = new(fileToCopyPath[i]);
+						using ShellItem shi = folders.GetItem(fileToCopyPath[i]);
 						var destinationFolderPath = Path.GetDirectoryName(copyDestination[i])
 							?? throw new ArgumentException("The copy destination must include a parent folder.", nameof(copyDestination));
-						using ShellFolder shd = new(destinationFolderPath);
+						var shd = folders.GetFolder(destinationFolderPath);
 
 						var fileName = GetIncrementalName(overwriteOnCopy, copyDestination[i], fileToCopyPath[i]);
 						// Perform a copy operation
@@ -1153,6 +1157,47 @@ namespace Files.App.Utils.Storage
 				index++;
 
 			return Path.GetFileName(genFilePath(index));
+		}
+
+		// Folders opened while queueing one operation
+		private sealed partial class OperationFolders : IDisposable
+		{
+			private readonly Dictionary<string, ShellFolder> folders = new(StringComparer.Ordinal);
+
+			public ShellFolder GetFolder(string path)
+			{
+				// Reopened when the folder is gone, so a folder renamed or deleted during queueing fails as before
+				if (!folders.TryGetValue(path, out var folder) || !Directory.Exists(path))
+				{
+					folders.Remove(path);
+					folder?.Dispose();
+					folder = new ShellFolder(path);
+					folders[path] = folder;
+				}
+
+				return folder;
+			}
+
+			public ShellItem GetItem(string path)
+			{
+				if (Path.IsPathFullyQualified(path) &&
+					!path.StartsWith(@"\\?\", StringComparison.Ordinal) &&
+					Path.GetDirectoryName(path) is { } parentPath &&
+					Path.GetFileName(path) is { Length: > 0 } name &&
+					!name.Contains(':') &&
+					SafetyExtensions.IgnoreExceptions(() => new ShellItem(GetFolder(parentPath), name)) is { } item)
+					return item;
+
+				return new ShellItem(path);
+			}
+
+			public void Dispose()
+			{
+				foreach (var folder in folders.Values)
+					folder.Dispose();
+
+				folders.Clear();
+			}
 		}
 
 		private static bool MainStreamExists(string path)
