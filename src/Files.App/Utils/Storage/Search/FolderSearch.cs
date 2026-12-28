@@ -207,6 +207,10 @@ namespace Files.App.Utils.Storage
 			if (stepSize == 0)
 				return;
 
+			if (folder is SystemStorageFolder && !DriveHelpers.IsMtpPath(folder.Path) &&
+				await IsFullyIndexedAsync(folder) && await SearchIndexAsync(folder.Path, results, token))
+				return;
+
 			var options = ToQueryOptions();
 
 			var queryResult = folder.CreateItemQueryWithOptions(options);
@@ -244,6 +248,57 @@ namespace Files.App.Utils.Storage
 
 				items = await queryResult.GetItemsAsync(index, stepSize).AsTask(token);
 			}
+		}
+
+		// Returns false if the index can't be read directly
+		private async Task<bool> SearchIndexAsync(string folder, IList<ListedItem> results, CancellationToken token)
+		{
+			var countBefore = results.Count;
+			try
+			{
+				await Task.Run(() => AddIndexedItems(folder, results, token), token).WaitAsync(token);
+				return true;
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				App.Logger.LogWarning(ex, "Failed to read the results from the index");
+				return results.Count != countBefore;
+			}
+		}
+
+		private void AddIndexedItems(string folder, IList<ListedItem> results, CancellationToken token)
+		{
+			var showDotFiles = UserSettingsService.FoldersSettingsService.ShowDotFiles;
+
+			// More suggestions are asked for, since some of them can be left out
+			using var reader = new WindowsSearchReader(folder, AQSQuery, (int)MaxItemCount * 2);
+			while (!token.IsCancellationRequested && results.Count < UsedMaxItemCount && reader.Read(out var path, out var findData))
+			{
+				var attributes = (FileAttributes)findData.dwFileAttributes;
+
+				// The index can have an old modified date for the folders, so their details are read on the disk
+				if (attributes is 0 || attributes.HasFlag(FileAttributes.Directory))
+				{
+					using var findHandle = FindFirstFile(path, useTimeout: false, out var folderData, token, matchAll: false);
+					if (findHandle is { IsInvalid: false })
+						(findData, attributes) = (folderData, (FileAttributes)folderData.dwFileAttributes);
+				}
+
+				var isShortcut = !attributes.HasFlag(FileAttributes.Directory) && FileExtensionHelpers.IsShortcutOrUrlFile(path);
+
+				// The hidden items and the shortcuts to files are added by the search on the disk
+				if (attributes.HasFlag(FileAttributes.Hidden) || (isShortcut && FileExtensionHelpers.IsShortcutFile(path)) ||
+					(!showDotFiles && Path.GetFileName(path.AsSpan()).StartsWith('.')))
+					continue;
+
+				if ((isShortcut ? GetShortcutItem(path, findData) : GetListedItemAsync(path, findData)) is not { } item)
+					continue;
+
+				indexedResultPaths.Add(path);
+				AddResult(results, item, token);
+			}
+
+			RaiseSearchTickIfDue(token);
 		}
 
 		// Awaited so the final sort treats folder shortcuts as folders
