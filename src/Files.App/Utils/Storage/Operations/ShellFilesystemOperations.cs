@@ -102,7 +102,8 @@ namespace Files.App.Utils.Storage
 				var copiedSources = GetSuccessfulResults(copyResult.Items);
 				if (copiedSources.Any())
 				{
-					var sourceMatch = await copiedSources.Select(x => MatchSource(sourceRename, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sources = sourceRename.ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
+					var sourceMatch = await copiedSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return new StorageHistory(
 						FileOperationType.Copy,
@@ -403,7 +404,8 @@ namespace Files.App.Utils.Storage
 				var recycledSources = GetSuccessfulResults(deleteResult.Items);
 				if (recycledSources.Any())
 				{
-					var sourceMatch = await recycledSources.Select(x => MatchSource(source.DistinctBy(x => x.Path), s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sources = source.DistinctBy(x => x.Path).ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
+					var sourceMatch = await recycledSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return new StorageHistory(
 						FileOperationType.Recycle,
@@ -565,7 +567,8 @@ namespace Files.App.Utils.Storage
 				var movedSources = GetSuccessfulResults(moveResult.Items);
 				if (movedSources.Any())
 				{
-					var sourceMatch = await movedSources.Select(x => MatchSource(sourceRename, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sources = sourceRename.ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
+					var sourceMatch = await movedSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					return new(new StorageHistory(FileOperationType.Move,
 						sourceMatch,
@@ -816,7 +819,8 @@ namespace Files.App.Utils.Storage
 				var movedSources = GetSuccessfulResults(moveResult.Items);
 				if (movedSources.Any())
 				{
-					var sourceMatch = await movedSources.Select(x => MatchSource(source, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sources = source.ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
+					var sourceMatch = await movedSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
 
 					// Recycle bin also stores a file starting with $I for each item
 					await DeleteItemsAsync(await movedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
@@ -976,6 +980,9 @@ namespace Files.App.Utils.Storage
 			var matches = items.Where(x => getPath(x).Equals(source, StringComparison.OrdinalIgnoreCase)).ToList();
 			return matches.Count is 1 ? matches[0] : matches.FirstOrDefault(x => getPath(x) == source);
 		}
+
+		private static T? MatchSource<T>(ILookup<string, T> items, Func<T, string> getPath, string? source) where T : class
+			=> source is null ? null : MatchSource(items[source], getPath, source);
 
 		public void Dispose()
 		{

@@ -998,8 +998,7 @@ namespace Files.App.Utils.Storage
 							var tag = dbInstance.GetTags(sourcePath, null);
 
 							dbInstance.SetTags(destination, FileTagsHelper.GetFileFRN(destination), tag); // copy tag to new files
-							using var si = new ShellItem(destination);
-							if (si.IsFolder) // File tag is not copied automatically for folders
+							if (IsFolder(e.DestItem, destination)) // File tag is not copied automatically for folders
 							{
 								_ = FileTagsHelper.WriteFileTagAsync(destination, tag);
 							}
@@ -1126,6 +1125,15 @@ namespace Files.App.Utils.Storage
 					operationsCompletedEvent?.Dispose();
 				}
 			}
+		}
+
+		private static bool IsFolder(ShellItem? item, string path)
+		{
+			if (item is not null && string.Equals(item.GetParsingPath(), path, StringComparison.OrdinalIgnoreCase))
+				return item.IsFolder;
+
+			using var shellItem = new ShellItem(path);
+			return shellItem.IsFolder;
 		}
 
 		private static string GetIncrementalName(bool overWriteOnCopy, string filePathToCheck, string filePathToCopy)
