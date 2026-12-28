@@ -78,7 +78,8 @@ namespace Files.App.Views.Shells
 					NavPathParam = ColumnParams.NavPathParam,
 					SearchPathParam = ColumnParams.SearchPathParam,
 					AssociatedTabInstance = this,
-					SelectItems = ColumnParams.SelectItems
+					SelectItems = ColumnParams.SelectItems,
+					FocusOnNavigation = ColumnParams.FocusOnNavigation
 				});
 		}
 

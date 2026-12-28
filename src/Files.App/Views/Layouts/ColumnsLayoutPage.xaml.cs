@@ -157,7 +157,8 @@ namespace Files.App.Views.Layouts
 				SearchQuery = args.SearchQuery,
 				SearchPathParam = args.SearchPathParam,
 				NavPathParam = path,
-				SelectItems = path == args.NavPathParam ? args.SelectItems : null
+				SelectItems = path == args.NavPathParam ? args.SelectItems : null,
+				FocusOnNavigation = path == args.NavPathParam
 			});
 
 			var index = 0;
@@ -169,7 +170,8 @@ namespace Files.App.Views.Layouts
 					{
 						Column = ++index,
 						NavPathParam = path,
-						SelectItems = path == args.NavPathParam ? args.SelectItems : null
+						SelectItems = path == args.NavPathParam ? args.SelectItems : null,
+						FocusOnNavigation = path == args.NavPathParam
 					});
 			}
 		}
