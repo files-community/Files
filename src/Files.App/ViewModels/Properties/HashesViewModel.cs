@@ -5,7 +5,6 @@ using Files.Shared.Helpers;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls;
 using System.IO;
-using System.Security.Cryptography;
 using System.Windows.Input;
 
 namespace Files.App.ViewModels.Properties
@@ -124,21 +123,11 @@ namespace Files.App.ViewModels.Properties
 					try
 					{
 						var itemPath = _item.GetRequiredPath();
-						await using (var stream = File.OpenRead(itemPath))
-						{
-							hashInfoItem.HashValue = hashInfoItem.Algorithm switch
-							{
-								"CRC32" => await ChecksumHelpers.CreateCRC32(stream, _cancellationTokenSource.Token),
-								"MD5" => await ChecksumHelpers.CreateMD5(stream, _cancellationTokenSource.Token),
-								"SHA1" => await ChecksumHelpers.CreateSHA1(stream, _cancellationTokenSource.Token),
-								"SHA256" => await ChecksumHelpers.CreateSHA256(stream, _cancellationTokenSource.Token),
-								"SHA384" => await ChecksumHelpers.CreateSHA384(stream, _cancellationTokenSource.Token),
-								"SHA512" => await ChecksumHelpers.CreateSHA512(stream, _cancellationTokenSource.Token),
-								_ => throw new InvalidOperationException($"The hash algorithm '{hashInfoItem.Algorithm}' is not supported.")
-							};
-						}
-
+						hashInfoItem.HashValue = await CalculateFileHashAsync(itemPath, hashInfoItem.Algorithm, _cancellationTokenSource.Token);
 						hashInfoItem.IsCalculated = true;
+
+						// The hash to compare can be entered before this one is calculated
+						OnHashInputTextChanged();
 					}
 					catch (OperationCanceledException)
 					{
@@ -163,19 +152,27 @@ namespace Files.App.ViewModels.Properties
 
 		public string FindMatchingAlgorithm(string? hash)
 		{
+			hash = hash?.Trim();
 			if (string.IsNullOrEmpty(hash))
 				return string.Empty;
 
 			return Hashes.FirstOrDefault(h => h.HashValue?.Equals(hash, StringComparison.OrdinalIgnoreCase) == true)?.Algorithm ?? string.Empty;
 		}
 
-		private static Task<string> CalculateFileHashAsync(string filePath)
+		private static async Task<string> CalculateFileHashAsync(string filePath, string algorithm, CancellationToken cancellationToken)
 		{
-			return Task.Run(() =>
+			await using var stream = File.OpenRead(filePath);
+
+			return algorithm switch
 			{
-				using var stream = File.OpenRead(filePath);
-				return Convert.ToHexStringLower(MD5.HashData(stream));
-			});
+				"CRC32" => await ChecksumHelpers.CreateCRC32(stream, cancellationToken),
+				"MD5" => await ChecksumHelpers.CreateMD5(stream, cancellationToken),
+				"SHA1" => await ChecksumHelpers.CreateSHA1(stream, cancellationToken),
+				"SHA256" => await ChecksumHelpers.CreateSHA256(stream, cancellationToken),
+				"SHA384" => await ChecksumHelpers.CreateSHA384(stream, cancellationToken),
+				"SHA512" => await ChecksumHelpers.CreateSHA512(stream, cancellationToken),
+				_ => throw new InvalidOperationException($"The hash algorithm '{algorithm}' is not supported.")
+			};
 		}
 
 		private void OnHashInputTextChanged()
@@ -202,8 +199,11 @@ namespace Files.App.ViewModels.Properties
 				Environment.SpecialFolder.Desktop,
 				out var filePath);
 
+			// Only the hashes that are shown are calculated for the current file
+			var algorithm = Hashes.LastOrDefault(x => x.IsEnabled)?.Algorithm ?? "MD5";
+
 			HashInput = result && filePath != null
-				? await CalculateFileHashAsync(filePath)
+				? await CalculateFileHashAsync(filePath, algorithm, CancellationToken.None)
 				: string.Empty;
 		}
 
