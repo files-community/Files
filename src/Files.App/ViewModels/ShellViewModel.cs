@@ -259,7 +259,11 @@ namespace Files.App.ViewModels
 				workingRoot = await FilesystemTasks.WrapNullable(() => DriveHelpers.GetRootFromPathAsync(value));
 
 			if (value == "Home" || value == "ReleaseNotes" || value == "Settings")
+			{
+				// These pages have no folder, so the info pane must not show the previous one when they are left
+				CurrentFolder = null;
 				currentStorageFolder = null;
+			}
 			else
 				_ = Task.Run(() => jumpListService.AddFolderAsync(value));
 
