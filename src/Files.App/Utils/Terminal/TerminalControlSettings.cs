@@ -187,9 +187,6 @@ namespace Files.App.Utils.Terminal
 
 	internal sealed partial class TerminalKeyBindings(TermControl terminalControl) : IKeyBindings
 	{
-		private const int VirtualKeyC = 67;
-		private const int VirtualKeyV = 86;
-
 		private TermControl? _terminalControl = terminalControl;
 
 		public void Detach() => _terminalControl = null;
@@ -202,8 +199,8 @@ namespace Files.App.Utils.Terminal
 
 			return keyChord.Vkey switch
 			{
-				VirtualKeyC => HandleCopy(terminalControl, keyChord.Modifiers),
-				VirtualKeyV => HandlePaste(terminalControl, keyChord.Modifiers),
+				(int)VirtualKey.C => HandleCopy(terminalControl, keyChord.Modifiers),
+				(int)VirtualKey.V => HandlePaste(terminalControl, keyChord.Modifiers),
 				_ => false
 			};
 		}
