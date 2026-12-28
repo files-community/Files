@@ -3,14 +3,14 @@
 	/// <summary>
 	/// Code modified from https://github.com/felixse/FluentTerminal
 	/// </summary>
-	public class DefaultValueProvider
+	public static class TerminalDefaults
 	{
-		public Guid GetDefaultShellProfileId()
+		public static Guid GetDefaultShellProfileId()
 		{
 			return Guid.Parse("813f2298-210a-481a-bdbf-c17bc637a3e2");
 		}
 
-		public TerminalOptions GetDefaultTerminalOptions()
+		public static TerminalOptions GetDefaultTerminalOptions()
 		{
 			return new TerminalOptions
 			{
@@ -25,12 +25,12 @@
 			};
 		}
 
-		public Guid GetDefaultThemeId()
+		public static Guid GetDefaultThemeId()
 		{
 			return Guid.Parse("281e4352-bb50-47b7-a691-2b13830df95e");
 		}
 
-		public IEnumerable<ShellProfile> GetPreinstalledShellProfiles()
+		public static IEnumerable<ShellProfile> GetPreinstalledShellProfiles()
 		{
 			return new[]
 			{
@@ -73,7 +73,7 @@
 			};
 		}
 
-		public IEnumerable<TerminalTheme> GetPreInstalledThemes()
+		public static IEnumerable<TerminalTheme> GetPreInstalledThemes()
 		{
 			var defaultXterm = new TerminalTheme
 			{

@@ -518,7 +518,7 @@ namespace Files.App.ViewModels
 		public Func<Task<string?>>? GetTerminalFolder { get; set; }
 		public Action<string>? SetTerminalFolder { get; set; }
 
-		private static readonly List<ShellProfile> _terminalProfiles = new DefaultValueProvider().GetPreinstalledShellProfiles().ToList();
+		private static readonly List<ShellProfile> _terminalProfiles = TerminalDefaults.GetPreinstalledShellProfiles().ToList();
 		public List<ShellProfile> TerminalProfiles => _terminalProfiles;
 
 		public ShellProfile TerminalSelectedProfile => TerminalProfiles[0];

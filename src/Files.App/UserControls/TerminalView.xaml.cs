@@ -48,10 +48,9 @@ namespace Files.App.UserControls
 
 		private void InitializeTerminal(ShellProfile profile)
 		{
-			var provider = new DefaultValueProvider();
-			var theme = provider.GetPreInstalledThemes().FirstOrDefault(item => item.Id == profile.TerminalThemeId)
+			var theme = TerminalDefaults.GetPreInstalledThemes().FirstOrDefault(item => item.Id == profile.TerminalThemeId)
 				?? throw new InvalidOperationException($"Terminal theme '{profile.TerminalThemeId}' was not found.");
-			var options = provider.GetDefaultTerminalOptions();
+			var options = TerminalDefaults.GetDefaultTerminalOptions();
 			var workingDirectory = _context.Folder?.ItemPath
 				?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 			var commandline = string.IsNullOrWhiteSpace(profile.Location)
