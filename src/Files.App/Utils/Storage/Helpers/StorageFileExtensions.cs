@@ -269,7 +269,7 @@ namespace Files.App.Utils.Storage
 			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null)
 				=> (await DangerousGetFolderWithPathFromPathAsync(value, rootFolder, parentFolder)).Item;
 		public async static Task<StorageFolderWithPath> DangerousGetFolderWithPathFromPathAsync
-			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null)
+			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null, CancellationToken cancellationToken = default)
 		{
 			// Archive paths can't be resolved by chaining WinRT GetFolderAsync from a network root/parent
 			// (an archive is not a real subfolder of the share); resolve them directly like local archives.
@@ -310,7 +310,8 @@ namespace Files.App.Utils.Storage
 			var fullPath = (parentFolder is not null && !FtpHelpers.IsFtpPath(value) && !Path.IsPathRooted(value) && !ShellStorageFolder.IsShellPath(value)) // "::{" not a valid root
 				? Path.GetFullPath(Path.Combine(parentFolder.Path, value)) // Relative path
 				: value;
-			var item = await BaseStorageFolder.GetFolderFromPathAsync(fullPath);
+			var item = await BaseStorageFolder.GetFolderFromPathAsync(fullPath).AsCancelableTask(cancellationToken)
+				?? throw new FileNotFoundException(null, fullPath);
 
 			if (parentFolder is not null && parentFolder.Item is IPasswordProtectedItem ppis && item is IPasswordProtectedItem ppid)
 				ppid.Credentials = ppis.Credentials;
