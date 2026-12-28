@@ -1540,6 +1540,11 @@ namespace Files.App.ViewModels
 			set => isLoadingItems = value;
 		}
 
+		/// <summary>
+		/// Whether the current item load has completed, so a view created after it can tell a loaded empty folder from one still loading.
+		/// </summary>
+		public bool HasCompletedItemLoad { get; private set; }
+
 		private int displayNameReorderRequested;
 		private int displayNameReorderRunning;
 
@@ -2471,6 +2476,7 @@ namespace Files.App.ViewModels
 			HasNoWatcher = false;
 			IsLocationUnavailable = false;
 			StopWatchingForLocationRestoration();
+			HasCompletedItemLoad = false;
 			ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Starting });
 
 			CancelLoadAndClearFiles();
@@ -2497,6 +2503,7 @@ namespace Files.App.ViewModels
 				semaphoreCTS = new CancellationTokenSource();
 
 				IsLoadingItems = true;
+				HasCompletedItemLoad = false;
 
 				filesAndFolders.Clear();
 				desktopIniUpdateTask = null;
@@ -2517,6 +2524,7 @@ namespace Files.App.ViewModels
 					await RapidAddItemsToCollectionAsync(path);
 				}
 
+				HasCompletedItemLoad = true;
 				ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete, PreviousDirectory = previousDir, Path = path });
 				IsLoadingItems = false;
 
@@ -4022,6 +4030,7 @@ namespace Files.App.ViewModels
 
 		public async Task SearchAsync(FolderSearch search)
 		{
+			HasCompletedItemLoad = false;
 			ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Starting });
 
 			CancelSearch();
@@ -4072,6 +4081,7 @@ namespace Files.App.ViewModels
 			// A newer search owns the loading state
 			if (ReferenceEquals(searchCTS, currentSearchCTS))
 			{
+				HasCompletedItemLoad = true;
 				ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete });
 				IsLoadingItems = false;
 			}

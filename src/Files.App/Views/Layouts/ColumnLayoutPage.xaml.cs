@@ -193,10 +193,11 @@ namespace Files.App.Views.Layouts
 			}
 
 			var shellViewModel = ParentShellPageInstance.GetRequiredShellViewModel();
+			shellViewModel.ItemLoadStatusChanged -= OnItemLoadStatusChanged;
 			shellViewModel.ItemLoadStatusChanged += OnItemLoadStatusChanged;
 
-			// The items can finish loading before the list does
-			if (!shellViewModel.IsLoadingItems && shellViewModel.FilesAndFolders.Count > 0)
+			// The items can finish loading before the list does, including when the folder is empty
+			if (shellViewModel.HasCompletedItemLoad)
 				FitColumnWidth();
 		}
 
