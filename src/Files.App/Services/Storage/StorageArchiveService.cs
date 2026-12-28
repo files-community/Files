@@ -182,6 +182,11 @@ namespace Files.App.Services
 
 			bool isSuccess = false;
 
+			// The extracted files keep the archive's origin, e.g. that it was downloaded from the internet
+			var zoneIdentifier = Win32Helper.GetZoneIdentifier(archiveFilePath);
+			var extractedPaths = new List<string>();
+			var markTasks = new List<Task>();
+
 			try
 			{
 				var files = zipFile.ArchiveFileData.Where(x => !x.IsDirectory).ToList();
@@ -193,6 +198,7 @@ namespace Files.App.Services
 					var destinationPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, resolvedName);
 					Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
 					await using var destinationStream = File.Create(destinationPath);
+					extractedPaths.Add(destinationPath);
 					await zipFile.ExtractFileAsync(files[0].Index, destinationStream);
 				}
 				else
@@ -254,6 +260,30 @@ namespace Files.App.Services
 						};
 					}
 
+					if (zoneIdentifier is not null)
+					{
+						// FileExists (raised when the file is already there, and it may rename the file) comes before FileExtractionStarted on the extraction thread,
+						// while FileExtractionFinished is raised later on the UI thread and not for a damaged file
+						string? renamedPath = null;
+						zipFile.FileExists += (s, e) => renamedPath = e.Cancel || string.IsNullOrEmpty(e.FileName) ? null : Path.GetFullPath(e.FileName);
+						zipFile.FileExtractionStarted += (s, e) =>
+						{
+							var path = renamedPath ?? GetValidPath(e.FileInfo.FileName);
+							renamedPath = null;
+							if (!e.Cancel && !e.FileInfo.IsDirectory)
+							{
+								// The file before this one is complete, so it's marked while the extraction goes on
+								if (extractedPaths.Count > 0)
+								{
+									var previousPath = extractedPaths[^1];
+									markTasks.Add(Task.Run(() => Win32Helper.SetZoneIdentifier(previousPath, zoneIdentifier)));
+								}
+
+								extractedPaths.Add(path);
+							}
+						};
+					}
+
 					// TODO: Get this method return result
 					await zipFile.ExtractArchiveAsync(destinationFolderPath);
 				}
@@ -268,6 +298,13 @@ namespace Files.App.Services
 			}
 			finally
 			{
+				if (zoneIdentifier is not null)
+				{
+					await Task.WhenAll(markTasks);
+					if (extractedPaths.Count > 0)
+						await Task.Run(() => Win32Helper.SetZoneIdentifier(extractedPaths[^1], zoneIdentifier));
+				}
+
 				// Remove the in-progress status card
 				StatusCenterViewModel.RemoveItem(statusCard);
 
@@ -325,6 +362,11 @@ namespace Files.App.Services
 			fsProgress.Report();
 
 			bool isSuccess = false;
+
+			// The extracted files keep the archive's origin, e.g. that it was downloaded from the internet
+			var zoneIdentifier = Win32Helper.GetZoneIdentifier(archiveFilePath);
+			var markTasks = new List<Task>();
+			string? pathBeingWritten = null;
 
 			try
 			{
@@ -398,11 +440,17 @@ namespace Files.App.Services
 						using (Stream zipStream = zipFile.GetInputStream(zipEntry))
 						using (FileStream streamWriter = File.Create(fullZipToPath))
 						{
+							pathBeingWritten = fullZipToPath;
 							fsProgress.FileName = entryFileName;
 							fsProgress.Report();
 
 							StreamUtils.Copy(zipStream, streamWriter, buffer);
 						}
+
+						// The file is marked while the extraction goes on
+						if (zoneIdentifier is not null)
+							markTasks.Add(Task.Run(() => Win32Helper.SetZoneIdentifier(fullZipToPath, zoneIdentifier)));
+						pathBeingWritten = null;
 						processedBytes += zipEntry.Size;
 						if (fsProgress.TotalSize > 0)
 						{
@@ -425,6 +473,15 @@ namespace Files.App.Services
 			}
 			finally
 			{
+				if (zoneIdentifier is not null)
+				{
+					await Task.WhenAll(markTasks);
+
+					// A file that failed partway is marked too
+					if (pathBeingWritten is not null)
+						await Task.Run(() => Win32Helper.SetZoneIdentifier(pathBeingWritten, zoneIdentifier));
+				}
+
 				// Remove the in-progress status card
 				StatusCenterViewModel.RemoveItem(statusCard);
 
