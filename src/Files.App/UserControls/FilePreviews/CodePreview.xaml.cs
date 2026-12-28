@@ -1,4 +1,3 @@
-using ColorCode;
 using Files.App.ViewModels.Previews;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -38,8 +37,9 @@ namespace Files.App.UserControls.FilePreviews
 					return;
 				}
 
-				var formatter = new RichTextBlockFormatter(ActualTheme, parsedCode);
-				formatter.FormatRichTextBlock(ViewModel.TextValue!, ViewModel.CodeLanguage!, codeView);
+				var paragraph = new Paragraph();
+				codeView.Blocks?.Add(paragraph);
+				CodePreviewRenderer.Render(paragraph.Inlines, ViewModel.TextValue!, ViewModel.CodeLanguage!, parsedCode, ActualTheme);
 			}
 		}
 
