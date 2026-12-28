@@ -1,7 +1,6 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
-using Files.App.Data.Commands;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WinRT;
@@ -44,7 +43,7 @@ namespace Files.App.UserControls
 		public static readonly DependencyProperty StatusBarViewModelProperty =
 			DependencyProperty.Register(nameof(StatusBarViewModel), typeof(StatusBarViewModel), typeof(StatusBar), new PropertyMetadata(null, OnViewModelChanged));
 
-public SelectedItemsPropertiesViewModel? SelectedItemsPropertiesViewModel
+		public SelectedItemsPropertiesViewModel? SelectedItemsPropertiesViewModel
 		{
 			get => (SelectedItemsPropertiesViewModel)GetValue(SelectedItemsPropertiesViewModelProperty);
 			set => SetValue(SelectedItemsPropertiesViewModelProperty, value);
@@ -258,6 +257,5 @@ public SelectedItemsPropertiesViewModel? SelectedItemsPropertiesViewModel
 			BranchesFlyout.Hide();
 			await StatusBarViewModel.ExecuteDeleteBranch(((BranchItem)((Button)sender).DataContext).Name);
 		}
-
 	}
 }

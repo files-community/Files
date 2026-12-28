@@ -47,8 +47,6 @@
     <PackageVersion Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
     <PackageVersion Include="XamlToolkit.WinUI.Terminal" Version="0.3.0-alpha" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0" />
-    <PackageVersion Include="System.Text.Json" Version="10.0.14" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="System.Drawing.Common" Version="10.0.15" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.0" />
