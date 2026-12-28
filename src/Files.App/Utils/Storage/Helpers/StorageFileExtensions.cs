@@ -180,22 +180,41 @@ namespace Files.App.Utils.Storage
 		{
 			var pathBoxItems = GetDirectoryPathComponents(value);
 
-			foreach (var item in pathBoxItems)
+			static bool IsPageItem(PathBoxItem item)
+				=> item.Path is "Home" or "ReleaseNotes" or "Settings";
+
+			var displayNames = new string?[pathBoxItems.Count];
+			async Task LookUpDisplayNamesAsync()
 			{
+				for (var i = 0; i < pathBoxItems.Count; i++)
+				{
+					if (IsPageItem(pathBoxItems[i]))
+						continue;
+
+					var path = pathBoxItems[i].Path!;
+					BaseStorageFolder? folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
+					displayNames[i] = folder?.DisplayName;
+				}
+			}
+
+			// The folders are looked up off the UI thread, since returning to it after each one waits while it's busy loading the folder.
+			// Pages and FTP paths have nothing to wait for, so they're still done here and complete right away as before.
+			if (pathBoxItems.All(IsPageItem) || FtpHelpers.IsFtpPath(value))
+				await LookUpDisplayNamesAsync();
+			else
+				await Task.Run(LookUpDisplayNamesAsync);
+
+			for (var i = 0; i < pathBoxItems.Count; i++)
+			{
+				var item = pathBoxItems[i];
 				if (item.Path == "Home")
 					item.Title = Strings.Home.GetLocalizedResource();
 				else if (item.Path == "ReleaseNotes")
 					item.Title = Strings.ReleaseNotes.GetLocalizedResource();
 				else if (item.Path == "Settings")
 					item.Title = Strings.Settings.GetLocalizedResource();
-				else
-				{
-					var path = item.Path!;
-					BaseStorageFolder? folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
-
-					if (!string.IsNullOrEmpty(folder?.DisplayName))
-						item.Title = folder.DisplayName;
-				}
+				else if (!string.IsNullOrEmpty(displayNames[i]))
+					item.Title = displayNames[i];
 
 				item.ChevronToolTip = string.Format(Strings.BreadcrumbBarChevronButtonToolTip.GetLocalizedResource(), item.Title);
 			}
