@@ -29,6 +29,8 @@ namespace Files.App.UserControls
 
 		private (OmnibarMode Mode, string Text)? _pendingOmnibarText;
 
+		private NavigationToolbarViewModel? _subscribedViewModel;
+
 		private static readonly AccessibilitySettings AccessibilitySettings = new();
 
 		// Properties
@@ -55,7 +57,36 @@ namespace Files.App.UserControls
 		// Methods
 
 		private void NavToolbar_Loaded(object sender, RoutedEventArgs e)
-			=> this.RunAfterNextRender(() => FindName(nameof(ListaryIntegration)));
+			=> this.RunAfterNextRender(() =>
+			{
+				FindName(nameof(ListaryIntegration));
+				UpdateCurrentPathGetText();
+			});
+
+		partial void OnViewModelChanged(NavigationToolbarViewModel? newValue)
+		{
+			if (_subscribedViewModel is not null)
+				_subscribedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+
+			_subscribedViewModel = newValue;
+			if (newValue is not null)
+				newValue.PropertyChanged += ViewModel_PropertyChanged;
+
+			UpdateCurrentPathGetText();
+		}
+
+		private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			// Setting the text inside a navigation is slow, so it's deferred; the current value is read when it runs
+			if (e.PropertyName == nameof(NavigationToolbarViewModel.PathControlDisplayText))
+				DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, UpdateCurrentPathGetText);
+		}
+
+		private void UpdateCurrentPathGetText()
+		{
+			if (CurrentPathGetTextBox is not null)
+				CurrentPathGetTextBox.Text = ViewModel?.PathControlDisplayText ?? string.Empty;
+		}
 
 		private void NavToolbar_Loading(FrameworkElement _, object e)
 		{
