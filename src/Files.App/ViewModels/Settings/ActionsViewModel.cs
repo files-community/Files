@@ -180,7 +180,7 @@ namespace Files.App.ViewModels.Settings
 			var storedKeyBindings = actions.FindAll(x => x.CommandCode == SelectedActionItem.CommandCode.ToString());
 
 			// If the existing ones in the user setting are all default ones, delete them
-			if (storedKeyBindings.Select(x => x.KeyBinding).SequenceEqual(SelectedActionItem.DefaultKeyBindings.Select(x => x.LocalizedLabel)))
+			if (storedKeyBindings.Select(x => x.KeyBinding).SequenceEqual(SelectedActionItem.DefaultKeyBindings.Select(x => x.RawLabel)))
 				actions.RemoveAll(x => x.CommandCode == SelectedActionItem.CommandCode.ToString());
 
 			// Set to the user settings
@@ -202,6 +202,7 @@ namespace Files.App.ViewModels.Settings
 				KeyBinding = HotKey.Parse(SelectedActionItem.LocalizedKeyBindingLabel),
 				DefaultKeyBindings = new(SelectedActionItem.DefaultKeyBindings),
 				PreviousKeyBinding = HotKey.Parse(SelectedActionItem.LocalizedKeyBindingLabel),
+				IsDefinedByDefault = SelectedActionItem.DefaultKeyBindings.Contains(newKeyBinding),
 			};
 
 			// Add to existing list
@@ -229,8 +230,12 @@ namespace Files.App.ViewModels.Settings
 			if (item is null)
 				return;
 
-			if (item.LocalizedKeyBindingLabel == item.PreviousKeyBinding.LocalizedLabel)
+			var newKeyBinding = HotKey.Parse(item.LocalizedKeyBindingLabel);
+
+			if (newKeyBinding.RawLabel == item.PreviousKeyBinding.RawLabel)
 			{
+				// The modifiers can be typed in another order
+				item.LocalizedKeyBindingLabel = item.PreviousKeyBinding.LocalizedLabel;
 				item.IsInEditMode = false;
 				return;
 			}
@@ -238,7 +243,7 @@ namespace Files.App.ViewModels.Settings
 			// Check if this key binding is already taken
 			foreach (var action in ValidActionItems)
 			{
-				if (item.LocalizedKeyBindingLabel == action.PreviousKeyBinding.LocalizedLabel)
+				if (newKeyBinding.RawLabel == action.PreviousKeyBinding.RawLabel)
 				{
 					IsAlreadyUsedTeachingTipOpened = true;
 					return;
@@ -253,9 +258,6 @@ namespace Files.App.ViewModels.Settings
 
 			// Get raw string keys stored in the user setting
 			var storedKeyBindings = actions.FindAll(x => x.CommandCode == item.CommandCode.ToString());
-
-			// Initialize
-			var newKeyBinding = HotKey.Parse(item.LocalizedKeyBindingLabel);
 
 			if (item.IsDefinedByDefault && storedKeyBindings.Count is 0)
 			{
@@ -275,17 +277,20 @@ namespace Files.App.ViewModels.Settings
 			}
 			else
 			{
-				var previousKeyBinding = actions.Find(x => x.CommandCode == item.CommandCode.ToString() && x.KeyBinding == item.PreviousKeyBinding.LocalizedLabel);
+				var previousKeyBinding = actions.Find(x => x.CommandCode == item.CommandCode.ToString() && x.KeyBinding == item.PreviousKeyBinding.RawLabel);
 				if (previousKeyBinding is not null)
 					previousKeyBinding.KeyBinding = newKeyBinding.RawLabel;
 			}
 
 			// If the existing ones in the user setting are all default ones, delete them
-			if (storedKeyBindings.Select(x => x.KeyBinding).SequenceEqual(item.DefaultKeyBindings.Select(x => x.LocalizedLabel)))
+			if (storedKeyBindings.Select(x => x.KeyBinding).SequenceEqual(item.DefaultKeyBindings.Select(x => x.RawLabel)))
 				actions.RemoveAll(x => x.CommandCode == item.CommandCode.ToString());
 
 			// Set to the user settings
 			ActionsSettingsService.ActionsV2 = actions;
+
+			item.PreviousKeyBinding = newKeyBinding;
+			item.KeyBinding = newKeyBinding;
 
 			// Set as customized
 			foreach (var action in ValidActionItems)
@@ -295,8 +300,6 @@ namespace Files.App.ViewModels.Settings
 			}
 
 			// Exit edit mode
-			item.PreviousKeyBinding = newKeyBinding;
-			item.KeyBinding = newKeyBinding;
 			item.IsInEditMode = false;
 		}
 
@@ -335,7 +338,7 @@ namespace Files.App.ViewModels.Settings
 			else
 			{
 				// Remove the previous one, which existed in the user setting
-				actions.RemoveAll(x => x.CommandCode == item.CommandCode.ToString() && x.KeyBinding == item.PreviousKeyBinding.LocalizedLabel);
+				actions.RemoveAll(x => x.CommandCode == item.CommandCode.ToString() && x.KeyBinding == item.PreviousKeyBinding.RawLabel);
 
 				// If the last one is about to be removed, add the empty one to hide the default ones
 				if (actions.FindAll(x => x.CommandCode == item.CommandCode.ToString()).IsEmpty() &&
