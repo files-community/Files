@@ -333,7 +333,7 @@ namespace Files.App.Views.Shells
 					headBranch);
 			}
 
-			var itemsCount = shellViewModel.FilesAndFolders.Count;
+			var itemsCount = shellViewModel.TotalItemsCount;
 			var directoryItemCount = $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
 			contentPage.InfoPaneViewModel.DirectoryItemCount = directoryItemCount;
 
