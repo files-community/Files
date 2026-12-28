@@ -1,7 +1,7 @@
 ﻿<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <Sdk Name="PublishWithSatoriGC" Version="10.0.15-satori.42242472690.2" />
+    <Sdk Name="PublishWithSatoriGC" Version="10.0.15-satori.42242472690.1" />
 
     <PropertyGroup>
         <EnableMsixTooling>true</EnableMsixTooling>
@@ -108,10 +108,6 @@
         <Content Include="7zArm64.dll" Condition="'$(Platform)' == 'arm64'">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-		<Content Include="Utils\Terminal\UI\bundle.js" />
-		<Content Include="Utils\Terminal\UI\index.html" />
-		<Content Include="Utils\Terminal\UI\style.css" />
-		<Content Include="Utils\Terminal\UI\xterm.css" />
     </ItemGroup>
 
     <ItemGroup>
@@ -147,6 +143,7 @@
         <PackageReference Include="TagLibSharp" />
         <PackageReference Include="UTF.Unknown" />
         <PackageReference Include="Microsoft.Windows.CsWinRT" />
+        <PackageReference Include="XamlToolkit.WinUI.Terminal" />
     </ItemGroup>
 
     <ItemGroup>
