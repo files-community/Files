@@ -28,6 +28,7 @@ namespace Files.App
 		private static FlyoutBase? _LastOpenedFlyout;
 		private static bool _isWindowTeardownCompleted;
 		private static bool _isWindowClosing;
+		private static readonly TaskCompletionSource _launchCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public static FlyoutBase? LastOpenedFlyout
 		{
 			set
@@ -88,6 +89,9 @@ namespace Files.App
 				var appActivationArguments = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
 				var isStartupTask = appActivationArguments.Data is Windows.ApplicationModel.Activation.IStartupTaskActivatedEventArgs;
 
+				// The folder a protocol launch opens is resolved while the window and main page initialize
+				MainWindow.PreResolveActivationFolder(appActivationArguments.Data);
+
 				// Build the DI container off-thread while the window initializes
 				var appModel = AppModel;
 				var servicesTask = Task.Run(() =>
@@ -129,11 +133,12 @@ namespace Files.App
 				var serviceProvider = await servicesTask;
 
 				var userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
-				var serverInitialization = SafetyExtensions.IgnoreExceptions(async () =>
+				// The server call blocks its calling thread, so it's made off the UI thread to keep the first frame from waiting on it
+				var serverInitialization = SafetyExtensions.IgnoreExceptions(() => Task.Run(async () =>
 				{
 					await ServerSession;
 					await Server.AppService.InitializeAsync();
-				}, Logger);
+				}), Logger);
 				if (isStartupTask && userSettingsService.GeneralSettingsService.CloseToBackground)
 				{
 					await serverInitialization;
@@ -187,6 +192,7 @@ namespace Files.App
 					SplashScreenLoadingTCS = null;
 				}
 
+				_launchCompleted.TrySetResult();
 				_ = SafetyExtensions.IgnoreExceptions(() => SetServerWindowHandleAsync(MainWindow.Instance.WindowHandle), Logger);
 				_ = SafetyExtensions.IgnoreExceptions(async () =>
 				{
@@ -207,6 +213,9 @@ namespace Files.App
 			var activatedEventArgsData = activatedEventArgs.Data;
 
 			Logger.LogInformation($"The app is being activated. Activation type: {activatedEventArgsData?.GetType().Name ?? "Unknown"}");
+
+			// An activation can arrive on another thread before the window is created on the UI thread
+			await _launchCompleted.Task;
 
 			// InitializeApplication accesses UI, needs to be called on UI thread
 			await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(()
@@ -249,6 +258,11 @@ namespace Files.App
 			}
 
 			_isWindowClosing = true;
+
+			// Outgoing COM calls fail while a close sent from another thread is being dispatched
+			if (PInvoke.InSendMessage())
+				await Task.Yield();
+
 			AppModel.IsMainWindowClosed = true;
 			ClearServerWindowHandle();
 			Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey();

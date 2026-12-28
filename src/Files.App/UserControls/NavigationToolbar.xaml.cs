@@ -116,7 +116,9 @@ namespace Files.App.UserControls
 				if (item.Parameter is not NavigationArguments args || args.NavPathParam is null)
 					continue;
 
-				var fileName = SystemIO.Path.GetFileName(args.NavPathParam);
+				var fileName = ShellHelpers.IsSupportedShellPath(args.NavPathParam)
+					? ShellHelpers.GetShellNameFromPath(args.NavPathParam)
+					: SystemIO.Path.GetFileName(args.NavPathParam);
 
 				// The fileName is empty if the path is (root) drive path
 				if (string.IsNullOrEmpty(fileName))
@@ -278,8 +280,19 @@ namespace Files.App.UserControls
 						? x.Name
 						: args.Text;
 
-					shellPage?.SubmitSearch(searchQuery); // use the resolved shellPage for consistency
-					viewModel.SaveSearchQueryToList(searchQuery);
+					if (!string.IsNullOrWhiteSpace(searchQuery))
+					{
+						shellPage?.SubmitSearch(searchQuery); // use the resolved shellPage for consistency
+						viewModel.SaveSearchQueryToList(searchQuery);
+					}
+					// An empty search goes back from the results to the folder
+					else if (shellPage?.ShellViewModel is { IsSearchResults: true, WorkingDirectory: { Length: > 0 } folder })
+					{
+						if (folder is "Home")
+							shellPage.NavigateHome();
+						else
+							shellPage.NavigateToPath(folder);
+					}
 				}
 
 				// The shell page can be torn down during the awaited navigation above; skip focusing if its pane holder is gone
@@ -440,7 +453,15 @@ namespace Files.App.UserControls
 				// Initialize with current working directory or fallback to home path
 				viewModel.PathText = pendingText ?? TakePendingPathModeInput(viewModel) ?? GetDefaultPathText();
 
-				await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
+				// Path suggestions only show while the Omnibar is focused, and gaining focus populates them;
+				// until then the previous list is cleared so it can't show stale items
+				if (Omnibar.IsFocused)
+					await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
+				else
+				{
+					viewModel.PathModeSuggestionItems.Clear();
+					viewModel.IsPathModeSuggestionAutoSelected = false;
+				}
 			}
 			else if (e.NewMode == OmnibarCommandPaletteMode)
 			{
@@ -452,7 +473,7 @@ namespace Files.App.UserControls
 			else if (e.NewMode == OmnibarSearchMode)
 			{
 				// Preserve existing search query or clear for new search
-				if (!viewModel.InstanceViewModel.IsPageTypeSearchResults)
+				if (viewModel.InstanceViewModel?.IsPageTypeSearchResults is not true)
 					viewModel.OmnibarSearchModeText = string.Empty;
 				else
 					viewModel.OmnibarSearchModeText = viewModel.InstanceViewModel.CurrentSearchQuery;
@@ -525,14 +546,38 @@ namespace Files.App.UserControls
 		private string GetDefaultPathText()
 		{
 			var workingDirectory = ContentPageContext.ShellPage?.ShellViewModel?.WorkingDirectory;
-			return string.IsNullOrEmpty(workingDirectory)
-				? Constants.UserEnvironmentPaths.HomePath
+			if (string.IsNullOrEmpty(workingDirectory))
+				return Constants.UserEnvironmentPaths.HomePath;
+
+			return ShellHelpers.IsSupportedShellPath(workingDirectory)
+				? ShellHelpers.GetShellNameFromPath(workingDirectory)
 				: workingDirectory;
 		}
 
 		private string? TakePendingPathModeInput(NavigationToolbarViewModel viewModel)
 		{
 			return Omnibar.IsFocused ? viewModel.TakePendingPathModeInput() : null;
+		}
+
+		/// <summary>
+		/// Moves the focus of the sidebar toggle button to the active pane, so that it doesn't land in the Omnibar when the button goes away.
+		/// </summary>
+		public void MoveSidebarPaneToggleButtonFocusToActivePane()
+		{
+			if (SidebarPaneToggleButton is null || SidebarPaneToggleButton.FocusState is FocusState.Unfocused)
+				return;
+
+			var paneHolder = ContentPageContext.ShellPage?.PaneHolder;
+			paneHolder?.FocusActivePane();
+			if (SidebarPaneToggleButton.FocusState is FocusState.Unfocused)
+				return;
+
+			// An empty pane only takes the focus from a text box
+			DispatcherQueue.TryEnqueue(() =>
+			{
+				Omnibar.IsFocused = false;
+				paneHolder?.FocusActivePane();
+			});
 		}
 
 		private void Omnibar_FocusRedirectRequested(Omnibar sender, EventArgs args)

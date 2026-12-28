@@ -164,7 +164,7 @@ namespace Files.App.Views.Shells
 				ItemDisplayFrame.CurrentSourcePageType == typeof(GridLayoutPage))
 			{
 				// Reset DataGrid Rows that may be in "cut" command mode
-				ContentPage!.ResetItemOpacity();
+				ContentPage?.ResetItemOpacity();
 			}
 
 			var parameters = (e.Parameter as NavigationArguments)!;
@@ -332,7 +332,8 @@ namespace Files.App.Views.Shells
 			}
 			else
 			{
-				if ((string.IsNullOrEmpty(navigationPath) ||
+				if (!shellViewModel.IsSearchResults &&
+					(string.IsNullOrEmpty(navigationPath) ||
 					string.IsNullOrEmpty(shellViewModel.WorkingDirectory) ||
 					navigationPath.TrimEnd(Path.DirectorySeparatorChar).Equals(
 						shellViewModel.WorkingDirectory.TrimEnd(Path.DirectorySeparatorChar),

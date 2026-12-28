@@ -98,8 +98,9 @@ internal sealed partial class LibGit2Service // : IVersionControl
 		if (string.IsNullOrEmpty(repositoryUrl))
 			return string.Empty;
 
-		var repositoryName = repositoryUrl.Split('/').Last();
-		return repositoryName[..repositoryName.LastIndexOf(".git")];
+		// Remote URLs don't always end with ".git", e.g. https://github.com/owner/repo
+		var repositoryName = repositoryUrl.TrimEnd('/', '\\').Split('/', '\\').Last();
+		return repositoryName.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? repositoryName[..^4] : repositoryName;
 	}
 
 	public async Task<BranchItem[]> GetBranchNames(string? path)
@@ -460,7 +461,10 @@ internal sealed partial class LibGit2Service // : IVersionControl
 						cancellationToken.ThrowIfCancellationRequested();
 						hasFetchFailure = true;
 						// An unreachable remote (e.g. a deleted fork answering 401) must not prevent fetching the remaining remotes
-						_logger.LogWarning(ex, "Failed to fetch remote {RemoteName} in {RepositoryPath}", remote.Name, LogPathHelper.RedactPath(repositoryPath));
+						if (reportProgress)
+							_logger.LogWarning(ex, "Failed to fetch remote {RemoteName} in {RepositoryPath}", remote.Name, LogPathHelper.RedactPath(repositoryPath));
+						else
+							_logger.LogInformation(ex, "Failed to fetch remote {RemoteName} in {RepositoryPath}", remote.Name, LogPathHelper.RedactPath(repositoryPath));
 					}
 				}
 

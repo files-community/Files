@@ -9,6 +9,8 @@ namespace Files.App.Data.Enums
 		// Ok
 		public const int S_OK = 0;
 		public const int COPYENGINE_S_DONT_PROCESS_CHILDREN = 2555912;
+		public const int COPYENGINE_S_USER_IGNORED = 2555909;
+		public const int COPYENGINE_S_PENDING = 2555915;
 		public const int COPYENGINE_E_USER_CANCELLED = -2144927744;
 		// Access denied
 		public const int COPYENGINE_E_ACCESS_DENIED_SRC = -2144927711;

@@ -8,16 +8,16 @@ namespace Files.App.Utils.Storage
 	public static class SortingHelper
 	{
 		private static object? OrderByNameFunc(ListedItem item)
-			=> item.Name;
+			=> NaturalStringComparer.GetSortKey(item.ItemNameRaw);
 
 		public static Func<ListedItem, object?> GetSortFunc(SortOption directorySortOption)
 		{
 			return directorySortOption switch
 			{
-				SortOption.Name => item => item.Name,
+				SortOption.Name => OrderByNameFunc,
 				SortOption.DateModified => item => item.ItemDateModifiedReal,
 				SortOption.DateCreated => item => item.ItemDateCreatedReal,
-				SortOption.FileType => item => item.ItemType,
+				SortOption.FileType => item => NaturalStringComparer.GetSortKey(item.ItemType),
 				SortOption.Size => item => item.FileSizeBytes,
 				SortOption.SyncStatus => item => item.SyncStatusString,
 				SortOption.FileTag => item => item.FileTags?.FirstOrDefault(),
@@ -29,9 +29,18 @@ namespace Files.App.Utils.Storage
 		}
 
 		public static IEnumerable<ListedItem> OrderFileList(IList<ListedItem> filesAndFolders, SortOption directorySortOption, SortDirection directorySortDirection,
-			bool sortDirectoriesAlongsideFiles, bool sortFilesFirst)
+			bool sortDirectoriesAlongsideFiles, bool sortFilesFirst, string? sortPropertyId = null)
 		{
 			var orderFunc = GetSortFunc(directorySortOption);
+			if (directorySortOption == SortOption.FileTag)
+			{
+				// Order by the position of the first shown tag in the user's tag list
+				var tagOrder = new Dictionary<string, int>();
+				foreach (var tag in Ioc.Default.GetRequiredService<IFileTagsSettingsService>().FileTagList)
+					tagOrder.TryAdd(tag.Uid ?? string.Empty, tagOrder.Count);
+
+				orderFunc = item => item.FileTags is { Length: > 0 } uids ? uids.Min(uid => tagOrder.GetValueOrDefault(uid, int.MaxValue)) : null;
+			}
 			var naturalStringComparer = NaturalStringComparer.GetForProcessor();
 
 			// Function to prioritize folders (if sortFilesFirst is false) or files (if sortFilesFirst is true)
@@ -40,18 +49,32 @@ namespace Files.App.Utils.Storage
 
 			IOrderedEnumerable<ListedItem> ordered;
 
-			if (directorySortDirection == SortDirection.Ascending)
+			if (directorySortOption == SortOption.Property && !string.IsNullOrEmpty(sortPropertyId))
+			{
+				var columnComparer = new ColumnValueComparer(naturalStringComparer);
+				object? GetColumnValue(ListedItem item) => ColumnValueHelper.GetValue(item, sortPropertyId);
+				bool IsColumnValueEmpty(ListedItem item) => ColumnValueHelper.IsEmpty(GetColumnValue(item));
+
+				ordered = sortDirectoriesAlongsideFiles
+					? filesAndFolders.OrderBy(IsColumnValueEmpty)
+					: filesAndFolders.OrderBy(PrioritizeFilesOrFolders).ThenBy(IsColumnValueEmpty);
+
+				ordered = directorySortDirection == SortDirection.Ascending
+					? ordered.ThenBy(GetColumnValue, columnComparer)
+					: ordered.ThenByDescending(GetColumnValue, columnComparer);
+			}
+			else if (directorySortDirection == SortDirection.Ascending)
 			{
 				ordered = directorySortOption switch
 				{
-					SortOption.Name => sortDirectoriesAlongsideFiles
+					SortOption.Name or SortOption.FileType => sortDirectoriesAlongsideFiles
 						? filesAndFolders.OrderBy(orderFunc, naturalStringComparer)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders).ThenBy(orderFunc, naturalStringComparer),
 
 					SortOption.FileTag => sortDirectoriesAlongsideFiles
-						? filesAndFolders.OrderBy(x => string.IsNullOrEmpty(orderFunc(x) as string)).ThenBy(orderFunc)
+						? filesAndFolders.OrderBy(x => orderFunc(x) is null).ThenBy(orderFunc)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
-							.ThenBy(x => string.IsNullOrEmpty(orderFunc(x) as string))
+							.ThenBy(x => orderFunc(x) is null)
 							.ThenBy(orderFunc),
 
 					_ => sortDirectoriesAlongsideFiles
@@ -63,16 +86,16 @@ namespace Files.App.Utils.Storage
 			{
 				ordered = directorySortOption switch
 				{
-					SortOption.Name => sortDirectoriesAlongsideFiles
+					SortOption.Name or SortOption.FileType => sortDirectoriesAlongsideFiles
 						? filesAndFolders.OrderByDescending(orderFunc, naturalStringComparer)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
 							.ThenByDescending(orderFunc, naturalStringComparer),
 
 					SortOption.FileTag => sortDirectoriesAlongsideFiles
-						? filesAndFolders.OrderBy(x => string.IsNullOrEmpty(orderFunc(x) as string))
+						? filesAndFolders.OrderBy(x => orderFunc(x) is null)
 							.ThenByDescending(orderFunc)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
-							.ThenBy(x => string.IsNullOrEmpty(orderFunc(x) as string))
+							.ThenBy(x => orderFunc(x) is null)
 							.ThenByDescending(orderFunc),
 
 					_ => sortDirectoriesAlongsideFiles

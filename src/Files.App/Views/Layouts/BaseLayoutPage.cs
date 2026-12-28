@@ -63,6 +63,8 @@ namespace Files.App.Views.Layouts
 
 		protected NavigationArguments? navigationArguments;
 
+		private bool isTabListEmpty;
+
 		private CancellationTokenSource? shellContextMenuItemCancellationToken;
 		private CancellationTokenSource? groupingCancellationToken;
 
@@ -116,6 +118,7 @@ namespace Files.App.Views.Layouts
 		public IShellPage? ParentShellPageInstance { get; private set; }
 
 		public bool IsRenamingItem { get; set; }
+		public bool IsRenameRestartPending { get; protected set; }
 		public bool LockPreviewPaneContent { get; set; }
 
 		protected static TimeSpan RenameDoubleClickGuardDuration
@@ -256,7 +259,7 @@ namespace Files.App.Views.Layouts
 				{
 					var folderSettings = FolderSettings
 						?? throw new InvalidOperationException("The layout does not have folder settings.");
-					var orderedItems = SortingHelper.OrderFileList(currentItems, folderSettings.DirectorySortOption, folderSettings.DirectorySortDirection, folderSettings.SortDirectoriesAlongsideFiles, folderSettings.SortFilesFirst).ToList();
+					var orderedItems = SortingHelper.OrderFileList(currentItems, folderSettings.DirectorySortOption, folderSettings.DirectorySortDirection, folderSettings.SortDirectoriesAlongsideFiles, folderSettings.SortFilesFirst, folderSettings.DirectorySortPropertyId).ToList();
 					selectedItems = orderedItems;
 					currentItems = orderedItems;
 					isSelectedItemsSorted = true;
@@ -461,6 +464,10 @@ namespace Files.App.Views.Layouts
 					?? throw new InvalidOperationException("The shell page does not have a working directory.");
 				var layoutType = folderSettings.GetLayoutType(workingDirectory);
 
+				// Columns layout is not supported for search results
+				if (navigationArguments?.IsSearchResultPage is true && layoutType == typeof(ColumnsLayoutPage))
+					layoutType = typeof(DetailsLayoutPage);
+
 				if (layoutType != parentShellPage.CurrentPageType)
 				{
 					var args = navigationArguments
@@ -473,7 +480,7 @@ namespace Files.App.Views.Layouts
 						IsSearchResultPage = args.IsSearchResultPage,
 						SearchPathParam = args.SearchPathParam,
 						SearchQuery = args.SearchQuery,
-						IsLayoutSwitch = true,
+						IsLayoutSwitch = !isTabListEmpty,
 						AssociatedTabInstance = parentShellPage
 					});
 
@@ -544,6 +551,9 @@ namespace Files.App.Views.Layouts
 				var navigationPath = args.NavPathParam;
 				var previousDir = shellViewModel.WorkingDirectory;
 				await shellViewModel.SetWorkingDirectoryAsync(navigationPath);
+
+				// Read ahead so the sort and group menus can offer the columns of the folder
+				_ = ShellPropertyCatalog.GetAsync();
 				if (isDisposed || navigationArguments != args)
 					return;
 
@@ -573,9 +583,23 @@ namespace Files.App.Views.Layouts
 					folderSettings.DirectoryGroupOption = GroupOption.None;
 
 				if (!args.IsLayoutSwitch || previousDir != workingDir)
-					shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
+				{
+					if (this is ColumnsLayoutPage)
+					{
+						isTabListEmpty = true;
+						shellViewModel.CancelLoadAndClearFiles();
+					}
+					else
+					{
+						isTabListEmpty = false;
+						shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
+					}
+				}
 				else
+				{
+					isTabListEmpty = false;
 					parentShellPage.ToolbarViewModel.CanGoForward = false;
+				}
 			}
 			else
 			{
@@ -601,10 +625,11 @@ namespace Files.App.Views.Layouts
 				parentShellPage.InstanceViewModel.IsPageTypeReleaseNotes = false;
 				parentShellPage.InstanceViewModel.IsPageTypeSettings = false;
 
+				var displayName = App.LibraryManager.TryGetLibrary(searchPath, out var lib) ? lib.Text : searchPath;
+				await parentShellPage.UpdatePathUIToWorkingDirectoryAsync(null, string.Format(Strings.SearchPagePathBoxOverrideText.GetLocalizedResource(), args.SearchQuery, displayName));
+
 				if (!args.IsLayoutSwitch)
 				{
-					var displayName = App.LibraryManager.TryGetLibrary(searchPath, out var lib) ? lib.Text : searchPath;
-					await parentShellPage.UpdatePathUIToWorkingDirectoryAsync(null, string.Format(Strings.SearchPagePathBoxOverrideText.GetLocalizedResource(), args.SearchQuery, displayName));
 					var searchInstance = new Utils.Storage.FolderSearch
 					{
 						Query = args.SearchQuery,
@@ -1031,7 +1056,7 @@ namespace Files.App.Views.Layouts
 			var isSizeKnown = !items.Any(item => string.IsNullOrEmpty(item.FileSize));
 			if (isSizeKnown)
 			{
-				decimal size = items.Sum(item => item.FileSizeBytes);
+				decimal size = items.Sum(item => (decimal)item.FileSizeBytes);
 				SelectedItemsPropertiesViewModel.ItemSizeBytes = size;
 				SelectedItemsPropertiesViewModel.ItemSize = size.ToSizeString();
 			}
@@ -1068,7 +1093,7 @@ namespace Files.App.Views.Layouts
 
 				var itemList = e.Items.OfType<ListedItem>().ToList();
 				var firstItem = itemList.FirstOrDefault();
-				var sortedItems = SortingHelper.OrderFileList(itemList, folderSettings.DirectorySortOption, folderSettings.DirectorySortDirection, folderSettings.SortDirectoriesAlongsideFiles, folderSettings.SortFilesFirst).ToList();
+				var sortedItems = SortingHelper.OrderFileList(itemList, folderSettings.DirectorySortOption, folderSettings.DirectorySortDirection, folderSettings.SortDirectoriesAlongsideFiles, folderSettings.SortFilesFirst, folderSettings.DirectorySortPropertyId).ToList();
 				var orderedItems = sortedItems.SkipWhile(x => x != firstItem).Concat(sortedItems.TakeWhile(x => x != firstItem)).ToList();
 
 				var shellItemList = SafetyExtensions.IgnoreExceptions(() => orderedItems.Select(item => new ShellItem(item.IsRecycleBinItem
@@ -1376,30 +1401,36 @@ namespace Files.App.Views.Layouts
 			scrollSettleTimer.Start();
 		}
 
+		private static class RowInputHandlers
+		{
+			// Marks containers whose input handlers are attached, on the row itself so it survives wrapper recreation
+			public static readonly DependencyProperty AreAttachedProperty =
+				DependencyProperty.RegisterAttached("AreAttached", typeof(bool), typeof(RowInputHandlers), new PropertyMetadata(false));
+		}
+
 		private void RefreshContainer(SelectorItem container, bool inRecycleQueue)
 		{
 			container.Loaded -= FileListItem_Loaded;
-			container.PointerPressed -= FileListItem_PointerPressed;
-			container.PointerEntered -= FileListItem_PointerEntered;
-			container.PointerExited -= FileListItem_PointerExited;
-			container.Tapped -= FileListItem_Tapped;
-			container.DoubleTapped -= FileListItem_DoubleTapped;
-			container.RightTapped -= FileListItem_RightTapped;
 
 			if (inRecycleQueue)
 			{
 				UninitializeDrag(container);
+				return;
 			}
-			else
-			{
-				container.Loaded += FileListItem_Loaded;
-				container.PointerPressed += FileListItem_PointerPressed;
-				container.PointerEntered += FileListItem_PointerEntered;
-				container.PointerExited += FileListItem_PointerExited;
-				container.Tapped += FileListItem_Tapped;
-				container.DoubleTapped += FileListItem_DoubleTapped;
-				container.RightTapped += FileListItem_RightTapped;
-			}
+
+			container.Loaded += FileListItem_Loaded;
+
+			// Recycled containers are out of view and get no input, so these stay attached for the container's lifetime
+			if ((bool)container.GetValue(RowInputHandlers.AreAttachedProperty))
+				return;
+
+			container.SetValue(RowInputHandlers.AreAttachedProperty, true);
+			container.PointerPressed += FileListItem_PointerPressed;
+			container.PointerEntered += FileListItem_PointerEntered;
+			container.PointerExited += FileListItem_PointerExited;
+			container.Tapped += FileListItem_Tapped;
+			container.DoubleTapped += FileListItem_DoubleTapped;
+			container.RightTapped += FileListItem_RightTapped;
 		}
 
 		private void RefreshItem(SelectorItem container, object item, bool inRecycleQueue, ContainerContentChangingEventArgs args)

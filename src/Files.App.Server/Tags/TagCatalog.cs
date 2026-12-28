@@ -10,8 +10,8 @@ internal static class TagCatalog
 	private static readonly FileTagRegistryStore database = new();
 	private static readonly RegistryChangeMonitor monitor = new(Registry.CurrentUser,
 		@$"Software\Files Community\{Windows.ApplicationModel.Package.Current.Id.Name}\v1\FileTags");
-	internal static readonly CachedTask<IReadOnlyList<TaggedFileInfo>> Items = new(() => Task.FromResult<IReadOnlyList<TaggedFileInfo>>(
-		database.GetAll(ignoreAccessErrors: true).Select(item => new TaggedFileInfo(item)).ToList().AsReadOnly()), TimeSpan.FromMinutes(5), monitor.HasChanged);
+	internal static readonly CachedTask<TaggedFileInfo[]> Items = new(() => Task.FromResult(
+		database.GetAll(ignoreAccessErrors: true).Select(item => new TaggedFileInfo { Path = item.FilePath, Tags = string.Join(',', item.Tags), FileId = item.Frn ?? 0 }).ToArray()), TimeSpan.FromMinutes(5), monitor.HasChanged);
 	private static readonly CachedTask<bool> maintenance = new(() => Task.Run(() =>
 	{
 		Reconcile();

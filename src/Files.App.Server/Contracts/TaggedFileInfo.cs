@@ -3,16 +3,12 @@
 
 namespace Files.App.Server;
 
-public sealed partial class TaggedFileInfo
+// A struct, so the entire list crosses the ABI in one array.
+public struct TaggedFileInfo
 {
-	public string Path { get; }
-	public ulong? FileId { get; }
-	public string[] Tags { get; }
-
-	internal TaggedFileInfo(TaggedFile item)
-	{
-		Path = item.FilePath;
-		FileId = item.Frn;
-		Tags = item.Tags;
-	}
+	public string Path;
+	// The tags are separated by commas
+	public string Tags;
+	// Zero when the file has no id
+	public ulong FileId;
 }

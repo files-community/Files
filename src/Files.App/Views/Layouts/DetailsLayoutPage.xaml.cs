@@ -4,6 +4,8 @@
 using CommunityToolkit.WinUI;
 using Files.App.Controls;
 using Files.App.UserControls.Selection;
+using Files.App.ViewModels.Settings;
+using Files.App.Views.Settings;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -67,6 +69,7 @@ namespace Files.App.Views.Layouts
 		private ColumnDefinition[] _fixedHeaderColumnDefinitions = [];
 		private Dictionary<string, int>? _headerColumnIndices;
 		private readonly Dictionary<string, ColumnHeader> _columnHeaders = [];
+		private IReadOnlyDictionary<string, ShellPropertyColumnInfo>? _shellPropertyCatalog;
 
 		private const double ColumnReorderDragThreshold = 6;
 		private const double ColumnReorderTouchDragThreshold = 16;
@@ -123,17 +126,31 @@ namespace Files.App.Views.Layouts
 			HeaderGrid.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(HeaderGrid_ReorderPointerReleased), true);
 			HeaderGrid.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(HeaderGrid_ReorderPointerCaptureLost), true);
 			HeaderGrid.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(HeaderGrid_ReorderKeyDown), true);
+			FileList.ContainerContentChanging += FileList_ShellPropertyContainerContentChanging;
+			_ = LoadShellPropertyCatalogAsync();
 			var selectionRectangle = RectangleSelection.Create(FileList, SelectionRectangle, FileList_SelectionChanged);
 			selectionRectangle.SelectionStarted += SelectionRectangle_SelectionStarted;
 			selectionRectangle.SelectionEnded += SelectionRectangle_SelectionEnded;
 
 			UpdateSortOptionsCommand = new RelayCommand<string>(x =>
 			{
-				if (_suppressHeaderSort || !Enum.TryParse<SortOption>(x, out var val))
+				if (_suppressHeaderSort || string.IsNullOrEmpty(x))
 					return;
 				var folderSettings = FolderSettings
 					?? throw new InvalidOperationException("The details layout does not have folder settings.");
-				if (folderSettings.DirectorySortOption == val)
+				if (!Enum.TryParse<SortOption>(x, out var val) || val == SortOption.Property)
+				{
+					if (folderSettings.DirectorySortOption == SortOption.Property && folderSettings.DirectorySortPropertyId == x)
+					{
+						folderSettings.DirectorySortDirection = (SortDirection)(((int)folderSettings.DirectorySortDirection + 1) % 2);
+					}
+					else
+					{
+						folderSettings.SetSortProperty(x);
+						folderSettings.DirectorySortDirection = SortDirection.Ascending;
+					}
+				}
+				else if (folderSettings.DirectorySortOption == val)
 				{
 					folderSettings.DirectorySortDirection = (SortDirection)(((int)folderSettings.DirectorySortDirection + 1) % 2);
 				}
@@ -152,13 +169,25 @@ namespace Files.App.Views.Layouts
 
 		protected override void ItemManipulationModel_ScrollIntoViewInvoked(object? sender, ListedItem e)
 		{
-			FileList.ScrollIntoView(e);
-			ContentScroller?.ChangeView(null, FileList.Items.IndexOf(e) * RowHeight, null, true); // Scroll to index * item height
+			ScrollToTop(e);
+		}
+
+		// The row is loaded first, since the position of rows that aren't loaded is only estimated, and is then moved to the top
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
+		private void ScrollToTop(ListedItem item)
+		{
+			FileList.ScrollIntoView(item);
+			FileList.UpdateLayout();
+			if (FileList.ContainerFromItem(item) is not ListViewItem container)
+				return;
+
+			container.StartBringIntoView(new() { VerticalAlignmentRatio = 0, AnimationDesired = false });
 		}
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
 		{
 			ContentScroller?.ChangeView(null, 0, null, true);
+			ResetKeyboardFocusPosition();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
@@ -166,8 +195,7 @@ namespace Files.App.Views.Layouts
 		{
 			if (SelectedItems?.Any() ?? false)
 			{
-				FileList.ScrollIntoView(SelectedItems.Last());
-				ContentScroller?.ChangeView(null, FileList.Items.IndexOf(SelectedItems.Last()) * RowHeight, null, false);
+				ScrollToTop(SelectedItems.Last());
 				(FileList.ContainerFromItem(SelectedItems.Last()) as ListViewItem)?.Focus(FocusState.Keyboard);
 			}
 		}
@@ -215,12 +243,12 @@ namespace Files.App.Views.Layouts
 				ApplyHeaderColumnOrder();
 			}
 
+			_ = ShellFolderColumns.GetAsync(shellViewModel.WorkingDirectory);
 			shellViewModel.EnabledGitProperties = GetEnabledGitProperties(ColumnsViewModel);
 
 			folderSettings.LayoutModeChangeRequested += FolderSettings_LayoutModeChangeRequested;
 			folderSettings.SortDirectionPreferenceUpdated += FolderSettings_SortDirectionPreferenceUpdated;
 			folderSettings.SortOptionPreferenceUpdated += FolderSettings_SortOptionPreferenceUpdated;
-			folderSettings.PropertyChanged += FolderSettings_PropertyChanged;
 			shellViewModel.PageTypeUpdated += FilesystemViewModel_PageTypeUpdated;
 			shellViewModel.ItemLoadStatusChanged += ShellViewModel_ItemLoadStatusChanged;
 			UserSettingsService.LayoutSettingsService.PropertyChanged += LayoutSettingsService_PropertyChanged;
@@ -243,20 +271,6 @@ namespace Files.App.Views.Layouts
 			SetItemContainerStyle();
 		}
 
-		private void FolderSettings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-		{
-			if (e.PropertyName is nameof(LayoutPreferencesManager.ColumnsViewModel) &&
-				FolderSettings?.ColumnsViewModel is { } columns &&
-				!ReferenceEquals(columns, ColumnsViewModel))
-			{
-				ColumnsViewModel.Columns = columns.Columns;
-				ColumnsViewModel.ColumnOrder = columns.ColumnOrder;
-				ApplyHeaderColumnOrder();
-				if (ParentShellPageInstance?.ShellViewModel is { } shellViewModel)
-					shellViewModel.EnabledGitProperties = GetEnabledGitProperties(ColumnsViewModel);
-			}
-		}
-
 		protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
 		{
 			base.OnNavigatingFrom(e);
@@ -265,7 +279,6 @@ namespace Files.App.Views.Layouts
 			folderSettings.LayoutModeChangeRequested -= FolderSettings_LayoutModeChangeRequested;
 			folderSettings.SortDirectionPreferenceUpdated -= FolderSettings_SortDirectionPreferenceUpdated;
 			folderSettings.SortOptionPreferenceUpdated -= FolderSettings_SortOptionPreferenceUpdated;
-			folderSettings.PropertyChanged -= FolderSettings_PropertyChanged;
 			var shellViewModel = ParentShellPageInstance.GetRequiredShellViewModel();
 			shellViewModel.PageTypeUpdated -= FilesystemViewModel_PageTypeUpdated;
 			shellViewModel.ItemLoadStatusChanged -= ShellViewModel_ItemLoadStatusChanged;
@@ -282,7 +295,6 @@ namespace Files.App.Views.Layouts
 				folderSettings.LayoutModeChangeRequested -= FolderSettings_LayoutModeChangeRequested;
 				folderSettings.SortDirectionPreferenceUpdated -= FolderSettings_SortDirectionPreferenceUpdated;
 				folderSettings.SortOptionPreferenceUpdated -= FolderSettings_SortOptionPreferenceUpdated;
-				folderSettings.PropertyChanged -= FolderSettings_PropertyChanged;
 			}
 			if (ParentShellPageInstance?.ShellViewModel is { } shellViewModel)
 			{
@@ -349,6 +361,7 @@ namespace Files.App.Views.Layouts
 		/// <summary>
 		/// Sets the item size and spacing
 		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
 		private void SetItemContainerStyle()
 		{
 			var size = UserSettingsService.LayoutSettingsService.DetailsViewSize;
@@ -358,6 +371,15 @@ namespace Files.App.Views.Layouts
 				FileList.ItemContainerStyle = size == DetailsViewSizeKind.Compact ? RegularItemContainerStyle : CompactItemContainerStyle;
 				FileList.ItemContainerStyle = size == DetailsViewSizeKind.Compact ? CompactItemContainerStyle : RegularItemContainerStyle;
 				itemContainerSize = size;
+
+				if (FileList.ItemsPanelRoot is { } panel)
+				{
+					foreach (var child in panel.Children)
+					{
+						if (child is SelectorItem { ContentTemplateRoot: not null } container)
+							SetSelectionCheckboxSize(GetSelectionCheckbox(container), size == DetailsViewSizeKind.Compact);
+					}
+				}
 			}
 
 			// Set the width of the icon column. The value is increased by 4px to account for icon overlays.
@@ -367,6 +389,7 @@ namespace Files.App.Views.Layouts
 			// left offset to stay aligned with row checkboxes.
 			var leftOffset = UserSettingsService.LayoutSettingsService.DetailsViewSize == DetailsViewSizeKind.Compact ? -4 : 0;
 			SelectAllCheckbox.Margin = new Thickness(leftOffset, 14, 0, 0);
+			SetSelectionCheckboxSize(SelectAllCheckbox, UserSettingsService.LayoutSettingsService.DetailsViewSize == DetailsViewSizeKind.Compact);
 		}
 
 		private void FileList_LayoutUpdated(object? sender, object e)
@@ -393,7 +416,9 @@ namespace Files.App.Views.Layouts
 
 			foreach (var (id, columnHeader) in _columnHeaders)
 			{
-				var isSorted = DetailsLayoutColumnDefinitions.Get(id)?.SortOption == folderSettings.DirectorySortOption;
+				var isSorted = folderSettings.DirectorySortOption == SortOption.Property
+					? folderSettings.DirectorySortPropertyId == id
+					: DetailsLayoutColumnDefinitions.Get(id)?.SortOption == folderSettings.DirectorySortOption;
 
 				columnHeader.Header.ColumnSortOption = isSorted ? folderSettings.DirectorySortDirection : null;
 			}
@@ -479,6 +504,9 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		protected override bool IsRenameTextBoxCompact
+			=> UserSettingsService.LayoutSettingsService.DetailsViewSize == DetailsViewSizeKind.Compact;
+
 		override public void StartRenameItem()
 		{
 			StartRenameItem("ItemNameTextBox");
@@ -500,7 +528,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		protected override void EndRename(TextBox textBox)
 		{
-			ListViewItem? listViewItem = FileList.ContainerFromItem(RenamingItem) as ListViewItem;
+			ListViewItem? listViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as ListViewItem;
 
 			if (textBox is null || listViewItem is null)
 			{
@@ -616,12 +644,18 @@ namespace Files.App.Views.Layouts
 					}
 				}
 			}
+			else if (e.Key == VirtualKey.End && !e.KeyStatus.IsMenuKeyDown && !isHeaderFocused && !isFooterFocused)
+			{
+				// The list doesn't always scroll to the last item when it isn't loaded yet
+				ContentScroller?.ChangeView(null, ContentScroller.ScrollableHeight, null, true);
+			}
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		protected override bool CanGetItemFromElement(object element)
 			=> element is ListViewItem;
 
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		private async Task ReloadItemIconsAsync()
 		{
 			if (ParentShellPageInstance is not { } parentShellPage)
@@ -631,14 +665,21 @@ namespace Files.App.Views.Layouts
 			shellViewModel.CancelExtendedPropertiesLoading();
 			var filesAndFolders = shellViewModel.FilesAndFolders.ToList();
 
-			await Task.WhenAll(filesAndFolders.Select(listedItem =>
-			{
+			foreach (var listedItem in filesAndFolders)
 				listedItem.ItemPropertiesInitialized = false;
-				if (FileList.ContainerFromItem(listedItem) is not null)
-					return shellViewModel.LoadExtendedItemPropertiesAsync(listedItem);
-				else
-					return Task.CompletedTask;
-			}));
+
+			// Rows that aren't realized load when they're realized
+			var realizedItems = new List<ListedItem>();
+			if (FileList.ItemsPanelRoot is { } panel)
+			{
+				foreach (var child in panel.Children)
+				{
+					if (child is ListViewItem { Content: ListedItem item })
+						realizedItems.Add(item);
+				}
+			}
+
+			await Task.WhenAll(realizedItems.Select(shellViewModel.LoadExtendedItemPropertiesAsync));
 
 			if (shellViewModel.EnabledGitProperties is not GitProperties.None)
 			{
@@ -656,6 +697,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
 		[DynamicWindowsRuntimeCast(typeof(Rectangle))]
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		private async void FileList_ItemTapped(object sender, TappedRoutedEventArgs e)
 		{
@@ -690,7 +732,8 @@ namespace Files.App.Views.Layouts
 			(
 				ctrlPressed ||
 				shiftPressed ||
-				clickedItem is Microsoft.UI.Xaml.Shapes.Rectangle
+				clickedItem is Microsoft.UI.Xaml.Shapes.Rectangle ||
+				clickedItem?.FindAscendantOrSelf<CheckBox>() is not null
 			)
 			{
 				e.Handled = true;
@@ -767,7 +810,7 @@ namespace Files.App.Views.Layouts
 			else if (item != null && item.PrimaryItemAttribute == StorageItemTypes.Folder && !UserSettingsService.FoldersSettingsService.OpenFoldersWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType))
 				await OpenItem(item);
 			else if (item == null && UserSettingsService.FoldersSettingsService.DoubleClickToGoUp)
-				await Commands.NavigateUp.ExecuteAsync();
+				ParentShellPageInstance?.Up_Click();
 
 			ResetRenameDoubleClick();
 		}
@@ -866,15 +909,12 @@ namespace Files.App.Views.Layouts
 		}
 
 		public void AutoFitColumns()
-			=> AutoFitColumns(true);
-
-		private void AutoFitColumns(bool save)
 		{
 			if (!FileList.Items.Any())
 				return;
 
 			foreach (var columnId in ColumnsViewModel.AllColumnIds.Where(id => ColumnsViewModel.GetColumn(id).Visibility == Visibility.Visible).ToArray())
-				ResizeColumnToFit(columnId, save);
+				ResizeColumnToFit(columnId, false);
 		}
 
 		private void AutoFitColumnsIfEnabled()
@@ -885,7 +925,7 @@ namespace Files.App.Views.Layouts
 			// Trailing debounce so bursts of item adds and extended-property updates during a folder load collapse into one resize.
 			_autoFitColumnsTimer ??= DispatcherQueue.CreateTimer();
 			_autoFitColumnsTimer.Debounce(
-				() => AutoFitColumns(false),
+				AutoFitColumns,
 				TimeSpan.FromMilliseconds(250));
 		}
 
@@ -898,6 +938,9 @@ namespace Files.App.Views.Layouts
 		private void FileListItems_VectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs e)
 		{
 			AutoFitColumnsIfEnabled();
+
+			// The number of items can change while the selection stays the same
+			UpdateSelectAllCheckboxState();
 		}
 
 		protected override async Task CommitRenameAsync(TextBox textBox)
@@ -906,7 +949,7 @@ namespace Files.App.Views.Layouts
 			AutoFitColumnsIfEnabled();
 		}
 
-		private void ResizeColumnToFit(string columnId, bool save = true)
+		private void ResizeColumnToFit(string columnId, bool saveToFolderSettings = true)
 		{
 			if (!FileList.Items.Any())
 				return;
@@ -918,7 +961,7 @@ namespace Files.App.Views.Layouts
 				DetailsLayoutColumnIds.Tag => FileList.Items.Cast<ListedItem>().Select(x => x.FileTagsUI?.Sum(x => x?.Name?.Length ?? 0) ?? 0).Max(),
 				DetailsLayoutColumnIds.Size => FileList.Items.Cast<ListedItem>().Select(x => x.FileSize?.Length ?? 0).Max(),
 				DetailsLayoutColumnIds.GitStatus or DetailsLayoutColumnIds.Status => 0, // these columns only show icons
-				_ => FileList.Items.Cast<ListedItem>().Select(x => DetailsLayoutColumnDefinitions.Get(columnId)?.GetText?.Invoke(x)?.Length ?? 0).Max(),
+				_ => FileList.Items.Cast<ListedItem>().Select(x => ColumnValueHelper.GetText(x, columnId)?.Length ?? 0).Max(),
 			};
 
 			// if called programmatically, the column could be hidden
@@ -941,7 +984,7 @@ namespace Files.App.Views.Layouts
 				column.UserLength = new GridLength(maxFitLength, GridUnitType.Pixel);
 			}
 
-			if (!save)
+			if (!saveToFolderSettings)
 				return;
 
 			var folderSettings = FolderSettings
@@ -1030,6 +1073,12 @@ namespace Files.App.Views.Layouts
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
 			const double OffsetCorrection = 88; // HeaderGrid (40) + ListViewHeaderItem (44 + 4 margin)
 
+			if (FileList.ItemsPanelRoot is { } itemsPanel)
+			{
+				itemsPanel.BringIntoViewRequested -= ItemsPanel_BringIntoViewRequested;
+				itemsPanel.BringIntoViewRequested += ItemsPanel_BringIntoViewRequested;
+			}
+
 			RootGridZoom.ViewChangeStarted += (_, args) =>
 			{
 				if (args.IsSourceZoomedInView || ContentScroller is not { } scroller)
@@ -1041,6 +1090,23 @@ namespace Files.App.Views.Layouts
 				}
 				scroller.ViewChanged += OnZoomScrolled;
 			};
+		}
+
+		// Keeps a row that is brought into view from ending up under the sticky header
+		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
+		private void ItemsPanel_BringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+		{
+			var headerHeight = HeaderGrid.ActualHeight;
+			var targetRect = args.TargetRect;
+
+			// A row is as wide as the list, so the list isn't scrolled sideways for it
+			if (args.TargetElement is ListViewItem row && ContentScroller is not null)
+			{
+				targetRect.X = -row.TransformToVisual(ContentScroller).TransformPoint(default).X;
+				targetRect.Width = 0;
+			}
+
+			args.TargetRect = new Rect(targetRect.X, targetRect.Y - headerHeight, targetRect.Width, targetRect.Height + headerHeight);
 		}
 
 		private void IconColumn_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -1191,7 +1257,14 @@ namespace Files.App.Views.Layouts
 
 		private string GetColumnDisplayName(string id)
 		{
-			return DetailsLayoutColumnDefinitions.GetHeader(id);
+			return DetailsLayoutColumnDefaults.GetDisplayName(id, _shellPropertyCatalog);
+		}
+
+		private async Task LoadShellPropertyCatalogAsync()
+		{
+			_shellPropertyCatalog = await ShellPropertyCatalog.GetAsync();
+			foreach (var (id, columnHeader) in _columnHeaders)
+				columnHeader.Header.Header = GetColumnDisplayName(id);
 		}
 
 		private void SetColumnVisibility(string id, bool isVisible)
@@ -1199,9 +1272,35 @@ namespace Files.App.Views.Layouts
 			if (isVisible == ColumnsViewModel.IsColumnVisible(id))
 				return;
 
-			ColumnsViewModel.SetColumnVisibility(id, isVisible);
+			var width = _shellPropertyCatalog is not null && _shellPropertyCatalog.TryGetValue(id, out var info) ? info.DefaultWidth : 150;
+			ColumnsViewModel.SetColumnVisibility(id, isVisible, width);
+			if (isVisible)
+				LoadShellPropertiesForRealizedItems();
+
 			SaveColumnVisibility();
 		}
+
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		private void LoadShellPropertiesForRealizedItems()
+		{
+			if (FileList.ItemsPanelRoot is not { } panel)
+				return;
+
+			foreach (var child in panel.Children)
+			{
+				if (child is SelectorItem container && FileList.ItemFromContainer(container) is ListedItem item)
+					_ = LoadShellPropertiesAsync(item);
+			}
+		}
+
+		private void FileList_ShellPropertyContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+		{
+			if (!args.InRecycleQueue && args.Item is ListedItem item)
+				_ = LoadShellPropertiesAsync(item);
+		}
+
+		private Task LoadShellPropertiesAsync(ListedItem item)
+			=> ShellPropertyValueLoader.LoadAsync(item, ColumnsViewModel.PropertyColumnIds);
 
 		private sealed class ColumnHeader(ColumnDefinition column, ColumnDefinition divider, DataGridHeader header, Files.App.Controls.GridSplitter splitter, Action layoutChanged)
 		{
@@ -1273,17 +1372,47 @@ namespace Files.App.Views.Layouts
 			for (var index = items.IndexOf(ColumnTogglesEndSeparator) - 1; index >= startIndex; index--)
 				items.RemoveAt(index);
 
-			foreach (var id in ColumnsViewModel.GetMenuColumnIds())
+			foreach (var id in ColumnsViewModel.GetMenuColumnIds(LayoutSortGroupOptions.GetLocationColumnIds(ParentShellPageInstance?.ShellViewModel)))
+				items.Insert(startIndex++, CreateColumnMenuItem(id));
+		}
+
+		private ToggleMenuFlyoutItem CreateColumnMenuItem(string id)
+		{
+			var item = new ToggleMenuFlyoutItem
 			{
-				var item = new ToggleMenuFlyoutItem
-				{
-					Text = GetColumnDisplayName(id),
-					Tag = id,
-					IsChecked = ColumnsViewModel.IsColumnVisible(id),
-				};
-				item.Click += ColumnMenuItem_Click;
-				items.Insert(startIndex++, item);
-			}
+				Text = GetColumnDisplayName(id),
+				Tag = id,
+				IsChecked = ColumnsViewModel.IsColumnVisible(id),
+			};
+			item.Click += ColumnMenuItem_Click;
+			return item;
+		}
+
+		private async void MoreColumns_Click(object sender, RoutedEventArgs e)
+		{
+			await CustomizeColumnsAsync();
+		}
+
+		/// <summary>
+		/// Opens the window that chooses the shown columns.
+		/// </summary>
+		public async Task CustomizeColumnsAsync()
+		{
+			var folderSettings = FolderSettings
+				?? throw new InvalidOperationException("The details layout does not have folder settings.");
+			var viewModel = await ColumnCustomizationViewModel.CreateForFolderAsync(ColumnsViewModel, folderSettings, ParentShellPageInstance.GetRequiredShellViewModel().WorkingDirectory, GetColumnDisplayName);
+			viewModel.Saved += (_, result) =>
+			{
+				if (!IsLoaded)
+					return;
+
+				if (viewModel.ApplyToFolder(result))
+					LoadShellPropertiesForRealizedItems();
+
+				SaveColumnVisibility();
+			};
+
+			ColumnCustomizationWindow.Show(viewModel);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ToggleMenuFlyoutItem))]
@@ -1559,24 +1688,57 @@ namespace Files.App.Views.Layouts
 			FileList.Focus(FocusState.Programmatic);
 		}
 
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
 		{
 			var selectionCheckbox = GetSelectionCheckbox(args.ItemContainer);
+			if (selectionCheckbox is not null)
+			{
+				selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
+				selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
+				selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
+				selectionCheckbox.Checked -= ItemSelected_Checked;
+				selectionCheckbox.Unchecked -= ItemSelected_Unchecked;
+			}
 
-			selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
-			selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
-			selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
-			selectionCheckbox.Checked -= ItemSelected_Checked;
-			selectionCheckbox.Unchecked -= ItemSelected_Unchecked;
+			args.ItemContainer.PointerEntered -= Container_PointerEntered_LoadSelectionCheckbox;
 
 			base.FileList_ContainerContentChanging(sender, args);
 			if (args.InRecycleQueue)
 				return;
 
-			SetCheckboxSelectionState(args.Item, args.ItemContainer as ListViewItem);
+			// Unselected rows realize their checkbox when the pointer first enters them, so realizing rows does no checkbox work
+			if (ApplyCheckboxSelectionState(args.ItemContainer, selectionCheckbox, FileList.SelectedItems.Contains(args.Item)) is null)
+				args.ItemContainer.PointerEntered += Container_PointerEntered_LoadSelectionCheckbox;
+		}
 
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		private void Container_PointerEntered_LoadSelectionCheckbox(object sender, PointerRoutedEventArgs e)
+		{
+			if (sender is not SelectorItem container)
+				return;
+
+			container.PointerEntered -= Container_PointerEntered_LoadSelectionCheckbox;
+			if (LoadSelectionCheckbox(container) is { } selectionCheckbox)
+				ApplyCheckboxSelectionState(container, selectionCheckbox, container.IsSelected);
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		private CheckBox? LoadSelectionCheckbox(SelectorItem container)
+		{
+			var root = container.ContentTemplateRoot;
+			if ((root as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
+
+			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
+			return checkbox;
+		}
+
+		private void HookSelectionCheckbox(CheckBox selectionCheckbox)
+		{
+			selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
+			selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
+			selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
 			selectionCheckbox.PointerEntered += SelectionCheckbox_PointerEntered;
 			selectionCheckbox.PointerExited += SelectionCheckbox_PointerExited;
 			selectionCheckbox.PointerCanceled += SelectionCheckbox_PointerCanceled;
@@ -1586,38 +1748,49 @@ namespace Files.App.Views.Layouts
 
 		// The template-root identity check invalidates the cache when a container is re-templated
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		private CheckBox GetSelectionCheckbox(SelectorItem container)
+		private CheckBox? GetSelectionCheckbox(SelectorItem container)
 		{
 			var root = container.ContentTemplateRoot;
 			if (selectionCheckboxCache.TryGetValue(container, out var cached) && ReferenceEquals(cached.Item1, root))
 				return cached.Item2;
 
-			var checkbox = (CheckBox)container.FindDescendant("SelectionCheckbox")!;
+			if (container.FindDescendant("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
+
 			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
 			return checkbox;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		private void SetCheckboxSelectionState(object item, ListViewItem? lviContainer = null)
 		{
 			var container = lviContainer ?? FileList.ContainerFromItem(item) as ListViewItem;
 			if (container is not null)
+				ApplyCheckboxSelectionState(container, GetSelectionCheckbox(container), FileList.SelectedItems.Contains(item));
+		}
+
+		private CheckBox? ApplyCheckboxSelectionState(SelectorItem container, CheckBox? checkbox, bool isSelected)
+		{
+			// Selected items show their checkbox right away
+			if (checkbox is null && isSelected)
+				checkbox = LoadSelectionCheckbox(container);
+
+			if (checkbox is not null)
 			{
-				var checkbox = container.FindDescendant("SelectionCheckbox") as CheckBox;
-				if (checkbox is not null)
-				{
-					// Temporarily disable events to avoid selecting wrong items
-					checkbox.Checked -= ItemSelected_Checked;
-					checkbox.Unchecked -= ItemSelected_Unchecked;
+				// Temporarily disable events to avoid selecting wrong items
+				checkbox.Checked -= ItemSelected_Checked;
+				checkbox.Unchecked -= ItemSelected_Unchecked;
 
-					checkbox.IsChecked = FileList.SelectedItems.Contains(item);
+				checkbox.IsChecked = isSelected;
 
-					checkbox.Checked += ItemSelected_Checked;
-					checkbox.Unchecked += ItemSelected_Unchecked;
-				}
-				UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
+				checkbox.Checked += ItemSelected_Checked;
+				checkbox.Unchecked += ItemSelected_Unchecked;
+				HookSelectionCheckbox(checkbox);
+				SetSelectionCheckboxSize(checkbox, UserSettingsService.LayoutSettingsService.DetailsViewSize == DetailsViewSizeKind.Compact);
 			}
+
+			UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
+			return checkbox;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
@@ -1731,21 +1904,8 @@ namespace Files.App.Views.Layouts
 			if (sender is not FrameworkElement { DataContext: ListedItem item })
 				return;
 
-			item.IsCalculatingSize = true;
-			var sizeProvider = Ioc.Default.GetRequiredService<Services.SizeProvider.ISizeProvider>();
-			var updateTask = Task.Run(() => sizeProvider.UpdateAsync(item.ItemPath!, default));
-
-			try
-			{
-				if (await Task.WhenAny(updateTask, Task.Delay(300)) != updateTask)
-					item.ShowCalculatingText = true;
-				await updateTask;
-			}
-			finally
-			{
-				item.ShowCalculatingText = false;
-				item.IsCalculatingSize = false;
-			}
+			if (ParentShellPageInstance?.ShellViewModel is { } viewModel)
+				await viewModel.CalculateFolderSizeAsync(item);
 		}
 
 		private void FileList_LosingFocus(UIElement sender, LosingFocusEventArgs args)

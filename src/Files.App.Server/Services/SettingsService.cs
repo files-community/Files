@@ -11,7 +11,14 @@ public sealed partial class SettingsService
 
 	public static SettingsValue[] GetSettings(string fileName) => SettingsStore.Get(fileName).ReadValues();
 
+	// Returns the reason the settings file can't be read, or an empty string when it was read
+	public static string GetSettingsReadError(string fileName) => SettingsStore.Get(fileName).GetReadError();
+
+	public static bool ResetSettings(string fileName) => SettingsStore.Get(fileName).Reset();
+
 	public static bool SetSetting(string fileName, string key, [ReadOnlyArray] SettingsValue[] value) => SettingsStore.Get(fileName).Set(key, value, false);
+
+	public static bool AddDefaultSettings(string fileName, [ReadOnlyArray] SettingsValue[] values) => SettingsStore.Get(fileName).AddDefaults(values);
 
 	public static bool RemoveSetting(string fileName, string key) => SettingsStore.Get(fileName).Set(key, [], true);
 

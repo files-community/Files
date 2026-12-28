@@ -1,4 +1,4 @@
-// Copyright (c) Files Community
+﻿// Copyright (c) Files Community
 // Licensed under the MIT License.
 
 using Files.App.ViewModels.Properties;
@@ -34,6 +34,13 @@ namespace Files.App.Utils
 		public byte[]? PreloadedIconData { get; set; }
 
 		public bool NeedsDelayedThumbnailLoad { get; set; }
+
+		private IReadOnlyDictionary<string, ShellPropertyValue>? _ShellPropertyValues;
+		public IReadOnlyDictionary<string, ShellPropertyValue>? ShellPropertyValues
+		{
+			get => _ShellPropertyValues;
+			set => SetProperty(ref _ShellPropertyValues, value);
+		}
 
 		private volatile int itemPropertiesInitialized = 0;
 		public bool ItemPropertiesInitialized
@@ -103,6 +110,9 @@ namespace Files.App.Utils
 			get => fileTags;
 			set
 			{
+				if (fileTags is not null && fileTags.SequenceEqual(value))
+					return;
+
 				// fileTags is null when the item is first created
 				var fileTagsInitialized = fileTags is not null;
 				if (SetProperty(ref fileTags, value))
@@ -220,7 +230,17 @@ namespace Files.App.Utils
 		public string? ItemPath
 		{
 			get => itemPath;
-			set => SetProperty(ref itemPath, value);
+			set
+			{
+				if (!SetProperty(ref itemPath, value))
+					return;
+
+				OnPropertyChanged(nameof(Name));
+
+				// The property values belong to the previous path
+				if (ShellPropertyValues is not null)
+					_ = ShellPropertyValueLoader.ReloadAsync(this);
+			}
 		}
 
 		private string? itemNameRaw;
@@ -313,21 +333,21 @@ namespace Files.App.Utils
 		private string? itemDateModified;
 		public string? ItemDateModified
 		{
-			get => itemDateModified;
+			get => itemDateModified ??= dateTimeFormatter.ToShortLabel(itemDateModifiedReal);
 			private set => SetProperty(ref itemDateModified, value);
 		}
 
 		private string? itemDateCreated;
 		public string? ItemDateCreated
 		{
-			get => itemDateCreated;
+			get => itemDateCreated ??= dateTimeFormatter.ToShortLabel(itemDateCreatedReal);
 			private set => SetProperty(ref itemDateCreated, value);
 		}
 
 		private string? itemDateAccessed;
 		public string? ItemDateAccessed
 		{
-			get => itemDateAccessed;
+			get => itemDateAccessed ??= dateTimeFormatter.ToShortLabel(itemDateAccessedReal);
 			private set => SetProperty(ref itemDateAccessed, value);
 		}
 
@@ -337,8 +357,8 @@ namespace Files.App.Utils
 			get => itemDateModifiedReal;
 			set
 			{
-				ItemDateModified = dateTimeFormatter.ToShortLabel(value);
 				itemDateModifiedReal = value;
+				ItemDateModified = null;
 			}
 		}
 
@@ -348,8 +368,8 @@ namespace Files.App.Utils
 			get => itemDateCreatedReal;
 			set
 			{
-				ItemDateCreated = dateTimeFormatter.ToShortLabel(value);
 				itemDateCreatedReal = value;
+				ItemDateCreated = null;
 			}
 		}
 
@@ -359,8 +379,8 @@ namespace Files.App.Utils
 			get => itemDateAccessedReal;
 			set
 			{
-				ItemDateAccessed = dateTimeFormatter.ToShortLabel(value);
 				itemDateAccessedReal = value;
+				ItemDateAccessed = null;
 			}
 		}
 
@@ -458,7 +478,7 @@ namespace Files.App.Utils
 			}
 			else
 			{
-				suffix = PrimaryItemAttribute == StorageItemTypes.File ? Strings.Folder.GetLocalizedResource() : "FolderItemAutomation".GetLocalizedResource();
+				suffix = PrimaryItemAttribute == StorageItemTypes.File ? Strings.File.GetLocalizedResource() : Strings.Folder.GetLocalizedResource();
 			}
 
 			return $"{Name}, {suffix}";
@@ -473,8 +493,8 @@ namespace Files.App.Utils
 		public bool IsArchive => this is ZipItem;
 		public bool IsAlternateStream => this is AlternateStreamItem;
 		public bool IsGitItem => this is IGitItem;
-		public virtual bool IsExecutable => !IsFolder && FileExtensionHelpers.IsExecutableFile(ItemPath);
-		public virtual bool IsScriptFile => FileExtensionHelpers.IsScriptFile(ItemPath);
+		public virtual bool IsExecutable => !IsFolder && FileExtensionHelpers.IsExecutableFile(Path.GetExtension(ItemPath));
+		public virtual bool IsScriptFile => !IsFolder && FileExtensionHelpers.IsScriptFile(Path.GetExtension(ItemPath));
 		public bool IsPinned => App.QuickAccessManager.Model.PinnedFolders.Contains(this.GetRequiredPath());
 		public bool IsDriveRoot => ItemPath == PathNormalization.GetPathRoot(ItemPath);
 		public bool IsElevationRequired { get; set; }
@@ -493,15 +513,30 @@ namespace Files.App.Utils
 
 		public string? Key { get; set; }
 
-		public virtual bool IsRealChanges =>  ItemDateAccessed != dateTimeFormatter.ToShortLabel(ItemDateAccessedReal)
-			|| ItemDateCreated != dateTimeFormatter.ToShortLabel(ItemDateCreatedReal)
-			|| ItemDateModified != dateTimeFormatter.ToShortLabel(ItemDateModifiedReal);
+		public virtual bool IsRealChanges => (itemDateAccessed is not null && itemDateAccessed != dateTimeFormatter.ToShortLabel(ItemDateAccessedReal))
+			|| (itemDateCreated is not null && itemDateCreated != dateTimeFormatter.ToShortLabel(ItemDateCreatedReal))
+			|| (itemDateModified is not null && itemDateModified != dateTimeFormatter.ToShortLabel(ItemDateModifiedReal));
+
+		/// <summary>
+		/// Gets whether the shown relative date labels were already fixed dates at the specified time, so they can't change anymore.
+		/// </summary>
+		public virtual bool AreDateLabelsFinal(DateTimeOffset since)
+			=> IsDateLabelFinal(itemDateAccessed, ItemDateAccessedReal, since)
+			&& IsDateLabelFinal(itemDateCreated, ItemDateCreatedReal, since)
+			&& IsDateLabelFinal(itemDateModified, ItemDateModifiedReal, since);
+
+		// Mirrors ApplicationDateTimeFormatter: dates out of range or a week old or more are shown without a relative part
+		protected static bool IsDateLabelFinal(string? label, DateTimeOffset date, DateTimeOffset since)
+			=> label is null || date.Year is <= 1601 or >= 9999 || (since - date).TotalDays >= 7;
 
 		public virtual void UpdateReal()
 		{
-			ItemDateAccessed = dateTimeFormatter.ToShortLabel(ItemDateAccessedReal);
-			ItemDateCreated = dateTimeFormatter.ToShortLabel(ItemDateCreatedReal);
-			ItemDateModified = dateTimeFormatter.ToShortLabel(ItemDateModifiedReal);
+			if (itemDateAccessed is not null)
+				ItemDateAccessed = dateTimeFormatter.ToShortLabel(ItemDateAccessedReal);
+			if (itemDateCreated is not null)
+				ItemDateCreated = dateTimeFormatter.ToShortLabel(ItemDateCreatedReal);
+			if (itemDateModified is not null)
+				ItemDateModified = dateTimeFormatter.ToShortLabel(ItemDateModifiedReal);
 		}
 
 		/// <summary>
@@ -543,6 +578,9 @@ namespace Files.App.Utils
 
 		public override bool IsRealChanges => base.IsRealChanges
 			|| ItemDateDeleted != dateTimeFormatter.ToShortLabel(ItemDateDeletedReal);
+
+		public override bool AreDateLabelsFinal(DateTimeOffset since)
+			=> base.AreDateLabelsFinal(since) && IsDateLabelFinal(ItemDateDeleted, ItemDateDeletedReal, since);
 
 		public override void UpdateReal()
 		{
@@ -752,6 +790,9 @@ namespace Files.App.Utils
 
 		public override bool IsRealChanges => base.IsRealChanges
 			|| GitLastCommitDateHumanized != CreateGitLastCommitDateHumanized(GitLastCommitDate);
+
+		public override bool AreDateLabelsFinal(DateTimeOffset since)
+			=> base.AreDateLabelsFinal(since) && (GitLastCommitDate is not { } date || IsDateLabelFinal(GitLastCommitDateHumanized, date, since));
 
 		public override void UpdateReal()
 		{

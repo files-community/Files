@@ -127,6 +127,12 @@ jobs:
         $platforms = "$env:APPX_BUNDLE_PLATFORMS" -split '\|'
         foreach ($plat in $platforms) {
           Write-Host "Building for $plat..."
+          msbuild $env:SOLUTION_NAME `
+            -t:Restore `
+            -p:Platform=$plat `
+            -p:Configuration=$env:CONFIGURATION `
+            -p:PublishReadyToRun=true `
+            -v:quiet
           msbuild "$env:APP_PROJECT_PATH" `
             -t:Build `
             -p:Platform=$plat `
@@ -141,10 +147,11 @@ jobs:
         SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
     - name: Upload debug symbols to Sentry
+      continue-on-error: true
       shell: pwsh
       run: |
         if (-not $env:SENTRY_AUTH_TOKEN) { Write-Host 'SENTRY_AUTH_TOKEN not set; skipping symbol upload'; exit 0 }
-        npm install --global @sentry/cli
+        npm install --global @sentry/cli@3
         sentry-cli debug-files upload --org files-org --project files-app src\Files.App\bin src\Files.App\obj
       env:
         SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

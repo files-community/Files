@@ -197,6 +197,8 @@ namespace Files.App.Views.Layouts
 				ContentScroller?.ChangeView(0, null, null, true);
 			else
 				ContentScroller?.ChangeView(null, 0, null, true);
+
+			ResetKeyboardFocusPosition();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
@@ -282,6 +284,7 @@ namespace Files.App.Views.Layouts
 			{
 				NotifyPropertyChanged(nameof(RowHeightListView));
 				NotifyPropertyChanged(nameof(IconBoxSizeListView));
+				ApplyListRowSizes();
 
 				// Update the container style to match the item size
 				SetItemContainerStyle();
@@ -423,6 +426,9 @@ namespace Files.App.Views.Layouts
 				SetCheckboxSelectionState(item);
 		}
 
+		protected override bool IsRenameTextBoxCompact
+			=> LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact;
+
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		[DynamicWindowsRuntimeCast(typeof(Popup))]
@@ -473,6 +479,7 @@ namespace Files.App.Views.Layouts
 
 				textBox.Text = editText;
 				OldItemName = editText;
+				SetRenameTextBoxSize(textBox);
 				textBlock.Visibility = Visibility.Collapsed;
 				textBox.Visibility = Visibility.Visible;
 
@@ -515,6 +522,7 @@ namespace Files.App.Views.Layouts
 			IsRenamingItem = true;
 
 			renameTextBox = activeTextBox;
+			WatchRenameContainer();
 			if (guardRenameFromDoubleClick)
 				DeferRenameTextBoxHitTesting(activeTextBox);
 		}
@@ -536,7 +544,7 @@ namespace Files.App.Views.Layouts
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		protected override void EndRename(TextBox textBox)
 		{
-			GridViewItem? gridViewItem = FileList.ContainerFromItem(RenamingItem) as GridViewItem;
+			GridViewItem? gridViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as GridViewItem;
 
 			if (textBox is null || gridViewItem is null)
 			{
@@ -555,12 +563,8 @@ namespace Files.App.Views.Layouts
 					if (popup is not null)
 						popup.IsOpen = false;
 
-					if (textBlock is not null)
-					{
-						var item = textBlock.DataContext as ListedItem
-							?? throw new InvalidOperationException("The renamed item is not available.");
+					if (textBlock?.DataContext is ListedItem item)
 						textBlock.Opacity = item.Opacity;
-					}
 				}
 				else if (layoutMode is FolderLayoutModes.CardsView or FolderLayoutModes.ListView)
 				{
@@ -650,9 +654,9 @@ namespace Files.App.Views.Layouts
 				// Unfocus the ListView so keyboard shortcut can be handled (alt + shift + "+")
 				Focus(FocusState.Pointer);
 			}
-			else if (e.Key == VirtualKey.Up || e.Key == VirtualKey.Down)
+			else if (e.Key == VirtualKey.Up || e.Key == VirtualKey.Down || FileList.Items.Count == 1 && (e.Key == VirtualKey.Left || e.Key == VirtualKey.Right))
 			{
-				// If list has only one item, select it on arrow down/up (#5681)
+				// If list has only one item, select it on any arrow key (#5681)
 				if (IsItemSelected)
 					return;
 
@@ -708,6 +712,7 @@ namespace Files.App.Views.Layouts
 
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		[DynamicWindowsRuntimeCast(typeof(Rectangle))]
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		[DynamicWindowsRuntimeCast(typeof(TextBlock))]
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(Popup))]
@@ -732,7 +737,8 @@ namespace Files.App.Views.Layouts
 			// Skip code if the control or shift key is pressed or if the user is using multiselect
 			if (ctrlPressed ||
 				shiftPressed ||
-				clickedItem is Microsoft.UI.Xaml.Shapes.Rectangle)
+				clickedItem is Microsoft.UI.Xaml.Shapes.Rectangle ||
+				clickedItem?.FindAscendantOrSelf<CheckBox>() is not null)
 			{
 				e.Handled = true;
 				return;
@@ -798,7 +804,7 @@ namespace Files.App.Views.Layouts
 				 (item.PrimaryItemAttribute == StorageItemTypes.Folder && !UserSettingsService.FoldersSettingsService.OpenFoldersWithSingleClick.ShouldOpenWithSingleClick(e.PointerDeviceType))))
 				await Commands.OpenItem.ExecuteAsync();
 			else if (item is null && UserSettingsService.FoldersSettingsService.DoubleClickToGoUp)
-				await Commands.NavigateUp.ExecuteAsync();
+				ParentShellPageInstance?.Up_Click();
 
 			ResetRenameDoubleClick();
 		}
@@ -833,15 +839,63 @@ namespace Files.App.Views.Layouts
 
 		// The template-root identity check invalidates the cache when a container is re-templated
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		private CheckBox GetSelectionCheckbox(SelectorItem container)
+		private CheckBox? GetSelectionCheckbox(SelectorItem container)
 		{
 			var root = container.ContentTemplateRoot;
 			if (selectionCheckboxCache.TryGetValue(container, out var cached) && ReferenceEquals(cached.Item1, root))
 				return cached.Item2;
 
-			var checkbox = (CheckBox)container.FindDescendant("SelectionCheckbox")!;
+			if (container.FindDescendant("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
+
 			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
 			return checkbox;
+		}
+
+		// A recycled container measures as an empty placeholder, and the panel takes the size of every cell from the first item
+		private void FileList_ChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
+		{
+			if (args.ItemIndex == 0 && args.ItemContainer is not null)
+				args.ItemContainer = new GridViewItem();
+		}
+
+		/// <summary>
+		/// Sizes a List View row and its icon box, so that rows don't each need bindings to the page.
+		/// </summary>
+		[DynamicWindowsRuntimeCast(typeof(UserControl))]
+		[DynamicWindowsRuntimeCast(typeof(Grid))]
+		private void ApplyListRowSize(SelectorItem container)
+		{
+			if (container.ContentTemplateRoot is not UserControl { Content: Grid { Name: "FilesRootGrid" } rowGrid })
+				return;
+
+			double rowHeight = RowHeightListView;
+			if (rowGrid.Height != rowHeight)
+				rowGrid.Height = rowHeight;
+
+			SetSelectionCheckboxSize(GetSelectionCheckbox(container), LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact);
+
+			if (rowGrid.FindName("IconBox") is Grid iconBox)
+			{
+				double iconBoxSize = IconBoxSizeListView;
+				if (iconBox.Width != iconBoxSize)
+					iconBox.Width = iconBoxSize;
+				if (iconBox.Height != iconBoxSize)
+					iconBox.Height = iconBoxSize;
+			}
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		private void ApplyListRowSizes()
+		{
+			if (FileList.ItemsPanelRoot is not { } panel)
+				return;
+
+			foreach (var child in panel.Children)
+			{
+				if (child is SelectorItem container)
+					ApplyListRowSize(container);
+			}
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
@@ -849,46 +903,92 @@ namespace Files.App.Views.Layouts
 		private new void FileList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
 		{
 			var selectionCheckbox = GetSelectionCheckbox(args.ItemContainer);
+			if (selectionCheckbox is not null)
+			{
+				selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
+				selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
+				selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
+				selectionCheckbox.Checked -= ItemSelected_Checked;
+				selectionCheckbox.Unchecked -= ItemSelected_Unchecked;
+			}
 
-			selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
-			selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
-			selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
-			selectionCheckbox.Checked -= ItemSelected_Checked;
-			selectionCheckbox.Unchecked -= ItemSelected_Unchecked;
+			args.ItemContainer.PointerEntered -= Container_PointerEntered_LoadSelectionCheckbox;
 
 			base.FileList_ContainerContentChanging(sender, args);
 			if (args.InRecycleQueue)
 				return;
 
-			SetCheckboxSelectionState(args.Item, args.ItemContainer as GridViewItem);
+			ApplyListRowSize(args.ItemContainer);
+			// Unselected rows realize their checkbox when the pointer first enters them, so realizing rows does no checkbox work
+			if (ApplyCheckboxSelectionState(args.ItemContainer, selectionCheckbox, FileList.SelectedItems.Contains(args.Item)) is null)
+				args.ItemContainer.PointerEntered += Container_PointerEntered_LoadSelectionCheckbox;
+		}
 
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		private void Container_PointerEntered_LoadSelectionCheckbox(object sender, PointerRoutedEventArgs e)
+		{
+			if (sender is not SelectorItem container)
+				return;
+
+			container.PointerEntered -= Container_PointerEntered_LoadSelectionCheckbox;
+			if (LoadSelectionCheckbox(container) is { } selectionCheckbox)
+				ApplyCheckboxSelectionState(container, selectionCheckbox, container.IsSelected);
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		private CheckBox? LoadSelectionCheckbox(SelectorItem container)
+		{
+			var root = container.ContentTemplateRoot;
+			if ((root as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
+
+			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
+			return checkbox;
+		}
+
+		private void HookSelectionCheckbox(CheckBox selectionCheckbox)
+		{
+			selectionCheckbox.PointerEntered -= SelectionCheckbox_PointerEntered;
+			selectionCheckbox.PointerExited -= SelectionCheckbox_PointerExited;
+			selectionCheckbox.PointerCanceled -= SelectionCheckbox_PointerCanceled;
 			selectionCheckbox.PointerEntered += SelectionCheckbox_PointerEntered;
 			selectionCheckbox.PointerExited += SelectionCheckbox_PointerExited;
 			selectionCheckbox.PointerCanceled += SelectionCheckbox_PointerCanceled;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
 		private void SetCheckboxSelectionState(object item, GridViewItem? lviContainer = null)
 		{
 			var container = lviContainer ?? FileList.ContainerFromItem(item) as GridViewItem;
 			if (container is not null)
+				ApplyCheckboxSelectionState(container, GetSelectionCheckbox(container), FileList.SelectedItems.Contains(item));
+		}
+
+		private CheckBox? ApplyCheckboxSelectionState(SelectorItem container, CheckBox? checkbox, bool isSelected)
+		{
+			// Selected items show their checkbox right away
+			if (checkbox is null && isSelected)
+				checkbox = LoadSelectionCheckbox(container);
+
+			if (checkbox is not null)
 			{
-				var checkbox = GetSelectionCheckbox(container);
-				if (checkbox is not null)
-				{
-					// Temporarily disable events to avoid selecting wrong items
-					checkbox.Checked -= ItemSelected_Checked;
-					checkbox.Unchecked -= ItemSelected_Unchecked;
+				// Temporarily disable events to avoid selecting wrong items
+				checkbox.Checked -= ItemSelected_Checked;
+				checkbox.Unchecked -= ItemSelected_Unchecked;
 
-					checkbox.IsChecked = FileList.SelectedItems.Contains(item);
+				checkbox.IsChecked = isSelected;
 
-					checkbox.Checked += ItemSelected_Checked;
-					checkbox.Unchecked += ItemSelected_Unchecked;
-				}
+				checkbox.Checked += ItemSelected_Checked;
+				checkbox.Unchecked += ItemSelected_Unchecked;
+				HookSelectionCheckbox(checkbox);
 
-				UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
+				if (FolderSettings?.LayoutMode is FolderLayoutModes.ListView)
+					SetSelectionCheckboxSize(checkbox, LayoutSettingsService.ListViewSize == ListViewSizeKind.Compact);
 			}
+
+			UpdateCheckboxVisibility(container, checkbox?.IsPointerOver ?? false);
+			return checkbox;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Grid))]

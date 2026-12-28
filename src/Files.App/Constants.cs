@@ -155,14 +155,9 @@ namespace Files.App
 		public static class ResourceFilePaths
 		{
 			/// <summary>
-			/// The path to the json file containing a list of file properties to be loaded in the properties window details page.
+			/// The path to the json file containing the list of file properties shown in the properties window details page and the preview pane.
 			/// </summary>
 			public const string DetailsPagePropertiesJsonPath = @"ms-appx:///Assets/Resources/PropertiesInformation.json";
-
-			/// <summary>
-			/// The path to the json file containing a list of file properties to be loaded in the preview pane.
-			/// </summary>
-			public const string PreviewPaneDetailsPropertiesJsonPath = @"ms-appx:///Assets/Resources/PreviewPanePropertiesInformation.json";
 		}
 
 		public static class Filesystem
@@ -216,6 +211,8 @@ namespace Files.App
 
 			public const string MyComputerPath = @"Shell:MyComputerFolder";
 
+			public const string LibrariesFolderPath = @"Shell:Libraries";
+
 			public static readonly string TempPath = Environment.GetEnvironmentVariable("TEMP") ?? "";
 
 			public static readonly string HomePath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -244,9 +241,11 @@ namespace Files.App
 					{ "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", MyComputerPath },
 					{ "::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}", NetworkFolderPath },
 					{ "::{208D2C60-3AEA-1069-A2D7-08002B30309D}", NetworkFolderPath },
+					{ "::{031E4825-7B94-4DC3-B131-E946B44C8DD5}", LibrariesFolderPath },
 					{ RecycleBinPath.ToUpperInvariant(), RecycleBinPath },
 					{ MyComputerPath.ToUpperInvariant(), MyComputerPath },
 					{ NetworkFolderPath.ToUpperInvariant(), NetworkFolderPath },
+					{ LibrariesFolderPath.ToUpperInvariant(), LibrariesFolderPath },
 				};
 		}
 

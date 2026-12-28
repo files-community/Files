@@ -31,6 +31,7 @@ namespace Files.App.Views.Layouts
 		private ColumnsLayoutPage? columnsOwner;
 
 		private ListViewItem? openedFolderPresenter;
+		private ListedItem? openedFolderItem;
 
 		// Tracks the most recent pointer device that interacted with the FileList,
 		// so SelectionChanged (which has no PointerDeviceType of its own) can honor input-method-aware single-click settings.
@@ -100,6 +101,25 @@ namespace Files.App.Views.Layouts
 			SetRowStyle(openedFolderPresenter, null);
 			openedFolderPresenter = lvi;
 			SetRowStyle(openedFolderPresenter, this.Resources["PathTracedRowStyle"] as Style);
+
+			if (openedFolderItem is not null)
+				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
+
+			openedFolderItem = lvi is null ? null : FileList.ItemFromContainer(lvi) as ListedItem;
+			if (openedFolderItem is not null)
+				openedFolderItem.PropertyChanged += OpenedFolderItem_PropertyChanged;
+		}
+
+		// Reopens the next column when its folder is renamed, since that column still shows the old path
+		private void OpenedFolderItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is not nameof(ListedItem.ItemPath) || sender is not ListedItem item || item != openedFolderItem || item is IShortcutItem)
+				return;
+
+			if (FileList.SelectedItem == item)
+				ItemInvoked?.Invoke(new ColumnParam { Source = this, NavPathParam = item.ItemPath, ListView = FileList }, EventArgs.Empty);
+			else
+				CloseFolder();
 		}
 
 		private static void SetRowStyle(ListViewItem? lvi, Style? style)
@@ -113,23 +133,89 @@ namespace Files.App.Views.Layouts
 		private void OnItemLoadStatusChanged(object? sender, ItemLoadStatusChangedEventArgs args)
 		{
 			if (args.Status is ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete)
+				FitColumnWidth();
+		}
+
+		private const int LongestNamesToMeasure = 10;
+
+		private void FitColumnWidth()
+		{
+			// The width is measured from the rows, which exist once the list is laid out
+			FileList.UpdateLayout();
+
+			var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage) ? associatedColumnShellPage.ColumnParams?.Column ?? 0 : 0;
+			this.FindAscendant<ColumnsLayoutPage>()?.SetWidth(currentBladeIndex, MeasureLongestNameWidth());
+		}
+
+		/// <summary>
+		/// Measures the longest item names, since rows only exist for the items on screen.
+		/// </summary>
+		private double MeasureLongestNameWidth()
+		{
+			var names = ParentShellPageInstance?.ShellViewModel?.FilesAndFolders
+				.Select(item => item.Name ?? string.Empty)
+				.OrderByDescending(name => name.Length)
+				.Take(LongestNamesToMeasure)
+				.Where(name => name.Length > 0)
+				.ToArray();
+
+			if (names is null || names.Length == 0)
+				return 0;
+
+			var measuringBlock = new TextBlock();
+			if (FileList.FindDescendant<TextBlock>(textBlock => textBlock.Name == "ItemName") is { } nameBlock)
 			{
-				var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage) ? associatedColumnShellPage.ColumnParams?.Column ?? 0 : 0;
-				this.FindAscendant<ColumnsLayoutPage>()?.SetWidth(currentBladeIndex);
+				measuringBlock.FontSize = nameBlock.FontSize;
+				measuringBlock.FontFamily = nameBlock.FontFamily;
+				measuringBlock.FontWeight = nameBlock.FontWeight;
+				measuringBlock.FontStyle = nameBlock.FontStyle;
 			}
+
+			double width = 0;
+			foreach (var name in names)
+			{
+				measuringBlock.Text = name;
+				measuringBlock.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+				width = Math.Max(width, measuringBlock.DesiredSize.Width);
+			}
+
+			return width;
 		}
 
 
 		private void FileList_Loaded(object sender, RoutedEventArgs e)
 		{
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
+			if (ContentScroller?.FindDescendant<FrameworkElement>() is { } scrollerRoot)
+			{
+				scrollerRoot.PointerWheelChanged -= ContentScroller_PointerWheelChanged;
+				scrollerRoot.PointerWheelChanged += ContentScroller_PointerWheelChanged;
+			}
+
 			var shellViewModel = ParentShellPageInstance.GetRequiredShellViewModel();
 			shellViewModel.ItemLoadStatusChanged += OnItemLoadStatusChanged;
+
+			// The items can finish loading before the list does
+			if (!shellViewModel.IsLoadingItems && shellViewModel.FilesAndFolders.Count > 0)
+				FitColumnWidth();
+		}
+
+		// The column would scroll vertically on a horizontal wheel, so the columns are scrolled before it gets the event
+		private void ContentScroller_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+		{
+			var properties = e.GetCurrentPoint(null).Properties;
+			if (!properties.IsHorizontalMouseWheel || this.FindAscendant<ScrollViewer>() is not { } columnsScroller)
+				return;
+
+			columnsScroller.ChangeView(columnsScroller.HorizontalOffset + properties.MouseWheelDelta, null, null, true);
+			e.Handled = true;
 		}
 
 		private void ColumnViewBase_GotFocus(object sender, RoutedEventArgs e)
 		{
-			if (FileList.SelectedItem == null && openedFolderPresenter != null)
+			// Keeps the selection of another column when focus returns here on its own, e.g. after switching tabs
+			if (FileList.SelectedItem == null && openedFolderPresenter != null &&
+				this.FindAscendant<ColumnsLayoutPage>()?.HasSelectionInOtherColumn(this) is not true)
 			{
 				openedFolderPresenter.Focus(FocusState.Programmatic);
 				FileList.SelectedItem = FileList.ItemFromContainer(openedFolderPresenter);
@@ -270,6 +356,9 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		protected override bool IsRenameTextBoxCompact
+			=> UserSettingsService.LayoutSettingsService.ColumnsViewSize == ColumnsViewSizeKind.Compact;
+
 		override public void StartRenameItem()
 		{
 			StartRenameItem("ListViewTextBoxItemName");
@@ -303,7 +392,7 @@ namespace Files.App.Views.Layouts
 
 			if (textBox is not null && textBox.Parent is not null)
 			{
-				ListViewItem? listViewItem = FileList.ContainerFromItem(RenamingItem) as ListViewItem;
+				ListViewItem? listViewItem = (FileList.ContainerFromItem(RenamingItem) ?? FindRenameContainer(textBox)) as ListViewItem;
 				if (listViewItem is null)
 					return;
 
@@ -346,6 +435,8 @@ namespace Files.App.Views.Layouts
 			UserSettingsService.LayoutSettingsService.PropertyChanged -= LayoutSettingsService_PropertyChanged;
 			if (ParentShellPageInstance?.ShellViewModel is { } shellViewModel)
 				shellViewModel.ItemLoadStatusChanged -= OnItemLoadStatusChanged;
+			if (openedFolderItem is not null)
+				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
 
 			base.Dispose();
 			columnsOwner = null;
@@ -431,7 +522,7 @@ namespace Files.App.Views.Layouts
 			var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage)
 				? associatedColumnShellPage.ColumnParams!.Column
 				: 0;
-			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBlades(currentBladeIndex);
+			this.FindAscendant<ColumnsLayoutPage>()?.DismissOtherBladesInPlace(currentBladeIndex);
 			ClearOpenedFolderSelectionIndicator();
 		}
 

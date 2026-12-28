@@ -92,6 +92,7 @@ namespace Files.App.Views.Shells
 			ShellViewModel.PageTypeUpdated += FilesystemViewModel_PageTypeUpdated;
 			ShellViewModel.OnSelectionRequestedEvent += FilesystemViewModel_OnSelectionRequestedEvent;
 			ShellViewModel.GitDirectoryUpdated += FilesystemViewModel_GitDirectoryUpdated;
+			ShellViewModel.PropertyChanged += ShellViewModel_PropertyChanged;
 
 			PaneHolder = this.FindAscendant<ColumnsLayoutPage>()?.ParentShellPageInstance?.PaneHolder;
 
@@ -111,7 +112,14 @@ namespace Files.App.Views.Shells
 				ShellViewModel.PageTypeUpdated -= FilesystemViewModel_PageTypeUpdated;
 				ShellViewModel.OnSelectionRequestedEvent -= FilesystemViewModel_OnSelectionRequestedEvent;
 				ShellViewModel.GitDirectoryUpdated -= FilesystemViewModel_GitDirectoryUpdated;
+				ShellViewModel.PropertyChanged -= ShellViewModel_PropertyChanged;
 			}
+		}
+
+		private void ShellViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName is nameof(ShellViewModel.CurrentFolder))
+				this.FindAscendant<ColumnsLayoutPage>()?.UpdateTabFolder();
 		}
 
 		protected override async void ViewModel_WorkingDirectoryModified(object? sender, WorkingDirectoryModifiedEventArgs e)

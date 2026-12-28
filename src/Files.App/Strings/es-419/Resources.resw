@@ -716,9 +716,6 @@
   <data name="Language" xml:space="preserve">
     <value>Idioma</value>
   </data>
-  <data name="SettingsContextMenuOverflow" xml:space="preserve">
-    <value>Mover las extensiones del shell a un submenú</value>
-  </data>
   <data name="ShowConfirmationWhenDeletingItems" xml:space="preserve">
     <value>Mostrar diálogo de confirmación al eliminar elementos</value>
   </data>
@@ -1213,6 +1210,12 @@
   </data>
   <data name="ItemSizeNotCalculated" xml:space="preserve">
     <value>No calculado</value>
+  </data>
+  <data name="CalculateFolderSize" xml:space="preserve">
+    <value>Calcular el tamaño de las carpetas</value>
+  </data>
+  <data name="CalculateFolderSizeDescription" xml:space="preserve">
+    <value>Calcular el tamaño de todas las carpetas del subdirectorio actual</value>
   </data>
   <data name="ViewSize" xml:space="preserve">
     <value>Ver tamaño</value>
@@ -2024,6 +2027,12 @@
   <data name="RunWithPowerShell" xml:space="preserve">
     <value>Ejecutar con PowerShell</value>
   </data>
+  <data name="ScriptInArchiveExtractionFailed" xml:space="preserve">
+    <value>No se pudo extraer el script del archivo.</value>
+  </data>
+  <data name="ScriptInArchiveZoneFailed" xml:space="preserve">
+    <value>El script no se ejecutó porque no fue posible leer ni guardar la zona de seguridad del archivo.</value>
+  </data>
   <data name="ShowFolderSizesWarning" xml:space="preserve">
     <value>Calcular el tamaño de las carpetas consume muchos recursos y podría provocar que aumente el uso de la CPU.</value>
   </data>
@@ -2089,6 +2098,10 @@
   </data>
   <data name="SizeAllColumnsToFit" xml:space="preserve">
     <value>Ajustar el tamaño de todas las columnas</value>
+  </data>
+  <data name="FileExplorerTags" xml:space="preserve">
+    <value>Etiquetas (Explorador de archivos)</value>
+    <comment>Header of the Windows Tags column, named this way to tell it apart from the Files Tags column.</comment>
   </data>
   <data name="AutoFitColumns" xml:space="preserve">
     <value>Ajustar columnas automáticamente</value>
@@ -3240,6 +3253,9 @@
   <data name="SecurityClickAdvancedPermissions" xml:space="preserve">
     <value>Haga clic en 'Permisos avanzados' para continuar.</value>
   </data>
+  <data name="SecurityRequireChangePermissions" xml:space="preserve">
+    <value>Para poder editar estas entradas, es necesario ser el propietario de este elemento o tener autorización para cambiar los permisos.</value>
+  </data>
   <data name="SecurityRequireReadPermissions" xml:space="preserve">
     <value>Debe tener permisos de lectura para ver las propiedades de este elemento.</value>
   </data>
@@ -3248,6 +3264,18 @@
   </data>
   <data name="SecurityUnableToDisplayPermissions" xml:space="preserve">
     <value>No se pueden mostrar los permisos.</value>
+  </data>
+  <data name="SecurityFailedToChangeOwner" xml:space="preserve">
+    <value>No se puede cambiar el propietario de este elemento.</value>
+  </data>
+  <data name="SecurityChangingOwner" xml:space="preserve">
+    <value>Cambiando de propietario...</value>
+  </data>
+  <data name="SecurityFailedToAddAccessControlEntry" xml:space="preserve">
+    <value>No se puede agregar la entrada de permisos.</value>
+  </data>
+  <data name="SecurityFailedToRemoveAccessControlEntry" xml:space="preserve">
+    <value>No se puede eliminar la entrada de permisos.</value>
   </data>
   <data name="StashChanges" xml:space="preserve">
     <value>Dejar mis cambios en '{0}'</value>
@@ -3529,6 +3557,9 @@
   </data>
   <data name="FilesRunningAsAdminContent" xml:space="preserve">
     <value>Debido a una limitación con Windows y WinAppSdk, arrastrar y soltar no está disponible cuando se ejecuta Archivos como administrador. Si desea usar arrastrar y soltar, puede solucionar esta limitación abriendo UAC (Control de cuentas de usuario) desde el Menú Inicio y seleccionando el tercer nivel, y reiniciando Windows. De lo contrario, puede seguir usando Archivos sin arrastrar y soltar.</value>
+  </data>
+  <data name="SettingsNaturalLanguageSearch" xml:space="preserve">
+    <value>Realizar búsquedas en lenguaje natural</value>
   </data>
   <data name="SettingsLeaveAppRunning" xml:space="preserve">
     <value>Permitir que la aplicación se ejecute en segundo plano al cerrar la ventana</value>
@@ -4045,6 +4076,9 @@
   </data>
   <data name="Quit" xml:space="preserve">
     <value>Salir</value>
+  </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Cerrar aplicación</value>
   </data>
   <data name="FaildToShareItems" xml:space="preserve">
     <value>No se pudo compartir elementos</value>
@@ -4608,6 +4642,15 @@
   <data name="ShowStatusBar" xml:space="preserve">
     <value>Mostrar barra de estado</value>
   </data>
+  <data name="ItemCountFormat" xml:space="preserve">
+    <value>Formato del número de elementos</value>
+  </data>
+  <data name="TotalCount" xml:space="preserve">
+    <value>Número total</value>
+  </data>
+  <data name="SeparateFileAndFolderCounts" xml:space="preserve">
+    <value>Número de archivos y carpetas por separado</value>
+  </data>
   <data name="OnlyForTouch" xml:space="preserve">
     <value>Al utilizar la entrada táctil</value>
   </data>
@@ -4739,5 +4782,221 @@
   </data>
   <data name="ConfirmRemoveTagsDialogContent" xml:space="preserve">
     <value>¿Está seguro de que desea eliminar las etiquetas de los elementos seleccionados?</value>
+  </data>
+  <data name="SearchForQuery" xml:space="preserve">
+    <value>Buscar `{0}`</value>
+  </data>
+  <data name="FolderAliases" xml:space="preserve">
+    <value>Alias de carpetas</value>
+  </data>
+  <data name="AddAlias" xml:space="preserve">
+    <value>Agregar alias</value>
+  </data>
+  <data name="FolderAliasNameInvalid" xml:space="preserve">
+    <value>El nombre no puede contener \ ni /.</value>
+  </data>
+  <data name="FolderAliasesEmptyState" xml:space="preserve">
+    <value>No hay alias de carpetas. Agregue uno y, luego, escriba @ seguido del nombre del alias en la Omnibar para ir a la carpeta.</value>
+  </data>
+  <data name="NoFolderAliasesDialogContent" xml:space="preserve">
+    <value>No hay alias de carpetas. ¿Desea abrir Configuración para agregar uno?</value>
+  </data>
+  <data name="FolderAliasPathNotFound" xml:space="preserve">
+    <value>Esta carpeta no existe.</value>
+  </data>
+  <data name="NoFolderAliasesSuggestion" xml:space="preserve">
+    <value>No hay alias de carpetas. Abrir Configuración para agregar uno.</value>
+  </data>
+  <data name="NoMatchingFolderAliasesSuggestion" xml:space="preserve">
+    <value>No hay alias de carpeta coincidente</value>
+  </data>
+  <data name="FolderAliasNotFoundDialogTitle" xml:space="preserve">
+    <value>No se ha encontrado el alias de carpeta</value>
+  </data>
+  <data name="FolderAliasNotFoundDialogContent" xml:space="preserve">
+    <value>No hay ningún alias de carpeta llamado "{0}".</value>
+  </data>
+  <data name="FolderAliasNameRequiredDialogContent" xml:space="preserve">
+    <value>Escriba un nombre de alias de carpeta después de @.</value>
+  </data>
+  <data name="RestoreDefaultFolderAliasesConfirmation" xml:space="preserve">
+    <value>¿Está seguro de que desea restaurar los alias predeterminados? Esta acción no puede deshacerse.</value>
+  </data>
+  <data name="DeleteFolderAliasConfirmation" xml:space="preserve">
+    <value>¿Está seguro de que desea eliminar este alias?</value>
+  </data>
+  <data name="FolderAliasNameInUse" xml:space="preserve">
+    <value>Ya existe un alias con este nombre.</value>
+  </data>
+  <data name="EnterFolderPath" xml:space="preserve">
+    <value>Introduzca una ruta de carpeta</value>
+  </data>
+  <data name="GoToFolderAlias" xml:space="preserve">
+    <value>Ir al alias de la carpeta</value>
+  </data>
+  <data name="GoToFolderAliasDescription" xml:space="preserve">
+    <value>Ir a un alias de carpeta en la Omnibar</value>
+  </data>
+  <data name="Unspecified" xml:space="preserve">
+    <value>Sin especificar</value>
+    <comment>Name of the group for items that have no value when grouping by a property, such as music files without an artist.</comment>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Descripción</value>
+    <comment>Name of a group of columns in the window for choosing Details layout columns, such as title, rating and comments.</comment>
+  </data>
+  <data name="Unrated" xml:space="preserve">
+    <value>Sin calificar</value>
+    <comment>Name of the group for items without a rating when grouping by rating.</comment>
+  </data>
+  <data name="OrderGroupsAscending" xml:space="preserve">
+    <value>Ordenar grupos en sentido ascendente</value>
+  </data>
+  <data name="OrderGroupsDescending" xml:space="preserve">
+    <value>Ordenar grupos en sentido descendente</value>
+  </data>
+  <data name="GroupOrder" xml:space="preserve">
+    <value>Orden de los grupos</value>
+  </data>
+  <data name="SortItemsAscending" xml:space="preserve">
+    <value>Ordenar elementos en sentido ascendente</value>
+  </data>
+  <data name="SortItemsDescending" xml:space="preserve">
+    <value>Ordenar elementos en sentido descendente</value>
+  </data>
+  <data name="DayTaken" xml:space="preserve">
+    <value>Día de captura</value>
+  </data>
+  <data name="MonthTaken" xml:space="preserve">
+    <value>Mes de captura</value>
+  </data>
+  <data name="YearTaken" xml:space="preserve">
+    <value>Año de captura</value>
+  </data>
+  <data name="DayRecorded" xml:space="preserve">
+    <value>Día de registro</value>
+  </data>
+  <data name="MonthRecorded" xml:space="preserve">
+    <value>Mes de registro</value>
+  </data>
+  <data name="YearRecorded" xml:space="preserve">
+    <value>Año de registro</value>
+  </data>
+  <data name="DayDeleted" xml:space="preserve">
+    <value>Día de eliminación</value>
+  </data>
+  <data name="MonthDeleted" xml:space="preserve">
+    <value>Mes de eliminación</value>
+  </data>
+  <data name="YearDeleted" xml:space="preserve">
+    <value>Año de eliminación</value>
+  </data>
+  <data name="DayUpdated" xml:space="preserve">
+    <value>Día de actualización</value>
+  </data>
+  <data name="MonthUpdated" xml:space="preserve">
+    <value>Mes de actualización</value>
+  </data>
+  <data name="YearUpdated" xml:space="preserve">
+    <value>Año de actualización</value>
+  </data>
+  <data name="DayCommitted" xml:space="preserve">
+    <value>Día de compromiso</value>
+  </data>
+  <data name="MonthCommitted" xml:space="preserve">
+    <value>Mes de compromiso</value>
+  </data>
+  <data name="YearCommitted" xml:space="preserve">
+    <value>Año de compromiso</value>
+  </data>
+  <data name="NoneInParentheses" xml:space="preserve">
+    <value>(Ninguna)</value>
+  </data>
+  <data name="MoreColumns" xml:space="preserve">
+    <value>Más</value>
+  </data>
+  <data name="DayCreated" xml:space="preserve">
+    <value>Día de creación</value>
+  </data>
+  <data name="MonthCreated" xml:space="preserve">
+    <value>Mes de creación</value>
+  </data>
+  <data name="YearCreated" xml:space="preserve">
+    <value>Año de creación</value>
+  </data>
+  <data name="CustomizeColumns" xml:space="preserve">
+    <value>Seleccionar columnas</value>
+  </data>
+  <data name="CustomizeColumnsDescription" xml:space="preserve">
+    <value>Seleccionar columnas para añadir a la vista</value>
+  </data>
+  <data name="SearchColumns" xml:space="preserve">
+    <value>Buscar columna</value>
+  </data>
+  <data name="Column" xml:space="preserve">
+    <value>Columna</value>
+  </data>
+  <data name="Sorting" xml:space="preserve">
+    <value>Ordenando</value>
+  </data>
+  <data name="MoreColumnsEllipsis" xml:space="preserve">
+    <value>Más columnas…</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>Selección</value>
+  </data>
+  <data name="ChooseGrouping" xml:space="preserve">
+    <value>Agrupar por</value>
+  </data>
+  <data name="ChooseGroupingDescription" xml:space="preserve">
+    <value>Elegir un criterio de agrupación</value>
+  </data>
+  <data name="SearchGroupingCategories" xml:space="preserve">
+    <value>Buscar un criterio de agrupación</value>
+  </data>
+  <data name="ChooseSorting" xml:space="preserve">
+    <value>Ordenar por</value>
+  </data>
+  <data name="ChooseSortingDescription" xml:space="preserve">
+    <value>Elegir un criterio de ordenación</value>
+  </data>
+  <data name="SearchSortingCategories" xml:space="preserve">
+    <value>Buscar un criterio de ordenación</value>
+  </data>
+  <data name="MoreSortOptionsEllipsis" xml:space="preserve">
+    <value>Más opciones de ordenación…</value>
+  </data>
+  <data name="MoreGroupsEllipsis" xml:space="preserve">
+    <value>Más grupos…</value>
+  </data>
+  <data name="Storage" xml:space="preserve">
+    <value>Almacenamiento</value>
+  </data>
+  <data name="Other" xml:space="preserve">
+    <value>Otros</value>
+  </data>
+  <data name="InvalidSettings" xml:space="preserve">
+    <value>Algunos ajustes no son válidos</value>
+  </data>
+  <data name="InvalidSettingsDescription" xml:space="preserve">
+    <value>Restablecer todos los ajustes o abrir el archivo de configuración para arreglarlos.</value>
+  </data>
+  <data name="InvalidTagsDescription" xml:space="preserve">
+    <value>Restablecer todas las etiquetas o abrir el archivo de etiquetas para arreglarlas.</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Abrir archivo de configuración</value>
+  </data>
+  <data name="ResetAllSettings" xml:space="preserve">
+    <value>Restablece todos los ajustes</value>
+  </data>
+  <data name="ResetAllTags" xml:space="preserve">
+    <value>Restablecer todas las etiquetas</value>
+  </data>
+  <data name="OpenTagsFile" xml:space="preserve">
+    <value>Abrir archivo de etiquetas</value>
+  </data>
+  <data name="InvalidSettingLine" xml:space="preserve">
+    <value>{0} (línea {1})</value>
   </data>
 </root>

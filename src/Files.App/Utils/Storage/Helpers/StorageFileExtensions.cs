@@ -355,6 +355,10 @@ namespace Files.App.Utils.Storage
 			{
 				title = Strings.Network.GetLocalizedResource();
 			}
+			else if (component.StartsWith(Constants.UserEnvironmentPaths.LibrariesFolderPath, StringComparison.Ordinal))
+			{
+				title = Strings.SidebarLibraries.GetLocalizedResource();
+			}
 			else if (component.EndsWith(':'))
 			{
 				var drivesViewModel = Ioc.Default.GetRequiredService<DrivesViewModel>();
@@ -397,13 +401,13 @@ namespace Files.App.Utils.Storage
 
 		private static string ResolvePath(string path, bool isFtp)
 		{
-			if (path.StartsWith("Home"))
+			if (path.Equals("Home", StringComparison.Ordinal))
 				return "Home";
 
-			if (path.StartsWith("ReleaseNotes"))
+			if (path.Equals("ReleaseNotes", StringComparison.Ordinal))
 				return "ReleaseNotes";
 
-			if (path.StartsWith("Settings"))
+			if (path.Equals("Settings", StringComparison.Ordinal))
 				return "Settings";
 
 			if (ShellStorageFolder.IsShellPath(path))

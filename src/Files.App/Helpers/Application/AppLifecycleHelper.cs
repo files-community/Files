@@ -180,6 +180,10 @@ namespace Files.App.Helpers
 		/// </summary>
 		public static void ConfigureSentry()
 		{
+			// Skip repackaged builds
+			if (Package.Current.Id.PublisherId is not ("1y0xx7n9077q4" or "et10x9a9vyk8t"))
+				return;
+
 			SentrySdk.Init(options =>
 			{
 				options.Dsn = Constants.AutomatedWorkflowInjectionKeys.SentrySecret;
@@ -272,6 +276,21 @@ namespace Files.App.Helpers
 		public static IServiceProvider ConfigureHost(AppModel appModel)
 		{
 			var services = new ServiceCollection();
+			// The log files that are no longer used are deleted after an update
+			if (IsAppUpdated)
+			{
+				foreach (var name in new[] { "debug.log", "debug_fulltrust.log" })
+				{
+					try
+					{
+						File.Delete(Path.Combine(ApplicationData.Current.LocalFolder.Path, name));
+					}
+					catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+					{
+					}
+				}
+			}
+
 			var fileLoggerProvider = new FileLoggerProvider(Path.Combine(ApplicationData.Current.LocalFolder.Path, $"debug_{(Environment.IsPrivilegedProcess ? "privileged" : "unprivileged")}.log"));
 
 			services.AddSingleton(fileLoggerProvider);

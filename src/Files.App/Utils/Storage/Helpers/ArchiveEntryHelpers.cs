@@ -21,8 +21,14 @@ namespace Files.App.Utils.Storage
 			{
 				entry.FileName = GetEntryName(entry, containerPath);
 				return entry;
-			});
+			}).Where(entry => !HasParentSegment(entry.FileName));
 		}
+
+		/// <summary>
+		/// Gets whether an entry name has a ".." segment. Such an entry points outside the archive, so it is not listed.
+		/// </summary>
+		public static bool HasParentSegment(string entryName)
+			=> entryName.Contains("..") && entryName.Split('\\', '/').Contains("..");
 
 		/// <summary>
 		/// Gets the name of an archive entry, substituting the archive's own file name

@@ -248,7 +248,7 @@ namespace Files.App.Data.Contexts
 				FolderLayoutModes.CardsView => LayoutTypes.Cards,
 				FolderLayoutModes.GridView => LayoutTypes.Grid,
 				FolderLayoutModes.ColumnView => LayoutTypes.Columns,
-				_ => throw new InvalidEnumArgumentException(),
+				_ => LayoutTypes.Details,
 			};
 		}
 	}

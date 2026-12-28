@@ -134,8 +134,9 @@ namespace Files.App.ViewModels.UserControls
 
 		public StatusBarViewModel()
 		{
-			NewBranchCommand = new AsyncRelayCommand(()
-				=> GitHelpers.CreateNewBranchAsync(_gitRepositoryPath!, _localBranches[ACTIVE_BRANCH_INDEX].Name));
+			NewBranchCommand = new AsyncRelayCommand(
+				() => GitHelpers.CreateNewBranchAsync(_gitRepositoryPath!, _localBranches[ACTIVE_BRANCH_INDEX].Name),
+				() => _localBranches.Count > 0);
 
 			DevToolsSettingsService.PropertyChanged += DevToolsSettingsService_PropertyChanged;
 			SubscribeToShellPage();
@@ -207,6 +208,7 @@ namespace Files.App.ViewModels.UserControls
 			}
 
 			SelectedBranchIndex = ShowLocals ? ACTIVE_BRANCH_INDEX : -1;
+			((AsyncRelayCommand)NewBranchCommand).NotifyCanExecuteChanged();
 		}
 
 		public void Dispose()
@@ -295,15 +297,7 @@ namespace Files.App.ViewModels.UserControls
 
 		private bool TryRestoreZipEncodingFromContainerPath(string workingDir)
 		{
-			if (!FileExtensionHelpers.IsBrowsableZipFile(workingDir, out var ext))
-				return false;
-
-			var marker = workingDir.IndexOf(ext, StringComparison.OrdinalIgnoreCase);
-			if (marker is -1)
-				return false;
-
-			var containerPath = workingDir.Substring(0, marker + ext.Length);
-			if (!ZipStorageFolder.TryGetEncodingForContainerPath(containerPath, out var encoding))
+			if (ZipStorageFolder.GetContainerPath(workingDir) is not { } containerPath || !ZipStorageFolder.TryGetEncodingForContainerPath(containerPath, out var encoding))
 				return false;
 
 			EncodingItem? match = encoding is not null
@@ -339,23 +333,17 @@ namespace Files.App.ViewModels.UserControls
 			if (string.IsNullOrEmpty(workingDir))
 				return;
 
-			if (FileExtensionHelpers.IsBrowsableZipFile(workingDir, out var ext))
+			if (ZipStorageFolder.GetContainerPath(workingDir) is { } containerPath)
 			{
-				var marker = workingDir.IndexOf(ext, StringComparison.OrdinalIgnoreCase);
-				if (marker is not -1)
+				ZipStorageFolder.TryGetEncodingForContainerPath(containerPath, out var oldEncoding);
+
+				ZipStorageFolder.SetEncodingForContainerPath(containerPath, encodingItem.Encoding);
+
+				var convertedPath = TryConvertZipPath(workingDir, containerPath, oldEncoding, encodingItem.Encoding);
+				if (convertedPath is not null)
 				{
-					var containerPath = workingDir.Substring(0, marker + ext.Length);
-
-					ZipStorageFolder.TryGetEncodingForContainerPath(containerPath, out var oldEncoding);
-
-					ZipStorageFolder.SetEncodingForContainerPath(containerPath, encodingItem.Encoding);
-
-					var convertedPath = TryConvertZipPath(workingDir, containerPath, oldEncoding, encodingItem.Encoding);
-					if (convertedPath is not null)
-					{
-						shellPage.NavigateToPath(convertedPath);
-						return;
-					}
+					shellPage.NavigateToPath(convertedPath);
+					return;
 				}
 			}
 

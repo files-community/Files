@@ -19,19 +19,25 @@ namespace Files.App.Services.Settings
 
 		public FolderLayoutModes DefaultLayoutMode
 		{
-			get => (FolderLayoutModes)Get((long)FolderLayoutModes.Adaptive);
+			get => GetEnum(FolderLayoutModes.Adaptive);
 			set => Set((long)value);
 		}
 
 		public SortOption DefaultSortOption
 		{
-			get => (SortOption)Get((long)SortOption.Name);
+			get => GetEnum(SortOption.Name);
 			set => Set((long)value);
+		}
+
+		public string DefaultSortColumnId
+		{
+			get => Get(string.Empty) ?? string.Empty;
+			set => Set(value);
 		}
 
 		public SortDirection DefaultDirectorySortDirection
 		{
-			get => (SortDirection)Get((long)SortDirection.Ascending);
+			get => GetEnum(SortDirection.Ascending);
 			set => Set((long)value);
 		}
 
@@ -49,19 +55,25 @@ namespace Files.App.Services.Settings
 
 		public GroupOption DefaultGroupOption
 		{
-			get => (GroupOption)Get((long)GroupOption.None);
+			get => GetEnum(GroupOption.None);
 			set => Set((long)value);
+		}
+
+		public string DefaultGroupColumnId
+		{
+			get => Get(string.Empty) ?? string.Empty;
+			set => Set(value);
 		}
 
 		public SortDirection DefaultDirectoryGroupDirection
 		{
-			get => (SortDirection)Get((long)SortDirection.Ascending);
+			get => GetEnum(SortDirection.Ascending);
 			set => Set((long)value);
 		}
 
 		public GroupByDateUnit DefaultGroupByDateUnit
 		{
-			get => (GroupByDateUnit)Get((long)GroupByDateUnit.Year);
+			get => GetEnum(GroupByDateUnit.Year);
 			set => Set((long)value);
 		}
 
@@ -132,6 +144,12 @@ namespace Files.App.Services.Settings
 		}
 
 		public List<string>? ColumnOrder
+		{
+			get => Get<List<string>>(null);
+			set => Set(value);
+		}
+
+		public List<string>? DefaultPropertyColumns
 		{
 			get => Get<List<string>>(null);
 			set => Set(value);

@@ -385,7 +385,7 @@ namespace Files.App.Data.Items
 				IconData ??= result;
 			}
 
-			if (Root is not null)
+			if (IconData is null && Root is not null)
 			{
 				using var thumbnail = await DriveHelpers.GetThumbnailAsync(Root);
 				IconData ??= thumbnail is not null ? await thumbnail.ToByteArrayAsync() : null;

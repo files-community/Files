@@ -329,6 +329,8 @@ namespace Files.App.Helpers
 				tabLocationHeader = Strings.ThisPC.GetLocalizedResource();
 			else if (currentPath.Equals(Constants.UserEnvironmentPaths.NetworkFolderPath, StringComparison.OrdinalIgnoreCase))
 				tabLocationHeader = Strings.Network.GetLocalizedResource();
+			else if (currentPath.Equals(Constants.UserEnvironmentPaths.LibrariesFolderPath, StringComparison.OrdinalIgnoreCase))
+				tabLocationHeader = Strings.SidebarLibraries.GetLocalizedResource();
 			else if (App.LibraryManager.TryGetLibrary(currentPath, out var library))
 			{
 				var libraryName = System.IO.Path.GetFileNameWithoutExtension(library.Path)
@@ -489,7 +491,7 @@ namespace Files.App.Helpers
 
 			foreach (ListedItem item in selectedItems)
 			{
-				var type = item.PrimaryItemAttribute == StorageItemTypes.Folder
+				var type = item.PrimaryItemAttribute == StorageItemTypes.Folder && !(openViaApplicationPicker && item.IsArchive)
 					? FilesystemItemType.Directory
 					: FilesystemItemType.File;
 
@@ -530,7 +532,7 @@ namespace Files.App.Helpers
 		/// <param name="forceOpenInNewTab">Open folders in a new tab regardless of the "OpenFoldersInNewTab" option</param>
 		public static async Task<bool> OpenPath(string path, IShellPage associatedInstance, FilesystemItemType? itemType = null, bool openSilent = false, bool openViaApplicationPicker = false, IEnumerable<string>? selectItems = null, string? args = default, bool forceOpenInNewTab = false)
 		{
-			if (associatedInstance.ShellViewModel is null)
+			if (associatedInstance?.ShellViewModel is null)
 				return false;
 
 			if (path.StartsWith("tag:"))

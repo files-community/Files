@@ -271,6 +271,11 @@ namespace Files.App.Views.Shells
 			var contentPage = ContentPage
 				?? throw new InvalidOperationException("The content page is not available for selection.");
 
+			// Selecting the new item can scroll the renaming row away and recycle it, which cancels the rename;
+			// also skip it while a rename is being restarted after a list reset
+			if (contentPage.IsRenamingItem || contentPage.IsRenameRestartPending)
+				return;
+
 			// Raised by the directory watcher, which can fire while the user is typing in the
 			// omnibar - don't yank focus in that case (the omnibar's TryCancel doesn't help here
 			// because FocusFileList -> ListViewItem.Focus uses FocusState.Keyboard).
@@ -433,22 +438,42 @@ namespace Files.App.Views.Shells
 
 		protected void AppSettings_SortDirectionPreferenceUpdated(object? sender, SortDirection e)
 		{
-			ShellViewModel?.UpdateSortDirectionStatusAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortDirectionStatusAsync());
 		}
 
 		protected void AppSettings_SortOptionPreferenceUpdated(object? sender, SortOption e)
 		{
-			ShellViewModel?.UpdateSortOptionStatusAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortOptionStatusAsync());
 		}
 
 		protected void AppSettings_SortDirectoriesAlongsideFilesPreferenceUpdated(object? sender, bool e)
 		{
-			ShellViewModel?.UpdateSortDirectoriesAlongsideFilesAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortDirectoriesAlongsideFilesAsync());
 		}
 
 		protected void AppSettings_SortFilesFirstPreferenceUpdated(object? sender, bool e)
 		{
-			ShellViewModel?.UpdateSortFilesFirstAsync();
+			_ = SortKeepingSelectionAsync(x => x.UpdateSortFilesFirstAsync());
+		}
+
+		// Reselects the selected items after sorting, since the list is rebuilt
+		private async Task SortKeepingSelectionAsync(Func<ShellViewModel, Task> sort)
+		{
+			if (ShellViewModel is null)
+				return;
+
+			var contentPage = ContentPage;
+			var selectedItems = contentPage?.SelectedItems.ToList();
+
+			await sort(ShellViewModel);
+
+			if (selectedItems is not { Count: > 0 } || contentPage != ContentPage)
+				return;
+
+			// Items that kept their position stay selected, so only the others are added back
+			var currentItems = contentPage!.SelectedItems;
+			if (currentItems.All(selectedItems.Contains))
+				contentPage.ItemManipulationModel.AddSelectedItems(selectedItems.Except(currentItems).ToList());
 		}
 
 		protected void CoreWindow_PointerPressed(object sender, PointerRoutedEventArgs args)

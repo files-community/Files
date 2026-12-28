@@ -154,22 +154,22 @@ namespace Files.App.Utils.Shell
 			=> PInvoke.OleGetClipboard(out IDataObject dataObject).Succeeded ? dataObject : null;
 
 		/// <summary>Reads virtual-file descriptors from a clipboard data object.</summary>
-		public static IReadOnlyList<FileDescriptor> GetFileDescriptors(IDataObject dataObject)
+		public static IReadOnlyList<FileDescriptor>? GetFileDescriptors(IDataObject dataObject)
 		{
 			if (!TryGetData(dataObject, FileGroupDescriptorFormat, -1, TYMED.TYMED_HGLOBAL, out STGMEDIUM medium))
-				return [];
+				return null;
 
 			void* data = null;
 			try
 			{
 				data = PInvoke.GlobalLock(medium.u.hGlobal);
 				if (data is null)
-					return [];
+					return null;
 
 				FILEGROUPDESCRIPTORW* group = (FILEGROUPDESCRIPTORW*)data;
 				nuint dataSize = PInvoke.GlobalSize(medium.u.hGlobal);
 				if (group->cItems > int.MaxValue || (nuint)FILEGROUPDESCRIPTORW.SizeOf((int)group->cItems) > dataSize)
-					return [];
+					return null;
 
 				var descriptors = new List<FileDescriptor>((int)group->cItems);
 				for (int index = 0; index < group->cItems; index++)

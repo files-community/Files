@@ -40,6 +40,7 @@ SetWindowPos
 SetFocus
 SetActiveWindow
 IsIconic
+InSendMessage
 CopyFileFromApp
 MoveFileFromApp
 DeleteFileFromApp
@@ -169,6 +170,9 @@ GetModuleHandle
 LoadLibrary
 FreeLibrary
 LoadString
+LCMapStringEx
+LCMAP_SORTKEY
+CompareStringEx
 SHEmptyRecycleBin
 SHFileOperation
 SHGetFolderPath
@@ -181,6 +185,9 @@ FileOperation
 IFileOperation
 IShellItem2
 PSGetPropertyKeyFromName
+PSEnumeratePropertyDescriptions
+IPropertyDescriptionList
+IPropertyDescription
 ShellExecuteEx
 CoTaskMemFree
 QueryDosDevice
@@ -217,6 +224,7 @@ FSCTL_SET_COMPRESSION
 FSCTL_DISMOUNT_VOLUME
 FSCTL_LOCK_VOLUME
 FILE_FILE_COMPRESSION
+FILE_NAMED_STREAMS
 WM_WINDOWPOSCHANGING
 WINDOWPOS
 UnregisterClass
@@ -421,6 +429,7 @@ FOLDERID_ComputerFolder
 COPYENGINE_E_RECYCLE_BIN_NOT_FOUND
 COPYENGINE_E_USER_CANCELLED
 COPYENGINE_S_DONT_PROCESS_CHILDREN
+COPYENGINE_S_PENDING_DELETE
 CMINVOKECOMMANDINFOEX
 GCS_VERBW
 OleGetClipboard
@@ -462,3 +471,11 @@ UpdateProcThreadAttribute
 InitializeProcThreadAttributeList
 CreateProcess
 VkKeyScan
+IShellFolder2
+PSGetNameFromPropertyKey
+SHCOLSTATE
+SHELLDETAILS
+StrRetToBuf
+CoInternetCreateSecurityManager
+SetThreadPriority
+GetCurrentThread

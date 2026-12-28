@@ -60,7 +60,15 @@ namespace Files.App.Services.DateTimeFormatter
 		}
 
 		protected static string ToString(DateTimeOffset offset, string format)
-			=> offset.ToLocalTime().ToString(format, cultureInfo);
+		{
+			var time = offset.ToLocalTime();
+			var calendar = cultureInfo.DateTimeFormat.Calendar;
+
+			// Some calendars only cover a limited range of dates
+			var isSupported = time.DateTime >= calendar.MinSupportedDateTime && time.DateTime <= calendar.MaxSupportedDateTime;
+
+			return time.ToString(format, isSupported ? cultureInfo : CultureInfo.InvariantCulture);
+		}
 
 		private static int GetWeekOfYear(DateTimeOffset t)
 		{

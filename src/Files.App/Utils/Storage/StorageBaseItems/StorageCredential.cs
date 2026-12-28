@@ -60,8 +60,14 @@ namespace Files.App.Utils.Storage
 			}
 		}
 
+		/// <summary>
+		/// Gets whether a password was entered, which may be empty
+		/// </summary>
+		public bool HasPassword
+			=> _password is not null;
+
 		public StorageCredential()
-			: this(string.Empty, string.Empty)
+			: this(string.Empty, (string?)null)
 		{
 		}
 
