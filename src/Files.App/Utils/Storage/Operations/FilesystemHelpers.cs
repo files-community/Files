@@ -161,8 +161,7 @@ namespace Files.App.Utils.Storage
 				App.HistoryWrapper.AddHistory(history);
 
 			// Execute removal tasks concurrently in background
-			var sourcePaths = source.Select(x => x.Path);
-			_ = Task.WhenAll(sourcePaths.Select(jumpListService.RemoveFolderAsync));
+			_ = jumpListService.RemoveFoldersAsync(source.Select(x => x.Path));
 
 			var itemsCount = banner.TotalItemsCount;
 
@@ -505,8 +504,7 @@ namespace Files.App.Utils.Storage
 			}
 
 			// Execute removal tasks concurrently in background
-			var sourcePaths = source.Select(x => x.Path);
-			_ = Task.WhenAll(sourcePaths.Select(jumpListService.RemoveFolderAsync));
+			_ = jumpListService.RemoveFoldersAsync(source.Select(x => x.Path));
 
 			var itemsCount = banner.TotalItemsCount;
 
