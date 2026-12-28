@@ -250,6 +250,18 @@ namespace Files.App.ViewModels
 				name = library.Text;
 			}
 
+			string? pathRoot = null;
+			if (!FtpHelpers.IsFtpPath(value))
+			{
+				pathRoot = Path.GetPathRoot(value);
+			}
+
+			// For a rooted, non-library path the lookup is started early, so it's usually done by the time
+			// it's awaited below, and awaiting it doesn't have to wait for the UI thread again
+			var gitDirectoryTask = !LibraryManager.IsLibraryPath(value) && Path.IsPathRooted(value)
+				? Task.Run(() => GitHelpers.GetGitRepositoryPath(value, pathRoot))
+				: null;
+
 			WorkingDirectoryModified?.Invoke(this, new WorkingDirectoryModifiedEventArgs { Path = value, IsLibrary = isLibrary, Name = name });
 			_ = ShellFolderColumns.GetAsync(value);
 
@@ -265,13 +277,7 @@ namespace Files.App.ViewModels
 
 			WorkingDirectory = value;
 
-			string? pathRoot = null;
-			if (!FtpHelpers.IsFtpPath(WorkingDirectory))
-			{
-				pathRoot = Path.GetPathRoot(WorkingDirectory);
-			}
-
-			var gitDirectory = await Task.Run(() => GitHelpers.GetGitRepositoryPath(value, pathRoot));
+			var gitDirectory = await (gitDirectoryTask ?? Task.Run(() => GitHelpers.GetGitRepositoryPath(value, pathRoot)));
 			if (isDisposed || WorkingDirectory != value)
 				return;
 
