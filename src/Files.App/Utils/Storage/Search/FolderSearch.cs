@@ -4,6 +4,7 @@
 using Files.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Enumeration;
 using System.Text.RegularExpressions;
@@ -29,6 +30,8 @@ namespace Files.App.Utils.Storage
 
 		private const uint defaultStepSize = 500;
 
+		private const int folderReaderCount = 8;
+
 		public string? Query { get; set; }
 
 		public string? Folder { get; set; }
@@ -44,6 +47,8 @@ namespace Files.App.Utils.Storage
 		/// </summary>
 		public event EventHandler<IReadOnlyList<ListedItem>>? SearchTick;
 
+		// Several folders are read at the same time
+		private readonly Lock resultsLock = new();
 		private readonly IntervalSampler tickSampler = new(500);
 		private readonly HashSet<string> indexedResultPaths = new(StringComparer.OrdinalIgnoreCase);
 		private readonly List<ShortcutItem> shortcutResults = [];
@@ -177,22 +182,29 @@ namespace Files.App.Utils.Storage
 			if (token.IsCancellationRequested)
 				return;
 
-			results.Add(item);
-			pendingResults.Add(item);
-			if (item is ShortcutItem shortcutItem)
-				shortcutResults.Add(shortcutItem);
+			lock (resultsLock)
+			{
+				results.Add(item);
+				pendingResults.Add(item);
+				if (item is ShortcutItem shortcutItem)
+					shortcutResults.Add(shortcutItem);
+			}
 
 			RaiseSearchTickIfDue(token);
 		}
 
 		private void RaiseSearchTickIfDue(CancellationToken token)
 		{
-			if (pendingResults.Count == 0 || token.IsCancellationRequested || (hasRaisedTick && !tickSampler.CheckNow()))
-				return;
+			List<ListedItem> batch;
+			lock (resultsLock)
+			{
+				if (pendingResults.Count == 0 || token.IsCancellationRequested || (hasRaisedTick && !tickSampler.CheckNow()))
+					return;
 
-			var batch = pendingResults;
-			pendingResults = [];
-			hasRaisedTick = true;
+				batch = pendingResults;
+				pendingResults = [];
+				hasRaisedTick = true;
+			}
 
 			SearchTick?.Invoke(this, batch);
 		}
@@ -559,19 +571,39 @@ namespace Files.App.Utils.Storage
 			var showProtectedSystemFiles = UserSettingsService.FoldersSettingsService.ShowProtectedSystemFiles;
 			var showDotFiles = UserSettingsService.FoldersSettingsService.ShowDotFiles;
 
-			var pendingFolders = new Queue<(string Path, bool UseFindTimeout)>();
-			pendingFolders.Enqueue((root, RequiresFindTimeout(root)));
+			using var pendingFolders = new BlockingCollection<(string Path, bool UseFindTimeout)> { (root, RequiresFindTimeout(root)) };
+			var pendingFolderCount = 1;
 
-			while (pendingFolders.TryDequeue(out var pendingFolder))
+			// The suggestions keep the order of the folders, since only the first items are used
+			var readers = new Task[MaxItemCount > 0 ? 1 : folderReaderCount];
+			for (var i = 0; i < readers.Length; i++)
+				readers[i] = Task.Factory.StartNew(SearchPendingFolders, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+			Task.WaitAll(readers);
+
+			void SearchPendingFolders()
 			{
-				var (folder, useFindTimeout) = pendingFolder;
-				if (token.IsCancellationRequested || results.Count >= UsedMaxItemCount)
-					return;
+				foreach (var (folder, useFindTimeout) in pendingFolders.GetConsumingEnumerable())
+				{
+					try
+					{
+						if (!token.IsCancellationRequested && results.Count < UsedMaxItemCount)
+							SearchFolder(folder, useFindTimeout);
+					}
+					finally
+					{
+						if (Interlocked.Decrement(ref pendingFolderCount) == 0)
+							pendingFolders.CompleteAdding();
+					}
+				}
+			}
 
+			void SearchFolder(string folder, bool useFindTimeout)
+			{
 				using (var findHandle = FindFirstFile(folder, useFindTimeout, out var findData, token))
 				{
 					if (findHandle is null || findHandle.IsInvalid)
-						continue;
+						return;
 
 					do
 					{
@@ -584,7 +616,10 @@ namespace Files.App.Utils.Storage
 						var reparseTag = attributes.HasFlag(FileAttributes.ReparsePoint) ? findData.dwReserved0 : 0;
 
 						if (isDirectory && !IsNameSurrogateReparseTag(reparseTag))
-							pendingFolders.Enqueue((Path.Combine(folder, fileName), useFindTimeout || IsCloudFilesReparseTag(reparseTag)));
+						{
+							Interlocked.Increment(ref pendingFolderCount);
+							pendingFolders.Add((Path.Combine(folder, fileName), useFindTimeout || IsCloudFilesReparseTag(reparseTag)));
+						}
 
 						if (!FileSystemName.MatchesWin32Expression(expression, fileName))
 							continue;
