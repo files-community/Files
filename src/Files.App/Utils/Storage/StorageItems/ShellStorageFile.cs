@@ -110,6 +110,8 @@ namespace Files.App.Utils.Storage
 		public override bool IsOfType(StorageItemTypes type) => type is StorageItemTypes.File;
 
 		public override IAsyncOperation<BaseStorageFolder?> GetParentAsync() => throw new NotSupportedException();
+
+		// Returns the data read when the item was created, which isn't updated if the file changes
 		public override IAsyncOperation<BaseBasicProperties> GetBasicPropertiesAsync()
 			=> Task.FromResult<BaseBasicProperties>(new ShellFileBasicProperties(item)).AsAsyncOperation();
 

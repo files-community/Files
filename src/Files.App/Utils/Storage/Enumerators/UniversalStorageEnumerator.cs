@@ -32,7 +32,9 @@ namespace Files.App.Utils.Storage
 			uint count = 0;
 			var firstRound = true;
 
-			// Shell folders start again from the first item for each batch, so every batch is larger than the previous one
+			// Shell folders start again from the first item for each batch, so every batch is larger than the previous one,
+			// with a limit so that the list is still updated often in folders that take a long time to read
+			const uint maxBatchSize = 2000;
 			uint nextBatchSize = 300;
 
 			IUserSettingsService userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
@@ -57,7 +59,7 @@ namespace Files.App.Utils.Storage
 				}
 				else
 				{
-					nextBatchSize *= 2;
+					nextBatchSize = Math.Min(nextBatchSize * 2, maxBatchSize);
 				}
 
 				try
