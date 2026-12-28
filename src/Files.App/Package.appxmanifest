@@ -178,7 +178,7 @@
         <!-- Register iterable interfaces for metadata-based cross-process marshalling. -->
         <Extension Category="windows.activatableClass.proxyStub">
             <ProxyStub ClassId="00000355-0000-0000-C000-000000000046">
-                <Path>Files.App.Server\Files.App.Server.winmd</Path>
+                <Path>Files.App.Server.winmd</Path>
                 <Interface Name="Windows.Foundation.Collections.IIterable`1&lt;Files.App.Server.ShellNewEntryInfo&gt;" InterfaceId="f84606bf-a1f7-52dd-a029-d07684e16d31" />
                 <Interface Name="Windows.Foundation.Collections.IIterator`1&lt;Files.App.Server.ShellNewEntryInfo&gt;" InterfaceId="a8fb8429-971b-527d-b989-86b48406ee5f" />
                 <Interface Name="Windows.Foundation.Collections.IIterable`1&lt;Files.App.Server.PinnedFolderInfo&gt;" InterfaceId="f063ac3f-49df-561b-8072-a923b6d44fec" />
@@ -198,7 +198,7 @@
         </Extension>
         <Extension Category="windows.activatableClass.outOfProcessServer">
             <OutOfProcessServer ServerName="Files.App.Server" uap5:IdentityType="activateAsActivator">
-                <Path>Files.App.Server\Files.App.Server.exe</Path>
+                <Path>Files.App.Server.exe</Path>
                 <Instancing>singleInstance</Instancing>
                 <ActivatableClass ActivatableClassId="Files.App.Server.AppService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.DriveService" />

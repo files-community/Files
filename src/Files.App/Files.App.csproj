@@ -176,4 +176,11 @@
         <AdditionalFiles Include="Strings\en-US\Resources.resw" />
     </ItemGroup>
 
+    <!-- Put the server's Native AOT outputs and WinRT metadata at the package root. -->
+    <Target Name="PlaceServerAtPackageRoot" AfterTargets="_AddMsixSubfolderProjectsToPayload">
+        <ItemGroup>
+            <AppxPackagePayload Condition="'%(AppxPackagePayload.Filename)' == 'Files.App.Server'" TargetPath="%(AppxPackagePayload.Filename)%(AppxPackagePayload.Extension)" />
+            <AppxUploadPackagePayload Condition="'%(AppxUploadPackagePayload.Filename)' == 'Files.App.Server'" TargetPath="%(AppxUploadPackagePayload.Filename)%(AppxUploadPackagePayload.Extension)" />
+        </ItemGroup>
+    </Target>
 </Project>
