@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.Storage;
@@ -459,11 +460,30 @@ namespace Files.App
 						break;
 
 					case ParsedCommandType.OutputPath:
-						App.OutputPath = command.Payload;
+						if (IsFileDialogOutputPath(command.Payload))
+							App.OutputPath = command.Payload;
 						break;
 				}
 			}
 		}
+
+		// The file dialogs pass a file that GetTempFileName created in the temp folder
+		private static bool IsFileDialogOutputPath(string path)
+		{
+			if (path.Contains('\0') || !IO.Path.IsPathFullyQualified(path) || !FileDialogOutputNameRegex().IsMatch(IO.Path.GetFileName(path)))
+				return false;
+
+			var directory = IO.Path.GetDirectoryName(IO.Path.GetFullPath(path));
+			var tempDirectory = IO.Path.TrimEndingDirectorySeparator(IO.Path.GetFullPath(IO.Path.GetTempPath()));
+			if (!string.Equals(directory, tempDirectory, StringComparison.OrdinalIgnoreCase))
+				return false;
+
+			var file = new IO.FileInfo(path);
+			return file.Exists && !file.Attributes.HasFlag(IO.FileAttributes.ReparsePoint);
+		}
+
+		[GeneratedRegex(@"^fsd[0-9A-F]{1,4}\.tmp$", RegexOptions.IgnoreCase)]
+		private static partial Regex FileDialogOutputNameRegex();
 
 		public bool SetCanWindowToFront(bool canWindowToFront)
 		{
