@@ -49,16 +49,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Include="..\Files.App.Server\bin\$(Platform)\$(Configuration)\$(TargetFramework)\win-$(Platform)\Files.App.Server.winmd">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <Link>Files.App.Server.winmd</Link>
-            <Visible>false</Visible>
-        </None>
-    </ItemGroup>
-
-    <ItemGroup>
         <ProjectReference Include="..\Files.Storage\Files.Storage.csproj" />
         <ProjectReference Include="..\Files.Shared\Files.Shared.csproj" />
     </ItemGroup>
 
+    <!-- MsixSubfolder collects Native AOT publish outputs before the server resolves its project references. -->
+    <Target Name="ResolveServerPublishReferences" BeforeTargets="PrepareForPublish" DependsOnTargets="ResolveReferences" />
 </Project>
