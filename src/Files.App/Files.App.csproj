@@ -176,6 +176,13 @@
         <AdditionalFiles Include="Strings\en-US\Resources.resw" />
     </ItemGroup>
 
+    <!-- MakePri has already merged the library resources into resources.pri. -->
+    <Target Name="ExcludeMergedLibraryPris" BeforeTargets="_ComputeAppxPackagePayload">
+        <ItemGroup>
+            <PackagingOutputs Remove="@(_PriFile)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+        </ItemGroup>
+    </Target>
+
     <!-- Put the server's Native AOT outputs and WinRT metadata at the package root. -->
     <Target Name="PlaceServerAtPackageRoot" AfterTargets="_AddMsixSubfolderProjectsToPayload">
         <ItemGroup>
