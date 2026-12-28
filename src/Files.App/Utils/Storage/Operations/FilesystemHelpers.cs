@@ -629,7 +629,7 @@ namespace Files.App.Utils.Storage
 				App.HistoryWrapper.AddHistory(history);
 			}
 
-			await jumpListService.RemoveFolderAsync(source.Path); // Remove items from jump list
+			_ = jumpListService.RemoveFolderAsync(source.Path); // Remove items from jump list
 
 			await Task.Yield();
 			return returnStatus;
