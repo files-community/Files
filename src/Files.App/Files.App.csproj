@@ -138,7 +138,7 @@
         <PackageReference Include="SharpZipLib" />
         <PackageReference Include="System.Drawing.Common" />
         <PackageReference Include="Microsoft.WindowsAppSDK" />
-        <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" VersionOverride="1.7.261119100" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" VersionOverride="1.7.261211100-preview" PrivateAssets="all" />
         <PackageReference Include="Microsoft.Graphics.Win2D" />
         <PackageReference Include="TagLibSharp" />
         <PackageReference Include="UTF.Unknown" />
