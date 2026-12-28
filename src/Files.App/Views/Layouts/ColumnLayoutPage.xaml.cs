@@ -277,7 +277,6 @@ namespace Files.App.Views.Layouts
 			{
 				columnsOwner = (navArgs.AssociatedTabInstance as FrameworkElement)?.FindAscendant<ColumnsLayoutPage>();
 				var index = (navArgs.AssociatedTabInstance as ColumnShellPage)?.ColumnParams?.Column;
-				navArgs.FocusOnNavigation = index == columnsOwner?.FocusIndex;
 
 				if (index < columnsOwner?.FocusIndex)
 					FileList.ContainerContentChanging += HighlightPathDirectory;
