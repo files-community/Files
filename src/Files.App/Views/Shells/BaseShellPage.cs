@@ -752,7 +752,13 @@ namespace Files.App.Views.Shells
 					SetLoadingIndicatorForTabs(false);
 
 					if (ContentPage is not null)
+					{
+						// Sorting the search results keeps the first visible item in place, which is only applied with the layout
+						if (ShellViewModel?.IsSearchResults is true)
+							ContentPage.UpdateLayout();
+
 						ContentPage.ItemManipulationModel.ScrollToTop();
+					}
 
 					ToolbarViewModel.CanRefresh = true;
 					// Select previous directory
