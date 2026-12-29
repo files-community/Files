@@ -551,6 +551,8 @@ namespace Files.App.Views
 			if (childIndex >= RootGrid.Children.Count)
 				return;
 
+			var removedPane = GetPane(index);
+
 			// Left pane is being removed
 			if (childIndex == 0)
 			{
@@ -598,10 +600,17 @@ namespace Files.App.Views
 				}
 
 				_NavParamsRight = null;
+
+				if (removedPane is not null && ActivePane == (IShellPage)removedPane)
+					ActivePane = GetPane(0);
 			}
 
 			Pane_ContentChanged(null, null!);
 			NotifyPropertyChanged(nameof(IsMultiPaneActive));
+
+			// Nothing uses the pane anymore, and it would keep watching its folder
+			if (removedPane is not null)
+				DisposePane(removedPane);
 		}
 
 		private void SetShadow()
@@ -1071,14 +1080,7 @@ namespace Files.App.Views
 
 			// Dispose panes
 			foreach (var pane in GetPanes())
-			{
-				pane.Loaded -= Pane_Loaded;
-				pane.ContentChanged -= Pane_ContentChanged;
-				pane.GotFocus -= Pane_GotFocus;
-				pane.RightTapped -= Pane_RightTapped;
-				pane.RemoveHandler(UIElement.PointerPressedEvent, _panePointerPressedHandler);
-				pane.Dispose();
-			}
+				DisposePane(pane);
 
 			// Dispose sizers
 			foreach (var sizer in GetSizers())
@@ -1093,6 +1095,16 @@ namespace Files.App.Views
 			RootGrid.Children.Clear();
 			RootGrid.RowDefinitions.Clear();
 			RootGrid.ColumnDefinitions.Clear();
+		}
+
+		private void DisposePane(ModernShellPage pane)
+		{
+			pane.Loaded -= Pane_Loaded;
+			pane.ContentChanged -= Pane_ContentChanged;
+			pane.GotFocus -= Pane_GotFocus;
+			pane.RightTapped -= Pane_RightTapped;
+			pane.RemoveHandler(UIElement.PointerPressedEvent, _panePointerPressedHandler);
+			pane.Dispose();
 		}
 	}
 }
