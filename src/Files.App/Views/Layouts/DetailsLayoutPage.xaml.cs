@@ -190,6 +190,8 @@ namespace Files.App.Views.Layouts
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
 		{
+			// Sorting keeps the first visible item in place, which is only applied with the layout
+			FileList.UpdateLayout();
 			ContentScroller?.ChangeView(null, 0, null, true);
 			ResetKeyboardFocusPosition();
 		}
