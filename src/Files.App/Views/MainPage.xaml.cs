@@ -255,6 +255,10 @@ namespace Files.App.Views
 				{
 					lines[fileName] = (ex.LineNumber ?? 0) + 1;
 				}
+				catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+				{
+					// Missing files have no lines to report
+				}
 				catch (Exception ex)
 				{
 					App.Logger.LogWarning(ex, "Could not find the lines of the invalid settings.");
