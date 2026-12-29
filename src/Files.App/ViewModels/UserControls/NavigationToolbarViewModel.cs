@@ -1522,6 +1522,18 @@ namespace Files.App.ViewModels.UserControls
 				_suggestSearchCTS.Cancel();
 		}
 
+		/// <summary>
+		/// Clears the path suggestions and drops any that are still loading, so they can't show before the next populate.
+		/// </summary>
+		public void ClearPathModeSuggestions()
+		{
+			if (!_isDisposed)
+				_pathModeSuggestionsCTS.Cancel();
+
+			IsPathModeSuggestionAutoSelected = false;
+			PathModeSuggestionItems.Clear();
+		}
+
 		// Disposer
 
 		public void Dispose()
