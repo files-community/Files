@@ -291,6 +291,11 @@ namespace Files.App.Data.Contracts
 		bool ShowSystemTrayIcon { get; set; }
 
 		/// <summary>
+		/// Gets or sets a value indicating whether or not to keep an index of the file names for faster searches.
+		/// </summary>
+		bool UseSearchIndex { get; set; }
+
+		/// <summary>
 		/// Gets or sets a value indicating the default option to resolve conflicts.
 		/// </summary>
 		FileNameConflictResolveOptionType ConflictsResolveOption { get; set; }

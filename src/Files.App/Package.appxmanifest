@@ -208,6 +208,7 @@
                 <ActivatableClass ActivatableClassId="Files.App.Server.LocationService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.PinnedFoldersService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.RecycleBinService" />
+                <ActivatableClass ActivatableClassId="Files.App.Server.SearchService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.SettingsService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.ShellService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.UpdateService" />

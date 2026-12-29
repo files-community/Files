@@ -1401,6 +1401,10 @@ namespace Files.App.ViewModels.UserControls
 
 			if (string.IsNullOrWhiteSpace(OmnibarSearchModeText))
 			{
+				// The first search is faster if the index is ready before the user types
+				if (UserSettingsService.GeneralSettingsService.UseSearchIndex && ContentPageContext.ShellPage.ShellViewModel?.WorkingDirectory is { Length: > 0 } folder)
+					_ = FolderSearch.PrepareIndexAsync(folder);
+
 				var previousSearchQueries = UserSettingsService.GeneralSettingsService.PreviousSearchQueriesList;
 				if (previousSearchQueries is not null)
 					newSuggestions.AddRange(previousSearchQueries.Select(query => new SuggestionModel(query, true)));

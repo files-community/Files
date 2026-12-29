@@ -353,6 +353,12 @@ namespace Files.App.Services.Settings
 			set => Set(value, BackgroundSettings.ShowSystemTrayIconKey);
 		}
 
+		public bool UseSearchIndex
+		{
+			get => Get(BackgroundSettings.UseSearchIndexDefault, BackgroundSettings.UseSearchIndexKey);
+			set => Set(value, BackgroundSettings.UseSearchIndexKey);
+		}
+
 		public FileNameConflictResolveOptionType ConflictsResolveOption
 		{
 			get => GetEnum(FileNameConflictResolveOptionType.GenerateNewName);

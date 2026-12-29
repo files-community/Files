@@ -21,6 +21,7 @@ using WinRT;
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<DriveItemInfo>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<DrivePropertiesInfo>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<RecycleBinInfo>))]
+[assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<NameSearchInfo>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<string>>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<ShellNewEntryInfo>>))]
 [assembly: GeneratedWinRTExposedExternalType(typeof(ServerAsyncOperation<IReadOnlyList<PinnedFolderInfo>>))]

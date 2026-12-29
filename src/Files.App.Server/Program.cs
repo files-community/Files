@@ -28,6 +28,7 @@ class Program
 		typeof(LocationService),
 		typeof(PinnedFoldersService),
 		typeof(RecycleBinService),
+		typeof(SearchService),
 		typeof(SettingsService),
 		typeof(ShellService),
 		typeof(UpdateService),

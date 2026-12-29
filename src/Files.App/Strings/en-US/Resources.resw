@@ -4999,4 +4999,10 @@
   <data name="InvalidSettingLine" xml:space="preserve">
     <value>{0} (line {1})</value>
   </data>
+  <data name="UseSearchIndex" xml:space="preserve">
+    <value>Index file names for faster searches</value>
+  </data>
+  <data name="UseSearchIndexDescription" xml:space="preserve">
+    <value>Only for internal drives. The index stays on your computer.</value>
+  </data>
 </root>

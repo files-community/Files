@@ -353,6 +353,20 @@ namespace Files.App.ViewModels.Settings
 			}
 		}
 
+		public bool UseSearchIndex
+		{
+			get => UserSettingsService.GeneralSettingsService.UseSearchIndex;
+			set
+			{
+				if (value != UserSettingsService.GeneralSettingsService.UseSearchIndex)
+				{
+					UserSettingsService.GeneralSettingsService.UseSearchIndex = value;
+
+					OnPropertyChanged();
+				}
+			}
+		}
+
 		// TODO remove when feature is marked as stable
 		public bool ShowFlattenOptions
 		{
