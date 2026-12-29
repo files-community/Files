@@ -85,6 +85,15 @@ namespace Files.App.Helpers
 			}
 		}
 
+		/// <summary>
+		/// Gets the main window's root element, or null once the main window is closed.
+		/// </summary>
+		public static FrameworkElement? RootAppElement
+		{
+			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+			get => App.AppModel.IsMainWindowClosed ? null : (FrameworkElement)MainWindow.Instance.Content;
+		}
+
 		private static bool canShowDialog = true;
 		public static bool CanShowDialog
 		{

@@ -9,10 +9,9 @@ namespace Files.App.Dialogs
 {
 	public sealed partial class CloneRepoDialog : ContentDialog, IDialog<CloneRepoDialogViewModel>
 	{
-		private FrameworkElement RootAppElement
+		private FrameworkElement? RootAppElement
 		{
-			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-			get => (FrameworkElement)MainWindow.Instance.Content;
+			get => UIHelpers.RootAppElement;
 		}
 
 		public CloneRepoDialogViewModel ViewModel

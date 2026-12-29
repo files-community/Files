@@ -120,6 +120,10 @@ namespace Files.App.Helpers
 					// unpredictable schedule, so keep refocusing until focus verifiably sticks
 					for (int i = 0; i < 20; i++)
 					{
+						// Focus and selection calls stall once the main window is closed
+						if (App.AppModel.IsMainWindowClosed)
+							return;
+
 						if (inputText.XamlRoot is not null &&
 							Equals(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(inputText.XamlRoot), inputText))
 							return;
