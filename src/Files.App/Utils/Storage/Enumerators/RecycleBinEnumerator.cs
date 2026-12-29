@@ -7,6 +7,7 @@ using System.IO;
 using System.IO.Enumeration;
 using System.Security.Principal;
 using System.Text;
+using System.Threading.Channels;
 using Windows.Storage;
 
 namespace Files.App.Utils.Storage
@@ -23,6 +24,10 @@ namespace Files.App.Utils.Storage
 		private const string InfoPrefix = "$I";
 
 		private const int MaxParallelReads = 8;
+
+		// About a screen of rows, then more at once to keep the reads parallel
+		private const int FirstBatchSize = 100;
+		private const int BatchSize = 2000;
 
 		// The header and the longest path that Windows supports
 		private const int MaxInfoLength = 28 + 32768 * sizeof(char);
@@ -55,19 +60,31 @@ namespace Files.App.Utils.Storage
 			if (identity.User?.Value is not { } sid)
 				return items;
 
+			var batches = Channel.CreateUnbounded<List<ListedItem>>();
+			_ = ReadDrivesAsync();
+
 			try
 			{
-				var drives = DriveInfo.GetDrives().Select(drive => Task.Run(() => ListDriveAsync(drive, sid, iconSize, cancellationToken))).ToList();
-				foreach (var drive in drives)
+				// A small Recycle Bin is read before the first update, so its items appear in one go
+				var nextUpdate = Task.Delay(100, cancellationToken);
+				while (true)
 				{
-					// Show the items of the other drives when one is slow, for example a hard drive that was asleep
-					if (items.Count > 0 && await Task.WhenAny(drive, Task.Delay(500, cancellationToken)) != drive && !cancellationToken.IsCancellationRequested)
+					var hasBatch = batches.Reader.WaitToReadAsync(cancellationToken).AsTask();
+					if (items.Count > 0 && await Task.WhenAny(nextUpdate, hasBatch) == nextUpdate && !batches.Reader.Completion.IsCompleted)
 					{
+						cancellationToken.ThrowIfCancellationRequested();
 						await intermediateAction(items);
 						items.Clear();
+
+						// Each update resets the list, so the next one only comes when a drive is slow
+						nextUpdate = Task.Delay(2000, cancellationToken);
 					}
 
-					items.AddRange(await drive.WaitAsync(cancellationToken));
+					if (!await hasBatch)
+						break;
+
+					while (batches.Reader.TryRead(out var batch))
+						items.AddRange(batch);
 				}
 			}
 			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) // The folder was left
@@ -75,6 +92,19 @@ namespace Files.App.Utils.Storage
 			}
 
 			return items;
+
+			async Task ReadDrivesAsync()
+			{
+				try
+				{
+					await Task.WhenAll(DriveInfo.GetDrives().Select(drive => Task.Run(() => ListDriveAsync(drive, sid, iconSize, batches.Writer, cancellationToken))));
+					batches.Writer.Complete();
+				}
+				catch (Exception ex)
+				{
+					batches.Writer.Complete(ex);
+				}
+			}
 		}
 
 		/// <summary>
@@ -106,11 +136,10 @@ namespace Files.App.Utils.Storage
 				? (await Task.Run(() => GetItemAsync(path, CancellationToken.None)))?.ItemNameRaw
 				: null;
 
-		private static async Task<List<ListedItem>> ListDriveAsync(DriveInfo drive, string sid, uint iconSize, CancellationToken cancellationToken)
+		private static async Task ListDriveAsync(DriveInfo drive, string sid, uint iconSize, ChannelWriter<List<ListedItem>> batches, CancellationToken cancellationToken)
 		{
-			var items = new List<ListedItem>();
 			if (drive.DriveType is System.IO.DriveType.Network || !drive.IsReady)
-				return items;
+				return;
 
 			// Drives without permissions, like exFAT, can keep the items next to the folders of the users
 			var root = Path.Combine(drive.Name, "$Recycle.Bin");
@@ -119,7 +148,7 @@ namespace Files.App.Utils.Storage
 				try
 				{
 					if (Directory.Exists(folder))
-						items.AddRange(await ListFolderAsync(folder, iconSize, cancellationToken));
+						await ListFolderAsync(folder, iconSize, batches, cancellationToken);
 				}
 				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 				{
@@ -127,11 +156,9 @@ namespace Files.App.Utils.Storage
 					App.Logger.LogWarning(ex, "Failed to read the Recycle Bin of a drive.");
 				}
 			}
-
-			return items;
 		}
 
-		private static async Task<List<ListedItem>> ListFolderAsync(string folder, uint iconSize, CancellationToken cancellationToken)
+		private static async Task ListFolderAsync(string folder, uint iconSize, ChannelWriter<List<ListedItem>> batches, CancellationToken cancellationToken)
 		{
 			var infoNames = new List<string>();
 			var dataEntries = new Dictionary<string, DataEntry>(StringComparer.OrdinalIgnoreCase);
@@ -144,7 +171,7 @@ namespace Files.App.Utils.Storage
 			foreach (var entry in entries)
 			{
 				if (cancellationToken.IsCancellationRequested)
-					return [];
+					return;
 
 				var name = Path.GetFileName(entry.Path);
 				if (name.StartsWith(InfoPrefix, StringComparison.OrdinalIgnoreCase))
@@ -156,32 +183,35 @@ namespace Files.App.Utils.Storage
 			// A "$I" file can remain after its item was deleted
 			infoNames.RemoveAll(name => !dataEntries.ContainsKey(name));
 
-			var infoEntries = new InfoEntry?[infoNames.Count];
-			Parallel.For(0, infoNames.Count, new() { MaxDegreeOfParallelism = MaxParallelReads }, (index, state) =>
-			{
-				if (cancellationToken.IsCancellationRequested)
-					state.Stop();
-				else
-					infoEntries[index] = ReadInfo(Path.Combine(folder, InfoPrefix + infoNames[index]));
-			});
-
 			var showDotFiles = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService.ShowDotFiles;
-			var items = new List<ListedItem>(infoNames.Count);
-			for (var index = 0; index < infoNames.Count; index++)
+			foreach (var names in infoNames.Take(FirstBatchSize).Chunk(FirstBatchSize).Concat(infoNames.Skip(FirstBatchSize).Chunk(BatchSize)))
 			{
-				if (cancellationToken.IsCancellationRequested)
-					break;
+				var infoEntries = new InfoEntry?[names.Length];
+				Parallel.For(0, names.Length, new() { MaxDegreeOfParallelism = MaxParallelReads }, (index, state) =>
+				{
+					if (cancellationToken.IsCancellationRequested)
+						state.Stop();
+					else
+						infoEntries[index] = ReadInfo(Path.Combine(folder, InfoPrefix + names[index]));
+				});
 
-				var data = dataEntries[infoNames[index]];
-				var item = infoEntries[index] is { } info ? CreateItem(data, info) : await GetItemFromShellAsync(data.Path, cancellationToken);
-				if (item?.ItemNameRaw is null || (item.ItemNameRaw.StartsWith('.') && !showDotFiles))
-					continue;
+				var items = new List<ListedItem>(names.Length);
+				for (var index = 0; index < names.Length; index++)
+				{
+					if (cancellationToken.IsCancellationRequested)
+						return;
 
-				item.PreloadedIconData = await iconCacheService.GetIconAsync(item.ItemPath, data.IsFolder ? null : item.FileExtension, data.IsFolder, iconSize);
-				items.Add(item);
+					var data = dataEntries[names[index]];
+					var item = infoEntries[index] is { } info ? CreateItem(data, info) : await GetItemFromShellAsync(data.Path, cancellationToken);
+					if (item?.ItemNameRaw is null || (item.ItemNameRaw.StartsWith('.') && !showDotFiles))
+						continue;
+
+					item.PreloadedIconData = await iconCacheService.GetIconAsync(item.ItemPath, data.IsFolder ? null : item.FileExtension, data.IsFolder, iconSize);
+					items.Add(item);
+				}
+
+				batches.TryWrite(items);
 			}
-
-			return items;
 		}
 
 		private static DataEntry GetDataEntry(ref FileSystemEntry entry)

@@ -2944,13 +2944,16 @@ namespace Files.App.ViewModels
 					return await UIFilesystemHelpers.RequestPassword(item);
 				};
 
+			// The items appear while they load, so their columns are shown first
+			var isRecycleBin = string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase);
+			if (isRecycleBin)
+				PageTypeUpdated?.Invoke(this, new PageTypeUpdatedEventArgs() { IsTypeCloudDrive = false, IsTypeRecycleBin = true });
+
 			try
 			{
 				var folderSizesToken = folderSizesCTS.Token;
 				await Task.Run(async () =>
 				{
-					var isRecycleBin = string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase);
-
 					List<ListedItem> finalList = isRecycleBin && RecycleBinEnumerator.IsSupported()
 						? await RecycleBinEnumerator.ListEntriesAsync(GetPreloadIconSize(), AddItemsAsync, cancellationToken)
 						: await UniversalStorageEnumerator.ListEntries(
