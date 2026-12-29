@@ -610,7 +610,7 @@ namespace Files.App.Utils.Storage
 			else if (fsResult == FileSystemStatusCode.InUse)
 			{
 				// TODO: Retry
-				await DialogDisplayHelper.ShowDialogAsync(DynamicDialogFactory.GetFor_FileInUseDialog());
+				await DialogDisplayHelper.ShowDialogAsync(() => DynamicDialogFactory.GetFor_FileInUseDialog());
 			}
 
 			if (deleteFromRecycleBin)
@@ -745,7 +745,7 @@ namespace Files.App.Utils.Storage
 				else if (renamed == FileSystemStatusCode.InUse)
 				{
 					// TODO: Retry
-					await DialogDisplayHelper.ShowDialogAsync(DynamicDialogFactory.GetFor_FileInUseDialog());
+					await DialogDisplayHelper.ShowDialogAsync(() => DynamicDialogFactory.GetFor_FileInUseDialog());
 				}
 				else if (renamed == FileSystemStatusCode.NotFound)
 				{
