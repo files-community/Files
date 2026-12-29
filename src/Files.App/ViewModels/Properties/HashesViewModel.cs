@@ -107,6 +107,12 @@ namespace Files.App.ViewModels.Properties
 				UserSettingsService.GeneralSettingsService.ShowHashesDictionary = ShowHashes;
 			}
 
+			if (hashInfoItem.IsEnabled)
+				_ = CalculateHashAsync(hashInfoItem);
+		}
+
+		private async Task CalculateHashAsync(HashInfoItem hashInfoItem)
+		{
 			// Don't calculate hashes for online files
 			if (_item.SyncStatusUI.SyncStatus is CloudDriveSyncStatus.FileOnline or CloudDriveSyncStatus.FolderOnline)
 			{
@@ -114,11 +120,11 @@ namespace Files.App.ViewModels.Properties
 				return;
 			}
 
-			if (hashInfoItem.HashValue is null && hashInfoItem.IsEnabled)
+			if (hashInfoItem.HashValue is null && !hashInfoItem.IsCalculating)
 			{
 				hashInfoItem.IsCalculating = true;
 
-				MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
 				{
 					try
 					{
@@ -199,12 +205,23 @@ namespace Files.App.ViewModels.Properties
 				Environment.SpecialFolder.Desktop,
 				out var filePath);
 
-			// Only the hashes that are shown are calculated for the current file
-			var algorithm = Hashes.LastOrDefault(x => x.IsEnabled)?.Algorithm ?? "MD5";
+			if (!result || filePath is null)
+			{
+				HashInput = string.Empty;
+				return;
+			}
 
-			HashInput = result && filePath != null
-				? await CalculateFileHashAsync(filePath, algorithm, CancellationToken.None)
-				: string.Empty;
+			try
+			{
+				// This hash of the current file isn't calculated yet if it's hidden
+				await CalculateHashAsync(Hashes.First(x => x.Algorithm == "SHA256"));
+
+				HashInput = await CalculateFileHashAsync(filePath, "SHA256", _cancellationTokenSource.Token);
+			}
+			catch (OperationCanceledException)
+			{
+				// The window was closed
+			}
 		}
 
 		public void Dispose()
