@@ -109,7 +109,11 @@ namespace Files.App.ViewModels.UserControls
 		public string? DirectoryItemCount
 		{
 			get => _DirectoryItemCount;
-			set => SetProperty(ref _DirectoryItemCount, value);
+			set
+			{
+				SetProperty(ref _DirectoryItemCount, value);
+				(PreviewPaneContent as FolderPreview)?.Model.UpdateItemCount();
+			}
 		}
 
 		/// <summary>

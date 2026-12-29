@@ -10,6 +10,11 @@ namespace Files.App.ViewModels.Previews
 	public sealed class FolderPreviewViewModel
 	{
 		private readonly InfoPaneViewModel infoPaneViewModel = Ioc.Default.GetRequiredService<InfoPaneViewModel>();
+		private readonly IContentPageContext contentPageContext = Ioc.Default.GetRequiredService<IContentPageContext>();
+
+		private FileProperty? itemCountProperty;
+		private bool isCountedOnDisk;
+
 		public ListedItem Item { get; }
 
 		public BitmapImage? Thumbnail { get; set; } = new();
@@ -21,6 +26,24 @@ namespace Files.App.ViewModels.Previews
 
 		public Task LoadAsync()
 			=> LoadPreviewAndDetailsAsync();
+
+		/// <summary>
+		/// Updates the item count when the items of the open folder change.
+		/// </summary>
+		public void UpdateItemCount()
+		{
+			if (itemCountProperty is null || Item != contentPageContext.Folder ||
+				contentPageContext.ShellPage?.ShellViewModel is not { IsSearchResults: false } shellViewModel)
+				return;
+
+			// The file list isn't complete yet
+			if (isCountedOnDisk && shellViewModel.IsLoadingItems)
+				return;
+
+			var count = shellViewModel.TotalItemsCount;
+			itemCountProperty.Value = $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
+			itemCountProperty.UpdateValueText();
+		}
 
 		private async Task LoadPreviewAndDetailsAsync()
 		{
@@ -56,7 +79,11 @@ namespace Files.App.ViewModels.Previews
 					(!x.Attributes.HasFlag(FileAttributes.Hidden) || (settings.ShowHiddenItems && (!x.Attributes.HasFlag(FileAttributes.System) || settings.ShowProtectedSystemFiles))) &&
 					(!x.Name.StartsWith('.') || settings.ShowDotFiles));
 				return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
-			})) ?? (Item == Ioc.Default.GetRequiredService<IContentPageContext>().Folder ? infoPaneViewModel?.DirectoryItemCount : null);
+			}));
+
+			isCountedOnDisk = itemCount is not null;
+			if (!isCountedOnDisk && Item == contentPageContext.Folder)
+				itemCount = infoPaneViewModel?.DirectoryItemCount;
 
 			Item.FileDetails =
 			[
@@ -66,7 +93,7 @@ namespace Files.App.ViewModels.Previews
 			];
 
 			if (itemCount is not null)
-				Item.FileDetails.Insert(0, GetFileProperty("PropertyItemCount", itemCount));
+				Item.FileDetails.Insert(0, itemCountProperty = GetFileProperty("PropertyItemCount", itemCount));
 
 			if (GitHelpers.IsRepositoryEx(Item.ItemPath, out var repoPath) &&
 				!string.IsNullOrEmpty(repoPath))

@@ -334,17 +334,7 @@ namespace Files.App.Views.Shells
 			}
 
 			var itemsCount = shellViewModel.TotalItemsCount;
-			var directoryItemCount = $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
-			contentPage.InfoPaneViewModel.DirectoryItemCount = directoryItemCount;
-
-			// The info pane only counts the items when the folder is opened or selected
-			if (!shellViewModel.IsSearchResults &&
-				shellViewModel.CurrentFolder?.FileDetails?.FirstOrDefault(x => x.NameResource is "PropertyItemCount") is { } itemCountProperty)
-			{
-				itemCountProperty.Value = directoryItemCount;
-				itemCountProperty.UpdateValueText();
-			}
-
+			contentPage.InfoPaneViewModel.DirectoryItemCount = $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
 			UpdateStatusBarItemCount(contentPage, shellViewModel);
 			contentPage.UpdateSelectionSize();
 		}
