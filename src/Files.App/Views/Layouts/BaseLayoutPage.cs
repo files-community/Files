@@ -118,6 +118,7 @@ namespace Files.App.Views.Layouts
 		public IShellPage? ParentShellPageInstance { get; private set; }
 
 		public bool IsRenamingItem { get; set; }
+		public bool IsRenameRestartPending { get; protected set; }
 		public bool LockPreviewPaneContent { get; set; }
 
 		protected static TimeSpan RenameDoubleClickGuardDuration
@@ -902,9 +903,10 @@ namespace Files.App.Views.Layouts
 					if (!UIHelpers.IsTextInputFocused(XamlRoot))
 						ItemManipulationModel.FocusSelectedItems();
 				}
+				// In Columns, only the column the navigation opened takes the focus, so the other columns don't move it as they load
 				else if (navigationArguments is not null &&
 					ParentShellPageInstance is { } parentShellPage &&
-					parentShellPage.InstanceViewModel.FolderSettings.LayoutMode is not FolderLayoutModes.ColumnView)
+					(parentShellPage.InstanceViewModel.FolderSettings.LayoutMode is not FolderLayoutModes.ColumnView || navigationArguments.FocusOnNavigation))
 				{
 					if (!UIHelpers.IsTextInputFocused(XamlRoot))
 						parentShellPage.PaneHolder?.FocusActivePane();

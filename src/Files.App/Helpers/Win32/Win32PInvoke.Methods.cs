@@ -46,13 +46,6 @@ namespace Files.App.Helpers
 			IntPtr lpOverlapped
 		);
 
-		[DllImport("api-ms-win-core-synch-l1-2-0.dll", SetLastError = true)]
-		public static extern uint WaitForSingleObjectEx(
-			IntPtr hHandle,
-			uint dwMilliseconds,
-			bool bAlertable
-		);
-
 		[DllImport("api-ms-win-core-file-l2-1-0.dll", SetLastError = true, CharSet = CharSet.Unicode)]
 		public unsafe static extern bool ReadDirectoryChangesW(
 			IntPtr hDirectory,

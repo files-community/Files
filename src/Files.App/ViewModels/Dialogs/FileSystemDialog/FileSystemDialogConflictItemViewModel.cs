@@ -63,7 +63,16 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 			set
 			{
 				if (SetProperty(ref _ConflictResolveOption, value))
+				{
+					// The other options keep the original name
+					if (IsTextBoxVisible && value != FileNameConflictResolveOptionType.GenerateNewName)
+					{
+						CustomName = DisplayName;
+						IsTextBoxVisible = false;
+					}
+
 					Messenger?.Send(new FileSystemDialogOptionChangedMessage(this));
+				}
 			}
 		}
 	}

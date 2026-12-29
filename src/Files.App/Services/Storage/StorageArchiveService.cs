@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using Files.Shared.Helpers;
+using ICSharpCode.SharpZipLib;
+using ICSharpCode.SharpZipLib.Checksum;
 using ICSharpCode.SharpZipLib.Core;
 using ICSharpCode.SharpZipLib.Zip;
 using Microsoft.Extensions.Logging;
@@ -182,6 +184,11 @@ namespace Files.App.Services
 
 			bool isSuccess = false;
 
+			// The extracted files keep the archive's origin, e.g. that it was downloaded from the internet
+			var zoneIdentifier = Win32Helper.GetZoneIdentifier(archiveFilePath);
+			var extractedPaths = new List<string>();
+			var markTasks = new List<Task>();
+
 			try
 			{
 				var files = zipFile.ArchiveFileData.Where(x => !x.IsDirectory).ToList();
@@ -193,13 +200,91 @@ namespace Files.App.Services
 					var destinationPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, resolvedName);
 					Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
 					await using var destinationStream = File.Create(destinationPath);
+					extractedPaths.Add(destinationPath);
 					await zipFile.ExtractFileAsync(files[0].Index, destinationStream);
 				}
 				else
 				{
+					// 7-Zip replaces the characters that aren't valid in Windows file names, so an entry can get the path of another entry
+					var replacedChars = Path.GetInvalidFileNameChars().Where(c => c is not '\\').ToArray();
+					string GetValidPath(string name) => Path.GetFullPath(Path.Combine(destinationFolderPath, string.Concat(name.Select(c => replacedChars.Contains(c) ? '_' : c))));
+					var replacedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
 					var checkedFolders = new HashSet<string>();
 					foreach (var archiveEntry in zipFile.ArchiveFileData)
+					{
 						_ = ValidateAndGetSafeExtractionPath(destinationFolderPath, archiveEntry.FileName, archiveEntry.IsDirectory, checkedFolders);
+
+						if (!archiveEntry.IsDirectory && archiveEntry.FileName.IndexOfAny(replacedChars) >= 0)
+							replacedPaths.Add(GetValidPath(archiveEntry.FileName));
+					}
+
+					if (replacedPaths.Count > 0)
+					{
+						var entryPaths = zipFile.ArchiveFileData.Select(x => GetValidPath(x.FileName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+						var writtenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+						var nextSuffixes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+						// The folders of all the entries are taken, also the ones without an entry of their own
+						foreach (var entryPath in entryPaths.ToList())
+						{
+							for (var folder = Path.GetDirectoryName(entryPath); folder is not null; folder = Path.GetDirectoryName(folder))
+							{
+								if (!entryPaths.Add(folder))
+									break;
+							}
+						}
+
+						zipFile.FileExtractionStarted += (s, e) => writtenPaths.Add(GetValidPath(e.FileInfo.FileName));
+
+						zipFile.FileExists += (s, e) =>
+						{
+							var path = Path.GetFullPath(e.FileName);
+							if (!replacedPaths.Contains(path) || !writtenPaths.Contains(path))
+								return;
+
+							// A number is added when another entry was already written to this path
+							var basePath = path;
+							var i = nextSuffixes.GetValueOrDefault(basePath, 2);
+							for (; !entryPaths.Add(path); i++)
+							{
+								if (statusCard.CancellationToken.IsCancellationRequested)
+								{
+									e.Cancel = true;
+									return;
+								}
+
+								path = Path.Combine(Path.GetDirectoryName(e.FileName)!, $"{Path.GetFileNameWithoutExtension(e.FileName)} ({i}){Path.GetExtension(e.FileName)}");
+							}
+
+							nextSuffixes[basePath] = i;
+							e.FileName = path;
+						};
+					}
+
+					if (zoneIdentifier is not null)
+					{
+						// FileExists (raised when the file is already there, and it may rename the file) comes before FileExtractionStarted on the extraction thread,
+						// while FileExtractionFinished is raised later on the UI thread and not for a damaged file
+						string? renamedPath = null;
+						zipFile.FileExists += (s, e) => renamedPath = e.Cancel || string.IsNullOrEmpty(e.FileName) ? null : Path.GetFullPath(e.FileName);
+						zipFile.FileExtractionStarted += (s, e) =>
+						{
+							var path = renamedPath ?? GetValidPath(e.FileInfo.FileName);
+							renamedPath = null;
+							if (!e.Cancel && !e.FileInfo.IsDirectory)
+							{
+								// The file before this one is complete, so it's marked while the extraction goes on
+								if (extractedPaths.Count > 0)
+								{
+									var previousPath = extractedPaths[^1];
+									markTasks.Add(Task.Run(() => Win32Helper.SetZoneIdentifier(previousPath, zoneIdentifier)));
+								}
+
+								extractedPaths.Add(path);
+							}
+						};
+					}
 
 					// TODO: Get this method return result
 					await zipFile.ExtractArchiveAsync(destinationFolderPath);
@@ -215,6 +300,13 @@ namespace Files.App.Services
 			}
 			finally
 			{
+				if (zoneIdentifier is not null)
+				{
+					await Task.WhenAll(markTasks);
+					if (extractedPaths.Count > 0)
+						await Task.Run(() => Win32Helper.SetZoneIdentifier(extractedPaths[^1], zoneIdentifier));
+				}
+
 				// Remove the in-progress status card
 				StatusCenterViewModel.RemoveItem(statusCard);
 
@@ -273,12 +365,42 @@ namespace Files.App.Services
 
 			bool isSuccess = false;
 
+			// The extracted files keep the archive's origin, e.g. that it was downloaded from the internet
+			var zoneIdentifier = Win32Helper.GetZoneIdentifier(archiveFilePath);
+			var markTasks = new List<Task>();
+			string? pathBeingWritten = null;
+
 			try
 			{
 				long processedBytes = 0;
 				int processedFiles = 0;
 				await Task.Run(() =>
 				{
+					var invalidNameChars = Path.GetInvalidFileNameChars();
+
+					// Replaces the characters that aren't valid in Windows file names
+					string GetValidName(string name) => string.Concat(name.Select(c => c is '/' or '\\' || !invalidNameChars.Contains(c) ? c : '_'));
+
+					// Names are compared by the path they are extracted to
+					string GetPath(string name) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(destinationFolderPath, name.Replace('/', Path.DirectorySeparatorChar))));
+
+					// The paths of the entries that keep their name and the folders of all the entries are taken
+					var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+					var nextSuffixes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+					foreach (ZipEntry entry in zipFile)
+					{
+						var name = GetValidName(entry.Name);
+						var path = GetPath(name);
+						if (name == entry.Name)
+							usedPaths.Add(path);
+
+						for (var folder = Path.GetDirectoryName(path); folder is not null; folder = Path.GetDirectoryName(folder))
+						{
+							if (!usedPaths.Add(folder))
+								break;
+						}
+					}
+
 					foreach (ZipEntry zipEntry in zipFile)
 					{
 						if (statusCard.CancellationToken.IsCancellationRequested)
@@ -292,7 +414,22 @@ namespace Files.App.Services
 							continue; // Ignore directories
 						}
 
-						string entryFileName = zipEntry.Name;
+						string validName = GetValidName(zipEntry.Name);
+						string entryFileName = validName;
+
+						// A number is added when the new name is already the name of another entry
+						var basePath = GetPath(validName);
+						var i = nextSuffixes.GetValueOrDefault(basePath, 2);
+						for (; entryFileName != zipEntry.Name && !usedPaths.Add(GetPath(entryFileName)) && !statusCard.CancellationToken.IsCancellationRequested; i++)
+							entryFileName = $"{validName[..^Path.GetExtension(validName).Length]} ({i}){Path.GetExtension(validName)}";
+
+						nextSuffixes[basePath] = i;
+						if (statusCard.CancellationToken.IsCancellationRequested)
+						{
+							isSuccess = false;
+							break;
+						}
+
 						string fullZipToPath = ValidateAndGetSafeExtractionPath(destinationFolderPath, entryFileName);
 						string? directoryName = Path.GetDirectoryName(fullZipToPath);
 
@@ -305,11 +442,17 @@ namespace Files.App.Services
 						using (Stream zipStream = zipFile.GetInputStream(zipEntry))
 						using (FileStream streamWriter = File.Create(fullZipToPath))
 						{
+							pathBeingWritten = fullZipToPath;
 							fsProgress.FileName = entryFileName;
 							fsProgress.Report();
 
 							StreamUtils.Copy(zipStream, streamWriter, buffer);
 						}
+
+						// The file is marked while the extraction goes on
+						if (zoneIdentifier is not null)
+							markTasks.Add(Task.Run(() => Win32Helper.SetZoneIdentifier(fullZipToPath, zoneIdentifier)));
+						pathBeingWritten = null;
 						processedBytes += zipEntry.Size;
 						if (fsProgress.TotalSize > 0)
 						{
@@ -332,6 +475,15 @@ namespace Files.App.Services
 			}
 			finally
 			{
+				if (zoneIdentifier is not null)
+				{
+					await Task.WhenAll(markTasks);
+
+					// A file that failed partway is marked too
+					if (pathBeingWritten is not null)
+						await Task.Run(() => Win32Helper.SetZoneIdentifier(pathBeingWritten, zoneIdentifier));
+				}
+
 				// Remove the in-progress status card
 				StatusCenterViewModel.RemoveItem(statusCard);
 
@@ -435,6 +587,115 @@ namespace Files.App.Services
 			return zipFile.ArchiveFileData.Any(file => file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"));
 		}
 
+		private static readonly string[] FailFastMethods = ["LZMA", "Deflate", "BZip2", "PPMd"];
+
+		/// <inheritdoc/>
+		public Task<bool> IsPasswordCorrectAsync(string archiveFilePath, string password, Encoding? encoding = null, CancellationToken cancellationToken = default, IProgress<double>? progress = null)
+		{
+			// Opening an archive with encrypted names decrypts its file list, which takes long for large archives
+			return Task.Run(() => encoding is null
+				? CheckPasswordAsync(archiveFilePath, password, cancellationToken, progress)
+				: Task.FromResult(CheckPasswordWithSharpZipLib(archiveFilePath, password, encoding, cancellationToken, progress)));
+		}
+
+		// An archive is extracted with SharpZipLib when an encoding is chosen, which turns the password into bytes in its own way
+		private static bool CheckPasswordWithSharpZipLib(string archiveFilePath, string password, Encoding encoding, CancellationToken cancellationToken, IProgress<double>? progress)
+		{
+			try
+			{
+				using var zipFile = new ZipFile(archiveFilePath, StringCodec.FromEncoding(encoding));
+				if (!string.IsNullOrEmpty(password))
+					zipFile.Password = password;
+
+				// An empty file is only read when all the encrypted files are empty
+				if (zipFile.Cast<ZipEntry>().Where(entry => entry.IsFile && entry.IsCrypted).MinBy(entry => (entry.Size == 0, entry.Size)) is not { } encryptedEntry)
+					return true;
+
+				// The check at the start of a ZipCrypto file lets 1 in 256 wrong passwords through, so the smallest nonempty encrypted file is read to its end
+				try
+				{
+					using var stream = zipFile.GetInputStream(encryptedEntry);
+					var crc = new Crc32();
+					var buffer = new byte[81920];
+					long length = 0;
+					long reportedPercent = 0;
+					int count;
+					while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+					{
+						cancellationToken.ThrowIfCancellationRequested();
+						crc.Update(new ArraySegment<byte>(buffer, 0, count));
+						length += count;
+
+						if (progress is not null && encryptedEntry.Size > 1024 * 1024)
+						{
+							var percent = Math.Min(length * 100 / encryptedEntry.Size, 100);
+							if (percent > reportedPercent)
+								progress.Report(reportedPercent = percent);
+						}
+					}
+
+					// An AES file is checked by its authentication code at the end of the stream
+					return encryptedEntry.AESKeySize > 0 || crc.Value == encryptedEntry.Crc;
+				}
+				catch (Exception ex) when (ex is SharpZipBaseException or InvalidDataException)
+				{
+					return false;
+				}
+			}
+			catch (Exception)
+			{
+				// An archive that can't be read for another reason is left to the extraction to report
+				return true;
+			}
+		}
+
+		private static async Task<bool> CheckPasswordAsync(string archiveFilePath, string password, CancellationToken cancellationToken, IProgress<double>? progress)
+		{
+			PasswordCheckStream? stream = null;
+			try
+			{
+				// An archive with encrypted names can't be opened with a wrong password
+				using var zipFile = string.IsNullOrEmpty(password) ? new SevenZipExtractor(archiveFilePath) : new SevenZipExtractor(archiveFilePath, password);
+
+				// Otherwise the password is only needed for the content, so the cheapest encrypted file to read is read (the first one in a solid archive, as later files need the ones before them)
+				var encryptedFiles = zipFile.ArchiveFileData.Where(file => !file.IsDirectory && (file.Encrypted || file.Method.Contains("Crypto") || file.Method.Contains("AES"))).ToList();
+				if (encryptedFiles.Count == 0)
+					return true;
+
+				// An empty file is only read when all the encrypted files are empty
+				if (encryptedFiles.Any(file => file.Size > 0))
+					encryptedFiles.RemoveAll(file => file.Size == 0);
+
+				// A wrong password fails at the first bytes only with a password check (zip AES) or a compression method that rejects bad data, otherwise the file is read to its end
+				static bool IsReadToEnd(ArchiveFileInfo file) => !file.Method.Contains("AES-") && (file.Method.Contains("Copy") || file.Method.Contains("Store") || !FailFastMethods.Any(method => file.Method.Contains(method, StringComparison.OrdinalIgnoreCase)));
+
+				const long ProbeLimit = 1024 * 1024;
+				var encryptedFile = zipFile.IsSolid ? encryptedFiles.First() : encryptedFiles.OrderBy(file => IsReadToEnd(file) ? file.Size : Math.Min(file.Size, ProbeLimit)).ThenBy(file => file.Size).First();
+				var readToEnd = IsReadToEnd(encryptedFile);
+				stream = new(cancellationToken, readToEnd ? long.MaxValue : ProbeLimit, readToEnd && encryptedFile.Size > ProbeLimit ? progress : null, (long)encryptedFile.Size);
+
+				await zipFile.ExtractFileAsync(encryptedFile.Index, stream);
+				return true;
+			}
+			catch (Exception) when (stream is { IsLimitReached: true })
+			{
+				return true;
+			}
+			catch (SevenZipOpenFailedException ex)
+			{
+				return ex.Result is not OperationResult.WrongPassword;
+			}
+			catch (ExtractionFailedException ex)
+			{
+				return ex.Result is not (OperationResult.WrongPassword or OperationResult.DataError or OperationResult.CrcError);
+			}
+			catch (Exception)
+			{
+				// An archive that can't be read for another reason is left to the extraction to report
+				return true;
+			}
+		}
+
 		/// <inheritdoc/>
 		public async Task<bool> IsEncodingUndeterminedAsync(string archiveFilePath)
 		{
@@ -505,9 +766,45 @@ namespace Files.App.Services
 					? new SevenZipExtractor(archive.Path)
 					: new SevenZipExtractor(archive.Path, password);
 
-				// Force to load archive (1665013614u)
-				return extractor.ArchiveFileData is null ? null : extractor;
+				try
+				{
+					// Force to load archive (1665013614u)
+					return extractor.ArchiveFileData is null ? null : extractor;
+				}
+				catch
+				{
+					// An archive that can't be opened would stay locked
+					extractor.Dispose();
+					throw;
+				}
 			});
+		}
+	}
+
+	// Discards what is written and stops the extraction at the limit or when it is canceled
+	internal sealed partial class PasswordCheckStream(CancellationToken cancellationToken, long limit, IProgress<double>? progress = null, long totalLength = 0) : MemoryStream
+	{
+		private long length;
+		private long reportedPercent;
+
+		public bool IsLimitReached { get; private set; }
+
+		public override void Write(byte[] buffer, int offset, int count)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			if (progress is not null && totalLength > 0)
+			{
+				var percent = Math.Min((length + count) * 100 / totalLength, 100);
+				if (percent > reportedPercent)
+					progress.Report(reportedPercent = percent);
+			}
+
+			if ((length += count) >= limit)
+			{
+				IsLimitReached = true;
+				throw new OperationCanceledException();
+			}
 		}
 	}
 }

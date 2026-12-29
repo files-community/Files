@@ -478,7 +478,7 @@ namespace Files.App.Utils
 			}
 			else
 			{
-				suffix = PrimaryItemAttribute == StorageItemTypes.File ? Strings.Folder.GetLocalizedResource() : "FolderItemAutomation".GetLocalizedResource();
+				suffix = PrimaryItemAttribute == StorageItemTypes.File ? Strings.File.GetLocalizedResource() : Strings.Folder.GetLocalizedResource();
 			}
 
 			return $"{Name}, {suffix}";

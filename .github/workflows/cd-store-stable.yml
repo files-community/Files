@@ -38,13 +38,13 @@ jobs:
 
     steps:
     - name: Checkout the repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Setup MSBuild
-      uses: microsoft/setup-msbuild@v3
+      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
     - name: Setup NuGet
-      uses: NuGet/setup-nuget@v3
+      uses: NuGet/setup-nuget@fd55a6f3b34392fa83fde1454582407d8c714123 # v4.0
     - name: Setup .NET
-      uses: actions/setup-dotnet@v5
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         global-json-file: global.json
 
@@ -98,7 +98,7 @@ jobs:
       run: Move-Item NuGet.Config NuGet.Config.bak
 
     - name: Sign launcher EXE with Azure Trusted Signing
-      uses: Azure/artifact-signing-action@v1
+      uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
       with:
         azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
         azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -166,7 +166,7 @@ jobs:
       run: find $ARTIFACTS_STAGING_DIR -empty -delete
 
     - name: Upload the packages to GitHub Actions
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         archive: false
         path: ${{ env.APPX_PACKAGE_DIR }}*.msixupload

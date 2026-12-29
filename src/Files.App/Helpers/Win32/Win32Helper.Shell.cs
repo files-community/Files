@@ -14,7 +14,7 @@ namespace Files.App.Helpers
 	/// </summary>
 	public static partial class Win32Helper
 	{
-		public static async Task<(ShellFileItem? Folder, List<ShellFileItem> Enumerate)> GetShellFolderAsync(string path, bool getFolder, bool getEnumerate, int from, int count, params string[] properties)
+		public static async Task<(ShellFileItem? Folder, List<ShellFileItem> Enumerate)> GetShellFolderAsync(string path, bool getFolder, bool getEnumerate, int from, int count, CancellationToken cancellationToken = default, params string[] properties)
 		{
 			if (path.StartsWith("::{", StringComparison.Ordinal))
 			{
@@ -70,6 +70,9 @@ namespace Files.App.Helpers
 							{
 								folderItem.Dispose();
 							}
+
+							if (cancellationToken.IsCancellationRequested)
+								break;
 						}
 					}
 				}

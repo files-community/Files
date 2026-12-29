@@ -337,11 +337,14 @@ namespace Files.App.Utils.Storage
 			});
 		}
 		public override IAsyncOperation<IReadOnlyList<IStorageItem>?> GetItemsAsync()
+			=> AsyncInfo.Run((cancellationToken) => ReadItemsAsync(cancellationToken));
+
+		private Task<IReadOnlyList<IStorageItem>?> ReadItemsAsync(CancellationToken cancellationToken)
 		{
 			if (CurrentEncoding is not null)
-				return GetItemsWithEncodingAsync();
+				return ReadItemsWithEncodingAsync(cancellationToken);
 
-			return AsyncInfo.Run((cancellationToken) => SafetyExtensions.Wrap<IReadOnlyList<IStorageItem>?>(async () =>
+			return SafetyExtensions.Wrap<IReadOnlyList<IStorageItem>?>(async () =>
 			{
 				using SevenZipExtractor? zipFile = await OpenZipFileAsync();
 				if (zipFile is null || zipFile.ArchiveFileData is null)
@@ -353,6 +356,8 @@ namespace Files.App.Utils.Storage
 				var itemsByPath = new Dictionary<string, IStorageItem>();
 				foreach (var entry in zipFile.GetArchiveFileData(containerPath)) // Returns all items recursively
 				{
+					cancellationToken.ThrowIfCancellationRequested();
+
 					string winPath = System.IO.Path.Combine(System.IO.Path.GetFullPath(containerPath), entry.FileName);
 					if (winPath.StartsWith(Path.WithEnding("\\"), StringComparison.Ordinal)) // Child of self
 					{
@@ -386,12 +391,12 @@ namespace Files.App.Utils.Storage
 					}
 				}
 				return items;
-			}, ((IPasswordProtectedItem)this).RetryWithCredentialsAsync));
+			}, ((IPasswordProtectedItem)this).RetryWithCredentialsAsync);
 		}
 
-		private IAsyncOperation<IReadOnlyList<IStorageItem>?> GetItemsWithEncodingAsync()
+		private Task<IReadOnlyList<IStorageItem>?> ReadItemsWithEncodingAsync(CancellationToken cancellationToken)
 		{
-			return AsyncInfo.Run((cancellationToken) => SafetyExtensions.Wrap<IReadOnlyList<IStorageItem>?>(async () =>
+			return SafetyExtensions.Wrap<IReadOnlyList<IStorageItem>?>(async () =>
 			{
 				var encoding = CurrentEncoding
 					?? throw new InvalidOperationException("The archive encoding has not been initialized.");
@@ -406,6 +411,8 @@ namespace Files.App.Utils.Storage
 
 				foreach (ZipEntry entry in zipFile)
 				{
+					cancellationToken.ThrowIfCancellationRequested();
+
 					string winPath = System.IO.Path.Combine(System.IO.Path.GetFullPath(containerPath), entry.Name.Replace("/", "\\"));
 					if (!winPath.StartsWith(dirPrefix, StringComparison.Ordinal) || ArchiveEntryHelpers.HasParentSegment(entry.Name))
 						continue;
@@ -435,15 +442,16 @@ namespace Files.App.Utils.Storage
 
 				}
 				return items;
-			}, ((IPasswordProtectedItem)this).RetryWithCredentialsAsync));
+			}, ((IPasswordProtectedItem)this).RetryWithCredentialsAsync);
 		}
 
 		public override IAsyncOperation<IReadOnlyList<IStorageItem>?> GetItemsAsync(uint startIndex, uint maxItemsToRetrieve)
 			=> AsyncInfo.Run<IReadOnlyList<IStorageItem>?>(async (cancellationToken) =>
 			{
 				// Later pages are taken from the list that was read for the first page
+				// Opening an archive blocks the thread, so another one is used to let the caller leave
 				if (startIndex == 0 || pagedItems is null)
-					pagedItems = await GetItemsAsync()
+					pagedItems = await Task.Run(() => ReadItemsAsync(cancellationToken), cancellationToken)
 						?? throw new InvalidDataException($"The archive '{containerPath}' could not be read.");
 				var page = pagedItems.Skip((int)startIndex).Take((int)maxItemsToRetrieve).ToList();
 				if (page.Count == 0)

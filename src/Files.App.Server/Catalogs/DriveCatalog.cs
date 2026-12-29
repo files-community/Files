@@ -89,6 +89,7 @@ internal static class DriveCatalog
 			StorageFolder root;
 			string label = string.Empty;
 			var kind = DriveType.Removable;
+			var canEject = isPortable;
 			if (isPortable)
 			{
 				root = StorageDevice.FromId(id);
@@ -119,6 +120,9 @@ internal static class DriveCatalog
 				};
 				root = await StorageFolder.GetFolderFromPathAsync(id);
 			}
+			var canEjectTask = !isPortable && kind is DriveType.Removable or DriveType.CDRom
+				? ContextMenu.HasVerbAsync("eject", id)
+				: Task.FromResult(canEject);
 			var name = kind == DriveType.CDRom && label.Length > 0 ? root.DisplayName.Replace(label[..Math.Min(32, label.Length)], label) : root.DisplayName;
 			var icon = await STATask.RunPooled(() =>
 			{
@@ -127,8 +131,9 @@ internal static class DriveCatalog
 					path = MtpHelpers.ResolveMtpShellPath(path) ?? path;
 				return ShellImage.GetIcon(path, 40, true, IconOptions.ReturnIconOnly) ?? [];
 			}, Program.Logger) ?? [];
+			canEject = await canEjectTask;
 
-			return new DriveItemInfo(id, root, name, label, kind, icon);
+			return new DriveItemInfo(id, root, name, label, kind, icon, canEject);
 		}, Program.Logger);
 	}
 

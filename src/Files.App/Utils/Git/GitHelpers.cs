@@ -212,11 +212,13 @@ namespace Files.App.Utils.Git
 				if (!string.IsNullOrWhiteSpace(token))
 				{
 					fetchOptions.CredentialsProvider = (url, user, cred)
-						=> new UsernamePasswordCredentials
-						{
-							Username = signature.Name,
-							Password = token
-						};
+						=> LibGit2Service.IsGitHubUrl(url)
+							? new UsernamePasswordCredentials
+							{
+								Username = signature.Name,
+								Password = token
+							}
+							: null;
 				}
 
 				var pullOptions = new PullOptions
@@ -289,11 +291,13 @@ namespace Files.App.Utils.Git
 				var options = new PushOptions
 				{
 					CredentialsProvider = (url, user, cred)
-						=> new UsernamePasswordCredentials
-						{
-							Username = signature.Name,
-							Password = token
-						},
+						=> LibGit2Service.IsGitHubUrl(url)
+							? new UsernamePasswordCredentials
+							{
+								Username = signature.Name,
+								Password = token
+							}
+							: null,
 					OnPackBuilderProgress = (stage, completed, total) =>
 					{
 						var stageStartPercentage = stage is LibGit2Sharp.Handlers.PackBuilderStage.Counting

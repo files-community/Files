@@ -15,6 +15,7 @@ namespace Files.App.Controls
 	public partial class BladeView : ItemsControl
 	{
 		private ScrollViewer? _scrollViewer;
+		private bool _isScrollToEndPending;
 
 		private Dictionary<BladeItem, Size> _cachedBladeItemSizes = new Dictionary<BladeItem, Size>();
 
@@ -151,14 +152,24 @@ namespace Files.App.Controls
 
 		public void ScrollToEnd()
 		{
+			// Requests made before the next layout pass share one scroll
+			if (_isScrollToEndPending)
+				return;
+
+			_isScrollToEndPending = true;
 			LayoutUpdated += OnLayoutUpdatedScrollToEnd;
 		}
 
 		private void OnLayoutUpdatedScrollToEnd(object? sender, object e)
 		{
 			LayoutUpdated -= OnLayoutUpdatedScrollToEnd;
+			_isScrollToEndPending = false;
+
 			var scrollViewer = GetScrollViewer();
-			scrollViewer?.ChangeView(scrollViewer.ScrollableWidth, null, null, false);
+			if (scrollViewer is null || scrollViewer.HorizontalOffset >= scrollViewer.ScrollableWidth)
+				return;
+
+			scrollViewer.ChangeView(scrollViewer.ScrollableWidth, null, null, true);
 		}
 
 		private void AdjustBladeItemSize()
