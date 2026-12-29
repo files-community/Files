@@ -114,6 +114,9 @@ namespace Files.App.Views.Properties
 			_dragRegionSubscription?.Dispose();
 			_dragRegionSubscription = null;
 
+			// Closing the window doesn't navigate away from the current page
+			(MainContentFrame.Content as BasePropertiesPage)?.Dispose();
+
 			if (MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource is not null &&
 				!MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource.IsCancellationRequested)
 			{
