@@ -58,6 +58,10 @@ namespace Files.App.Services
 			if (App.AppModel.IsMainWindowClosed)
 				return Task.FromResult(DialogResult.None);
 
+			// A dialog can only be created on the UI thread, and file operations may ask from a background thread
+			if (MainWindow.Instance.DispatcherQueue is { HasThreadAccess: false } dispatcher)
+				return dispatcher.EnqueueOrInvokeAsync(() => ShowDialogAsync(viewModel));
+
 			try
 			{
 				return GetDialog(viewModel).TryShowAsync();
