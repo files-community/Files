@@ -78,12 +78,12 @@
 						Width="36"
 						Height="36"
 						Padding="0"
-						AutomationProperties.Name="Toggle terminal list"
+						AutomationProperties.Name="{helpers:ResourceString Name=ToggleTerminalList}"
 						Background="{ThemeResource AccentFillColorDefaultBrush}"
 						BorderBrush="Transparent"
 						Click="TerminalSidebarToggle_Click"
 						Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-						ToolTipService.ToolTip="Toggle terminal list">
+						ToolTipService.ToolTip="{helpers:ResourceString Name=ToggleTerminalList}">
 						<FontIcon FontSize="14" Glyph="&#xE76C;" />
 					</Button>
 					<Button
@@ -118,9 +118,11 @@
 						Width="36"
 						Height="36"
 						Padding="0"
+						AutomationProperties.Name="{helpers:ResourceString Name=TerminalSyncPathToTab}"
 						Background="Transparent"
 						BorderBrush="Transparent"
-						Command="{x:Bind MainPageViewModel.TerminalSyncUpCommand, Mode=OneWay}">
+						Command="{x:Bind MainPageViewModel.TerminalSyncUpCommand, Mode=OneWay}"
+						ToolTipService.ToolTip="{helpers:ResourceString Name=TerminalSyncPathToTab}">
 						<FontIcon FontSize="14" Glyph="&#xE110;" />
 					</Button>
 					<Button
@@ -128,9 +130,11 @@
 						Width="36"
 						Height="36"
 						Padding="0"
+						AutomationProperties.Name="{helpers:ResourceString Name=TerminalSyncPathToTerminal}"
 						Background="Transparent"
 						BorderBrush="Transparent"
-						Command="{x:Bind MainPageViewModel.TerminalSyncDownCommand, Mode=OneWay}">
+						Command="{x:Bind MainPageViewModel.TerminalSyncDownCommand, Mode=OneWay}"
+						ToolTipService.ToolTip="{helpers:ResourceString Name=TerminalSyncPathToTerminal}">
 						<FontIcon FontSize="14" Glyph="&#xE74B;" />
 					</Button>
 				</StackPanel>
@@ -166,11 +170,11 @@
 					Width="36"
 					Height="36"
 					Padding="0"
-					AutomationProperties.Name="Toggle terminal list"
+					AutomationProperties.Name="{helpers:ResourceString Name=ToggleTerminalList}"
 					Background="Transparent"
 					BorderBrush="Transparent"
 					Click="TerminalSidebarToggle_Click"
-					ToolTipService.ToolTip="Toggle terminal list">
+					ToolTipService.ToolTip="{helpers:ResourceString Name=ToggleTerminalList}">
 					<FontIcon FontSize="14" Glyph="&#xE76B;" />
 				</Button>
 				<Button
@@ -211,8 +215,8 @@
 					<FontIcon FontSize="14" Glyph="&#xE712;" />
 					<Button.Flyout>
 						<MenuFlyout Placement="Bottom">
-							<MenuFlyoutItem Command="{x:Bind MainPageViewModel.TerminalSyncUpCommand, Mode=OneWay}" Text="Sync path to tab" />
-							<MenuFlyoutItem Command="{x:Bind MainPageViewModel.TerminalSyncDownCommand, Mode=OneWay}" Text="Sync path to terminal" />
+							<MenuFlyoutItem Command="{x:Bind MainPageViewModel.TerminalSyncUpCommand, Mode=OneWay}" Text="{helpers:ResourceString Name=TerminalSyncPathToTab}" />
+							<MenuFlyoutItem Command="{x:Bind MainPageViewModel.TerminalSyncDownCommand, Mode=OneWay}" Text="{helpers:ResourceString Name=TerminalSyncPathToTerminal}" />
 							<MenuFlyoutItem Command="{x:Bind MainPageViewModel.TerminalToggleCommand, Mode=OneWay}" Text="{helpers:ResourceString Name=Close}" />
 						</MenuFlyout>
 					</Button.Flyout>

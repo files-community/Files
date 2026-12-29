@@ -1070,6 +1070,12 @@
   <data name="SyncFolderPreferencesAcrossDirectories" xml:space="preserve">
     <value>Sync layout and sorting preferences across directories</value>
   </data>
+  <data name="TerminalSyncPathToTab" xml:space="preserve">
+    <value>Sync path to tab</value>
+  </data>
+  <data name="TerminalSyncPathToTerminal" xml:space="preserve">
+    <value>Sync path to terminal</value>
+  </data>
   <data name="SettingsContextMenu.Text" xml:space="preserve">
     <value>Customize the right click context menu</value>
   </data>
@@ -4461,6 +4467,9 @@
   </data>
   <data name="ToggleTerminalPaneDescription" xml:space="preserve">
     <value>Toggle the visibility of the terminal pane</value>
+  </data>
+  <data name="ToggleTerminalList" xml:space="preserve">
+    <value>Toggle terminal list</value>
   </data>
   <data name="ShowShelfPaneButtonInAddressBar" xml:space="preserve">
     <value>Show shelf pane toggle in address bar</value>
