@@ -131,7 +131,7 @@ namespace Files.App.Utils.Shell
 			{
 				// ERROR_EXE_MACHINE_TYPE_MISMATCH (216)
 				// "This app can't run on your PC"
-				await DialogDisplayHelper.ShowDialogAsync(DynamicDialogFactory.GetFor_CannotRunFileDialog());
+				await DialogDisplayHelper.ShowDialogAsync(() => DynamicDialogFactory.GetFor_CannotRunFileDialog());
 				return false;
 			}
 			catch (Win32Exception)
