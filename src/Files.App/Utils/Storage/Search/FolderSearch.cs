@@ -49,6 +49,7 @@ namespace Files.App.Utils.Storage
 		private readonly List<ShortcutItem> shortcutResults = [];
 		private List<ListedItem> pendingResults = [];
 		private bool hasRaisedTick;
+		private bool isIndexIncomplete;
 
 		private bool IsAQSQuery => Query is not null && (Query.StartsWith('$') || Query.Contains(':', StringComparison.Ordinal));
 
@@ -202,13 +203,13 @@ namespace Files.App.Utils.Storage
 
 		private async Task SearchAsync(BaseStorageFolder folder, IList<ListedItem> results, CancellationToken token)
 		{
+			if (GetRemainingItemCount(results) > 0 && folder is SystemStorageFolder && !DriveHelpers.IsMtpPath(folder.Path) &&
+				await IsFullyIndexedAsync(folder) && await SearchIndexAsync(folder.Path, results, token))
+				return;
+
 			uint index = 0;
 			var stepSize = Math.Min(defaultStepSize, GetRemainingItemCount(results));
 			if (stepSize == 0)
-				return;
-
-			if (folder is SystemStorageFolder && !DriveHelpers.IsMtpPath(folder.Path) &&
-				await IsFullyIndexedAsync(folder) && await SearchIndexAsync(folder.Path, results, token))
 				return;
 
 			var options = ToQueryOptions();
@@ -224,6 +225,10 @@ namespace Files.App.Utils.Storage
 					{
 						return;
 					}
+
+					// Already added before the index failed
+					if (indexedResultPaths.Contains(item.Path))
+						continue;
 
 					try
 					{
@@ -250,7 +255,7 @@ namespace Files.App.Utils.Storage
 			}
 		}
 
-		// Returns false if the index can't be read directly
+		// Returns false if the index can't be read directly, or if it fails after some results were added
 		private async Task<bool> SearchIndexAsync(string folder, IList<ListedItem> results, CancellationToken token)
 		{
 			var countBefore = results.Count;
@@ -262,7 +267,8 @@ namespace Files.App.Utils.Storage
 			catch (Exception ex) when (ex is not OperationCanceledException)
 			{
 				App.Logger.LogWarning(ex, "Failed to read the results from the index");
-				return results.Count != countBefore;
+				isIndexIncomplete |= results.Count != countBefore;
+				return false;
 			}
 		}
 
@@ -578,7 +584,8 @@ namespace Files.App.Utils.Storage
 				{
 					var countBefore = results.Count;
 					await SearchAsync(storageFolder, results, token);
-					hiddenOnlyFromWin32 = results.Count != countBefore;
+					// The results can come only from the part of the index that was read
+					hiddenOnlyFromWin32 = results.Count != countBefore && !isIndexIncomplete;
 				}
 
 				await SearchWithWin32Async(folder, hiddenOnlyFromWin32, results, token);
@@ -655,7 +662,7 @@ namespace Files.App.Utils.Storage
 							(!startWithDot || showDotFiles);
 
 						var itemPath = Path.Combine(folder, fileName);
-						if (!shouldBeListed || (hiddenOnly && indexedResultPaths.Contains(itemPath)))
+						if (!shouldBeListed || indexedResultPaths.Contains(itemPath))
 							continue;
 
 						try
