@@ -161,11 +161,6 @@ namespace Files.App.Dialogs
 			textBox.Select(0, nameLength > 0 ? nameLength : textBox.Text.Length);
 		}
 
-		private void NameEdit_TextChanged(object sender, TextChangedEventArgs e)
-		{
-			ViewModel.UpdatePrimaryButton();
-		}
-
 		private void FilesystemOperationDialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
 		{
 			UpdateDialogLayout();
@@ -224,8 +219,6 @@ namespace Files.App.Dialogs
 
 			if (ViewModel.IsNameAvailableForItem(conflictItem, conflictItem.CustomName!))
 				conflictItem.IsTextBoxVisible = false;
-
-			ViewModel.UpdatePrimaryButton();
 
 			if (conflictItem.CustomName!.Equals(conflictItem.DisplayName))
 			{
