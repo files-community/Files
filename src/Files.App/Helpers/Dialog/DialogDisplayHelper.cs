@@ -30,6 +30,10 @@ namespace Files.App.Helpers
 		/// </param>
 		public static async Task<bool> ShowDialogAsync(string title, string message, string primaryText = "OK", string? secondaryText = null)
 		{
+			// A dialog can only be created on the UI thread, and file operations may ask from a background thread
+			if (MainWindow.Instance.DispatcherQueue is { HasThreadAccess: false } dispatcher)
+				return await dispatcher.EnqueueOrInvokeAsync(() => ShowDialogAsync(title, message, primaryText, secondaryText));
+
 			var dialog = new DynamicDialog(new DynamicDialogViewModel()
 			{
 				TitleText = title,
