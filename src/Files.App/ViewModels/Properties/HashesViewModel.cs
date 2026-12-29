@@ -64,13 +64,14 @@ namespace Files.App.ViewModels.Properties
 		public bool IsInfoBarOpen
 			=> !string.IsNullOrEmpty(HashInput);
 
-		public HashesViewModel(ListedItem item, AppWindow appWindow)
+		public HashesViewModel(ListedItem item, AppWindow appWindow, CancellationToken windowClosedToken)
 		{
 			ToggleIsEnabledCommand = new RelayCommand<string>(ToggleIsEnabled);
 
 			_item = item;
 			_appWindow = appWindow;
-			_cancellationTokenSource = new();
+			// Changing the tab cancels it through Dispose, closing the window doesn't
+			_cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(windowClosedToken);
 
 			Hashes =
 			[
