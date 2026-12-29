@@ -100,11 +100,16 @@ internal static class NameIndexCatalog
 		private readonly string filePath;
 		private readonly int threadCount;
 		private readonly Lock stateLock = new();
+		private readonly Lock saveLock = new();
 		private readonly Timer closeTimer;
 		private FileNameIndex? index;
 		private Task<FileNameIndex?>? openTask;
 		private bool isBuilding;
 		private bool hasBuildFailed;
+		private DateTime savedBuildDate;
+
+		// The date of the file is the last time the index was used
+		private DateTime LastUse => File.Exists(filePath) ? File.GetLastWriteTimeUtc(filePath) : DateTime.UtcNow;
 
 		internal bool IsSupported { get; }
 
@@ -164,7 +169,7 @@ internal static class NameIndexCatalog
 			{
 				// The latest changes are read again from the journal, unless there are too many of them
 				if (index?.UnsavedFolderCount > maxUnsavedFolderCount && ServerHost.UseSearchIndex)
-					TrySave(index, File.GetLastWriteTimeUtc(filePath));
+					TrySave(index, LastUse);
 
 				index = null;
 			}
@@ -175,8 +180,7 @@ internal static class NameIndexCatalog
 			var previousIndex = index;
 			var currentIndex = previousIndex;
 
-			// The date of the file is the last time the index was used
-			var lastUse = isSearch ? DateTime.UtcNow : File.GetLastWriteTimeUtc(filePath);
+			var lastUse = isSearch ? DateTime.UtcNow : LastUse;
 			try
 			{
 				if (currentIndex is null && File.Exists(filePath))
@@ -203,7 +207,7 @@ internal static class NameIndexCatalog
 
 			lock (stateLock)
 			{
-				if (index is null || index == previousIndex)
+				if (ServerHost.UseSearchIndex && (index is null || index == previousIndex))
 					index = currentIndex;
 
 				closeTimer.Change(closeDelay, Timeout.InfiniteTimeSpan);
@@ -241,21 +245,17 @@ internal static class NameIndexCatalog
 				Program.Logger.LogWarning(ex, "Failed to build the name index");
 			}
 
-			// The setting can have been turned off in the meantime
-			if (!ServerHost.UseSearchIndex)
-			{
-				lock (stateLock)
-					isBuilding = false;
-
-				return;
-			}
-
 			var isSaved = newIndex is not null && TrySave(newIndex, lastUse);
 			lock (stateLock)
 			{
+				isBuilding = false;
+
+				// The setting can have been turned off in the meantime
+				if (!ServerHost.UseSearchIndex)
+					return;
+
 				// Not tried again until the server is restarted
 				hasBuildFailed = !isSaved;
-				isBuilding = false;
 				index = newIndex ?? index;
 				closeTimer.Change(closeDelay, Timeout.InfiniteTimeSpan);
 			}
@@ -276,6 +276,27 @@ internal static class NameIndexCatalog
 		}
 
 		private bool TrySave(FileNameIndex savedIndex, DateTime lastUse)
+		{
+			lock (saveLock)
+			{
+				// A newer index can have been saved in the meantime
+				if (savedIndex.BuildDate < savedBuildDate)
+					return true;
+
+				if (!ServerHost.UseSearchIndex || !TrySaveCore(savedIndex, lastUse))
+					return false;
+
+				savedBuildDate = savedIndex.BuildDate;
+
+				// The files are deleted when the setting is turned off, which can be before this one is saved
+				if (!ServerHost.UseSearchIndex)
+					SafetyExtensions.IgnoreExceptions(() => File.Delete(filePath), Program.Logger);
+
+				return true;
+			}
+		}
+
+		private bool TrySaveCore(FileNameIndex savedIndex, DateTime lastUse)
 		{
 			// Another app, like an antivirus, can have the file open for a moment
 			for (var isRetry = false; ; isRetry = true)

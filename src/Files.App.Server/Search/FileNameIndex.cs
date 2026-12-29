@@ -132,7 +132,7 @@ internal sealed class FileNameIndex
 	}
 
 	/// <summary>
-	/// Finds the best matches: the items that aren't in a hidden folder, then the names that start with the search, then the shortest names.
+	/// Finds the best matches: the items that aren't hidden, then the names that start with the search, then the shortest names.
 	/// </summary>
 	/// <param name="folder">The folder to search in, including its subfolders.</param>
 	/// <returns>The paths, or null if the folder isn't in the index.</returns>
@@ -154,19 +154,22 @@ internal sealed class FileNameIndex
 
 				// The worst item is the first one of the queue
 				var isStart = text.AsSpan(starts[id]).StartsWith(literal);
-				var rank = (parentScope.HasFlag(Scope.Hidden) ? 0 : 1, isStart ? 1 : 0, starts[id] - GetEnd(id), -id);
+				var isHidden = parentScope.HasFlag(Scope.Hidden) || (parents[id] & HiddenFlag) != 0;
+				var rank = (isHidden ? 0 : 1, isStart ? 1 : 0, starts[id] - GetEnd(id), -id);
 				if (bestItems.Count < maxCount)
 					bestItems.Enqueue(id, rank);
 				else
 					bestItems.EnqueueDequeue(id, rank);
 			}
 
-			var results = new List<string>();
+			var ids = new List<int>();
 			while (bestItems.TryDequeue(out var id, out _))
-				results.Add(Path.Join(GetPath((int)(parents[id] & IdMask), paths), GetName(id)));
+				ids.Add(id);
 
-			results.Reverse();
-			return new([.. results], []);
+			ids.Reverse();
+			return new(
+				[.. ids.Select(id => Path.Join(GetPath((int)(parents[id] & IdMask), paths), GetName(id)))],
+				[.. ids.Select(id => (byte)(scopes[(int)(parents[id] & IdMask)] & ~Scope.Inside))]);
 		}
 	}
 
@@ -345,7 +348,7 @@ internal sealed class FileNameIndex
 		Parallel.For(0, folders.Count, new() { MaxDegreeOfParallelism = threadCount }, () => new byte[ReadBufferSize], (i, _, buffer) =>
 		{
 			var folderEntries = new List<Entry>();
-			entries[i] = TryReadFolder(folders[i], buffer, folderEntries) ? folderEntries : null;
+			entries[i] = ReadFolder(folders[i], buffer, folderEntries) is ReadResult.Changed ? null : folderEntries;
 			return buffer;
 		}, _ => { });
 
@@ -431,8 +434,7 @@ internal sealed class FileNameIndex
 					entries.Clear();
 					newFolders.Clear();
 
-					// The folder can have been renamed in the meantime. The change of its permissions is in the journal.
-					var isUnread = !TryReadFolder(folder, buffer, entries) && Marshal.GetLastPInvokeError() != (int)WIN32_ERROR.ERROR_ACCESS_DENIED;
+					var isUnread = ReadFolder(folder, buffer, entries) is ReadResult.Changed;
 					lock (addLock)
 					{
 						if (isUnread)
@@ -532,10 +534,14 @@ internal sealed class FileNameIndex
 	private IEnumerable<int> FindItems(FileNameMatcher matcher, CancellationToken token)
 	{
 		var literal = Encoding.UTF8.GetBytes(matcher.Literal);
+		if (literal.Length == 0)
+			throw new ArgumentException("The search has no text to find.", nameof(matcher));
 
 		// The first item is the drive itself
-		for (int position = GetEnd(0), id = 0; !token.IsCancellationRequested;)
+		for (int position = GetEnd(0), id = 0; ;)
 		{
+			token.ThrowIfCancellationRequested();
+
 			var offset = text.AsSpan(position, textLength - position).IndexOf(literal);
 			if (offset < 0)
 				break;
@@ -637,7 +643,7 @@ internal sealed class FileNameIndex
 		});
 	}
 
-	private static unsafe bool TryReadFolder(Folder folder, byte[] buffer, List<Entry> entries)
+	private static unsafe ReadResult ReadFolder(Folder folder, byte[] buffer, List<Entry> entries)
 	{
 		using var handle = PInvoke.CreateFile(
 			@"\\?\" + folder.Path,
@@ -648,12 +654,14 @@ internal sealed class FileNameIndex
 			FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS,
 			null);
 
+		if (handle.IsInvalid)
+			return Marshal.GetLastPInvokeError() == (int)WIN32_ERROR.ERROR_ACCESS_DENIED ? ReadResult.AccessDenied : ReadResult.Changed;
+
 		// Another folder can have this path now
 		FILE_ID_INFO fileId = default;
-		if (handle.IsInvalid ||
-			!PInvoke.GetFileInformationByHandleEx(handle, FILE_INFO_BY_HANDLE_CLASS.FileIdInfo, MemoryMarshal.AsBytes(new Span<FILE_ID_INFO>(ref fileId))) ||
+		if (!PInvoke.GetFileInformationByHandleEx(handle, FILE_INFO_BY_HANDLE_CLASS.FileIdInfo, MemoryMarshal.AsBytes(new Span<FILE_ID_INFO>(ref fileId))) ||
 			BitConverter.ToUInt64(fileId.FileId.Identifier.AsReadOnlySpan()) != folder.FileId)
-			return false;
+			return ReadResult.Changed;
 
 		while (PInvoke.GetFileInformationByHandleEx(handle, FILE_INFO_BY_HANDLE_CLASS.FileIdBothDirectoryInfo, buffer))
 		{
@@ -671,7 +679,18 @@ internal sealed class FileNameIndex
 			}
 		}
 
-		return Marshal.GetLastPInvokeError() == (int)WIN32_ERROR.ERROR_NO_MORE_FILES;
+		return Marshal.GetLastPInvokeError() == (int)WIN32_ERROR.ERROR_NO_MORE_FILES ? ReadResult.Read : ReadResult.Changed;
+	}
+
+	private enum ReadResult
+	{
+		Read,
+
+		// The change of the permissions will be in the journal, so the folder isn't read again until then
+		AccessDenied,
+
+		// The folder was moved, deleted or replaced in the meantime
+		Changed,
 	}
 
 	[Flags]
