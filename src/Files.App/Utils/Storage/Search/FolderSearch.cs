@@ -593,7 +593,7 @@ namespace Files.App.Utils.Storage
 				if (matcher.Literal.Length == 0 || await SearchIndexAsync(folder, isLimited, token) is not (var paths, var flags))
 					return false;
 
-				var items = paths.Zip(flags, (path, flag) => (path, (flag & NameSearchFlags.Cloud) != 0, isLimited && (flag & NameSearchFlags.Hidden) != 0));
+				var items = paths.Zip(flags, (path, flag) => (path, (flag & NameSearchFlags.Cloud) != 0, isLimited && (flag & NameSearchFlags.Hidden) != 0)).ToArray();
 				await Task.Factory.StartNew(
 					() =>
 					{
@@ -643,7 +643,7 @@ namespace Files.App.Utils.Storage
 		public static Task PrepareIndexAsync(string folder)
 			=> Task.Run(() => SafetyExtensions.IgnoreExceptions(() => Server.SearchService.PrepareIndex(folder), App.Logger));
 
-		private void AddItems(IEnumerable<(string Path, bool UseFindTimeout, bool HiddenOnly)> items, IList<ListedItem> results, CancellationToken token)
+		private void AddItems((string Path, bool UseFindTimeout, bool HiddenOnly)[] items, IList<ListedItem> results, CancellationToken token)
 		{
 			foreach (var (path, useFindTimeout, hiddenOnly) in items)
 			{
@@ -663,7 +663,7 @@ namespace Files.App.Utils.Storage
 		private FileNameMatcher CreateNameMatcher(bool matchWordStarts)
 			=> new(Query ?? string.Empty, NamePattern, matchWordStarts);
 
-		private void SearchWithWin32(IEnumerable<(string Path, bool UseFindTimeout, bool HiddenOnly)> folders, FileNameMatcher matcher, bool includeSubfolders, IList<ListedItem> results, CancellationToken token)
+		private void SearchWithWin32((string Path, bool UseFindTimeout, bool HiddenOnly)[] folders, FileNameMatcher matcher, bool includeSubfolders, IList<ListedItem> results, CancellationToken token)
 		{
 			using var pendingFolders = new BlockingCollection<(string Path, bool UseFindTimeout, bool HiddenOnly)>(new ConcurrentQueue<(string, bool, bool)>(folders));
 			var pendingFolderCount = pendingFolders.Count;
