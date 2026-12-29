@@ -50,7 +50,7 @@ namespace Files.App.Services
 				var buffer = await Server.IconService.GetGenericIconAsync(extension ?? string.Empty, isFolder, pixels);
 				icon = buffer.Length == 0 ? null : buffer.ToArray();
 			}
-			catch (COMException ex)
+			catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or ArgumentNullException)
 			{
 				App.Logger.LogInformation(ex, "Could not load a generic icon from the server.");
 				return null;
