@@ -165,7 +165,15 @@ namespace Files.App.Utils.Shell
 							var split = application.Split('|').Where(x => !string.IsNullOrWhiteSpace(x)).Select(GetMtpPath).ToArray();
 							if (split.Length == 1)
 							{
-								Process.Start(split[0]);
+								try
+								{
+									Process.Start(split[0]);
+								}
+								catch (Win32Exception)
+								{
+									// CreateProcess and ShellExecute already failed above; report not opened so the remaining fallbacks run
+									return false;
+								}
 
 								Win32Helper.BringToForeground(currentWindows);
 							}
