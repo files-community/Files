@@ -135,6 +135,17 @@ namespace Files.App.Helpers
 			}
 		}
 
+		/// <summary>
+		/// Builds and shows a content dialog on the UI thread, for callers that may run on a background thread.
+		/// </summary>
+		public static async Task<ContentDialogResult> TryShowAsync(Func<ContentDialog> createDialog)
+		{
+			if (MainWindow.Instance.DispatcherQueue is { HasThreadAccess: false } dispatcher)
+				return await dispatcher.EnqueueOrInvokeAsync(() => TryShowAsync(createDialog));
+
+			return await createDialog().TryShowAsync();
+		}
+
 		public static async Task<ContentDialogResult> TryShowAsync(this ContentDialog dialog)
 		{
 			if (!canShowDialog)

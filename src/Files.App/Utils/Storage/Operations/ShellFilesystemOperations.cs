@@ -728,9 +728,7 @@ namespace Files.App.Utils.Storage
 						var res = await RenameAsync(source, newName, collision, progress, cancellationToken, true);
 						if (res is null)
 						{
-							await DynamicDialogFactory
-								.GetFor_RenameRequiresHigherPermissions(source.Path)
-								.TryShowAsync();
+							await UIHelpers.TryShowAsync(() => DynamicDialogFactory.GetFor_RenameRequiresHigherPermissions(source.Path));
 						}
 
 						return res;
