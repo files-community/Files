@@ -39,6 +39,8 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 		}
 
 		public virtual string? SourceDirectoryDisplayName
-			=> Path.GetFileName(Path.GetDirectoryName(SourcePath));
+			=> SourcePath is not null && RegexHelpers.RecycleBinItemPath().IsMatch(SourcePath)
+				? Strings.RecycleBin.GetLocalizedResource()
+				: Path.GetFileName(Path.GetDirectoryName(SourcePath));
 	}
 }

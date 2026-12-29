@@ -809,15 +809,7 @@ namespace Files.App.ViewModels
 			if (!Constants.UserEnvironmentPaths.RecycleBinPath.Equals(CurrentFolder?.ItemPath, StringComparison.OrdinalIgnoreCase))
 				return;
 
-			using var folderItem = SafetyExtensions.IgnoreExceptions(() => new ShellItem(ShellPath.GetRecycleBinParsingName(e.FullPath)));
-			if (folderItem is null)
-				return;
-
-			var shellFileItem = ShellFolderExtensions.GetShellFileItem(folderItem);
-			if (shellFileItem is null)
-				throw new InvalidDataException("The recycle-bin item could not be converted to a shell item.");
-
-			var newListedItem = await AddFileOrFolderFromShellFile(shellFileItem);
+			var newListedItem = await RecycleBinEnumerator.GetItemAsync(e.FullPath, addFilesCTS.Token);
 			if (newListedItem is null)
 				return;
 
@@ -2957,23 +2949,18 @@ namespace Files.App.ViewModels
 				var folderSizesToken = folderSizesCTS.Token;
 				await Task.Run(async () =>
 				{
-					List<ListedItem> finalList = await UniversalStorageEnumerator.ListEntries(
-						rootFolder,
-						currentStorageFolder,
-						cancellationToken,
-						-1,
-						GetPreloadIconSize(),
-						async (intermediateList) =>
-						{
-							filesAndFolders.AddRange(intermediateList);
+					var isRecycleBin = string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase);
 
-							// The stable sort lands new items in final position without reordering visible ones; capped for huge listings
-							if (filesAndFolders.Count <= 10_000)
-								await OrderFilesAndFoldersAsync();
-
-							await ApplyFilesAndFoldersChangesAsync();
-						},
-						folderSizesToken: folderSizesToken);
+					List<ListedItem> finalList = isRecycleBin && RecycleBinEnumerator.IsSupported()
+						? await RecycleBinEnumerator.ListEntriesAsync(GetPreloadIconSize(), AddItemsAsync, cancellationToken)
+						: await UniversalStorageEnumerator.ListEntries(
+							rootFolder,
+							currentStorageFolder,
+							cancellationToken,
+							-1,
+							GetPreloadIconSize(),
+							AddItemsAsync,
+							folderSizesToken: folderSizesToken);
 
 					if (cancellationToken.IsCancellationRequested)
 						return;
@@ -2982,6 +2969,17 @@ namespace Files.App.ViewModels
 
 					await OrderFilesAndFoldersAsync();
 					await ApplyFilesAndFoldersChangesAsync();
+
+					async Task AddItemsAsync(List<ListedItem> intermediateList)
+					{
+						filesAndFolders.AddRange(intermediateList);
+
+						// The stable sort lands new items in final position without reordering visible ones; capped for huge listings
+						if (filesAndFolders.Count <= 10_000)
+							await OrderFilesAndFoldersAsync();
+
+						await ApplyFilesAndFoldersChangesAsync();
+					}
 				}, cancellationToken);
 
 				IsLocationUnavailable = false;
@@ -3691,14 +3689,6 @@ namespace Files.App.ViewModels
 			}
 
 			Debug.WriteLine("aProcessQueueAction done: {0}", rand);
-		}
-
-		public Task<ListedItem?> AddFileOrFolderFromShellFile(ShellFileItem item)
-		{
-			return
-				item.IsFolder ?
-				UniversalStorageEnumerator.AddFolderAsync(ShellStorageFolder.FromShellItem(item), currentStorageFolder, addFilesCTS.Token) :
-				UniversalStorageEnumerator.AddFileAsync(ShellStorageFile.FromShellItem(item), currentStorageFolder, addFilesCTS.Token);
 		}
 
 		private async Task AddFileOrFolderAsync(ListedItem? item, CancellationToken cancellationToken = default, string? parentPath = null)

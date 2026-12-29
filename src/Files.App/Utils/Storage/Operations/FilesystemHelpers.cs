@@ -97,20 +97,12 @@ namespace Files.App.Utils.Storage
 				(permanently || !canBeSentToBin))
 			{
 				var incomingItems = new List<BaseFileSystemDialogItemViewModel>();
-				List<ShellFileItem>? binItems = null;
 
 				foreach (var src in source)
 				{
 					if (StorageTrashBinService.IsUnderTrashBin(src.Path))
 					{
-						binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-
-						if (!binItems.IsEmpty())
-						{
-							// Get original file name
-							var matchingItem = binItems.FirstOrDefault(x => x.RecyclePath == src.Path);
-							incomingItems.Add(new FileSystemDialogDefaultItemViewModel() { SourcePath = src.Path, DisplayName = matchingItem?.FileName ?? src.Name });
-						}
+						incomingItems.Add(new FileSystemDialogDefaultItemViewModel() { SourcePath = src.Path, DisplayName = await RecycleBinEnumerator.GetOriginalNameAsync(src.Path) ?? src.Name });
 					}
 					else
 					{
@@ -388,8 +380,6 @@ namespace Files.App.Utils.Storage
 			if (!source.IsEmpty())
 			{
 				var destinations = await GetPasteDestinationsAsync(source, destination);
-				if (destinations is null)
-					return ReturnResult.Failed;
 
 				return await CopyItemsAsync(source, destinations, showDialog, registerHistory);
 			}
@@ -536,8 +526,6 @@ namespace Files.App.Utils.Storage
 			var (source, isSourceComplete) = await GetDraggedStorageItemsAsync(packageView);
 
 			var destinations = await GetPasteDestinationsAsync(source, destination);
-			if (destinations is null)
-				return (ReturnResult.Failed, false);
 
 			var (returnStatus, isCompleted) = await MoveItemsWithCompletionAsync(source, destinations, showDialog, registerHistory);
 
@@ -545,23 +533,16 @@ namespace Files.App.Utils.Storage
 		}
 
 		/// <summary>
-		/// Gets the destination of each pasted item, or null when the name of a Recycle Bin item can't be found.
+		/// Gets the destination of each pasted item.
 		/// </summary>
-		private async Task<List<string>?> GetPasteDestinationsAsync(IEnumerable<IStorageItemWithPath> source, string destination)
+		private async Task<List<string>> GetPasteDestinationsAsync(IEnumerable<IStorageItemWithPath> source, string destination)
 		{
 			var destinations = new List<string>();
-			List<ShellFileItem>? binItems = null;
 			foreach (var item in source)
 			{
 				var name = item.Name;
 				if (StorageTrashBinService.IsUnderTrashBin(item.Path))
-				{
-					binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-					if (binItems.IsEmpty())
-						return null;
-
-					name = binItems.FirstOrDefault(x => string.Equals(x.RecyclePath, item.Path, StringComparison.OrdinalIgnoreCase))?.FileName ?? item.Name;
-				}
+					name = await RecycleBinEnumerator.GetOriginalNameAsync(item.Path) ?? item.Name;
 
 				destinations.Add(PathNormalization.Combine(destination, name));
 			}
@@ -721,6 +702,9 @@ namespace Files.App.Utils.Storage
 					DestinationPath = dest,
 					DestinationDisplayName = Path.GetFileName(dest)
 				};
+
+				if (await RecycleBinEnumerator.GetOriginalNameAsync(itemPathOrName) is { } originalName)
+					incomingItem.DisplayName = originalName;
 
 				sourceItems.Add(incomingItem);
 

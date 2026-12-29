@@ -918,20 +918,11 @@ namespace Files.App.Utils.Storage
 		private async Task<DialogResult> GetFileListDialog(IEnumerable<string> source, string titleText, string? descriptionText = null, string? primaryButtonText = null, string? secondaryButtonText = null, string? closeButtonText = null)
 		{
 			var incomingItems = new List<BaseFileSystemDialogItemViewModel>();
-			List<ShellFileItem>? binItems = null;
 			foreach (var src in source)
 			{
 				if (StorageTrashBinService.IsUnderTrashBin(src))
 				{
-					binItems ??= await StorageTrashBinService.GetAllRecycleBinFoldersAsync();
-
-					if (!binItems.IsEmpty())
-					{
-						// Get original file name
-						var matchingItem = binItems.FirstOrDefault(x => x.RecyclePath == src);
-
-						incomingItems.Add(new FileSystemDialogDefaultItemViewModel() { SourcePath = src, DisplayName = matchingItem?.FileName });
-					}
+					incomingItems.Add(new FileSystemDialogDefaultItemViewModel() { SourcePath = src, DisplayName = await RecycleBinEnumerator.GetOriginalNameAsync(src) });
 				}
 				else
 				{
