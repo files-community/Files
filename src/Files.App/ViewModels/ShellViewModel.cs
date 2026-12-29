@@ -1664,7 +1664,9 @@ namespace Files.App.ViewModels
 							IconOptions.ReturnThumbnailOnly | IconOptions.ReturnOnlyIfCached);
 
 					cancellationToken.ThrowIfCancellationRequested();
-					loadNonCachedThumbnail = true;
+
+					// A full-size cached image thumbnail is what the non-cached request returns; other types, such as videos, can be cached at lower quality
+					loadNonCachedThumbnail = result is null || !FileExtensionHelpers.IsImageFile(item.FileExtension) || !FileThumbnailHelper.IsFullSize(result, thumbnailSize);
 				}
 
 				// Skip the per-item icon fetch when the preloaded per-extension icon cannot differ from the final icon
