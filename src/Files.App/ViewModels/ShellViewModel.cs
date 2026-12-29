@@ -3353,14 +3353,28 @@ namespace Files.App.ViewModels
 			var loadedNames = loadedPaths.Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
 			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
-			// The items of a folder that was deleted are all gone
+			// A folder deleted before or during the listing has no items
 			var directory = new DirectoryInfo(path);
-			var currentNames = directory.Exists
-				? directory.EnumerateFileSystemInfos()
-					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
-					.Select(x => x.Name)
-					.ToHashSet(StringComparer.Ordinal)
-				: new HashSet<string>(StringComparer.Ordinal);
+			HashSet<string> currentNames;
+			try
+			{
+				currentNames = directory.Exists
+					? directory.EnumerateFileSystemInfos()
+						.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
+						.Select(x => x.Name)
+						.ToHashSet(StringComparer.Ordinal)
+					: new HashSet<string>(StringComparer.Ordinal);
+			}
+			catch (Exception ex) when (ex is DirectoryNotFoundException || (ex is UnauthorizedAccessException && !Directory.Exists(path)))
+			{
+				// A folder pending deletion fails the listing with ERROR_ACCESS_DENIED
+				currentNames = new HashSet<string>(StringComparer.Ordinal);
+			}
+			catch (UnauthorizedAccessException)
+			{
+				// Nothing can be known about a folder that denies listing, so the list is kept
+				return ([], []);
+			}
 
 			// Names are compared with their case so that a change of case is seen as a rename
 			var currentNamesIgnoringCase = currentNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
