@@ -13,7 +13,18 @@ namespace Files.App.ViewModels.Properties
 
 		public ObservableCollection<SignatureInfoItem> Signatures { get; set; }
 
-		public bool NoSignatureFound => Signatures.Count == 0;
+		private bool _isLoading = true;
+		public bool IsLoading
+		{
+			get => _isLoading;
+			private set
+			{
+				if (SetProperty(ref _isLoading, value))
+					OnPropertyChanged(nameof(NoSignatureFound));
+			}
+		}
+
+		public bool NoSignatureFound => !IsLoading && Signatures.Count == 0;
 
 		public SignaturesViewModel(ListedItem item, AppWindow appWindow)
 		{
@@ -21,12 +32,25 @@ namespace Files.App.ViewModels.Properties
 			Signatures = new();
 			var hWnd = new HWND(Microsoft.UI.Win32Interop.GetWindowFromWindowId(appWindow.Id));
 			Signatures.CollectionChanged += (s, e) => OnPropertyChanged(nameof(NoSignatureFound));
-			DigitalSignaturesUtil.LoadItemSignatures(
-				item.ItemPath!,
-				Signatures,
-				hWnd,
-				_cancellationTokenSource.Token
-			);
+			_ = SafetyExtensions.IgnoreExceptions(() => LoadSignaturesAsync(item.ItemPath!, hWnd), App.Logger);
+		}
+
+		private async Task LoadSignaturesAsync(string path, HWND hWnd)
+		{
+			try
+			{
+				var token = _cancellationTokenSource.Token;
+				var signatures = await Task.Run(() => DigitalSignaturesUtil.GetItemSignatures(path, hWnd, token));
+				if (token.IsCancellationRequested)
+					return;
+
+				foreach (var signature in signatures)
+					Signatures.Add(signature);
+			}
+			finally
+			{
+				IsLoading = false;
+			}
 		}
 
 		public void Dispose()

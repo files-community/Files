@@ -31,11 +31,18 @@
 	<ScrollViewer>
 
 		<Grid x:Name="RootGrid" Padding="12,6">
+			<ProgressRing
+				x:Name="LoadingProgressRing"
+				HorizontalAlignment="Center"
+				VerticalAlignment="Center"
+				x:Load="{x:Bind SignaturesViewModel.IsLoading, Mode=OneWay}"
+				IsIndeterminate="True" />
+
 			<TextBlock
 				x:Name="NoSignaturesMessage"
 				Grid.Row="1"
 				VerticalAlignment="Center"
-				x:Load="{x:Bind SignaturesViewModel.NoSignatureFound}"
+				x:Load="{x:Bind SignaturesViewModel.NoSignatureFound, Mode=OneWay}"
 				FontSize="20"
 				FontWeight="SemiBold"
 				Text="{helpers:ResourceString Name=NoSignatureFound}"
@@ -45,7 +52,7 @@
 			<ItemsRepeater
 				x:Name="SignaturesListView"
 				Grid.Row="1"
-				x:Load="{x:Bind SignaturesViewModel.NoSignatureFound, Converter={StaticResource BoolNegationConverter}}"
+				x:Load="{x:Bind SignaturesViewModel.NoSignatureFound, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
 				ItemsSource="{x:Bind SignaturesViewModel.Signatures, Mode=TwoWay}">
 				<!--  Template  -->
 				<ItemsRepeater.ItemTemplate>
