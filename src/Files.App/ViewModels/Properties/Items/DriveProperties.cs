@@ -103,10 +103,19 @@ namespace Files.App.ViewModels.Properties
 
 				var properties = await diskRoot.Properties.RetrievePropertiesAsync((string[])[freeSpace, capacity, fileSystem]);
 
-				ViewModel.DriveCapacityValue = (ulong)properties[capacity];
-				ViewModel.DriveFreeSpaceValue = (ulong)properties[freeSpace];
-				ViewModel.DriveUsedSpaceValue = ViewModel.DriveCapacityValue - ViewModel.DriveFreeSpaceValue;
-				ViewModel.DriveFileSystem = (string)properties[fileSystem];
+				if (properties[fileSystem] is string { Length: > 0 } fileSystemValue)
+					ViewModel.DriveFileSystem = fileSystemValue;
+
+				// Some drives don't report their capacity or free space
+				if (properties[capacity] is not ulong capacityValue || properties[freeSpace] is not ulong freeSpaceValue)
+				{
+					ViewModel.LastSeparatorVisibility = false;
+					return;
+				}
+
+				ViewModel.DriveCapacityValue = capacityValue;
+				ViewModel.DriveFreeSpaceValue = freeSpaceValue;
+				ViewModel.DriveUsedSpaceValue = capacityValue - freeSpaceValue;
 			}
 			catch (Exception e)
 			{
