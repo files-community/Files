@@ -293,12 +293,12 @@ namespace Files.App.Data.Items
 
 		private bool IsOverlappedPresenter()
 		{
-			// COMException when the AppWindow is queried during window teardown
+			// COMException or ArgumentException (E_INVALIDARG) when the AppWindow is queried during window teardown
 			try
 			{
 				return AppWindow?.Presenter?.Kind is AppWindowPresenterKind.Overlapped;
 			}
-			catch (COMException)
+			catch (Exception ex) when (ex is COMException or ArgumentException)
 			{
 				return false;
 			}
