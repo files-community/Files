@@ -799,6 +799,15 @@ namespace Files.App.Utils.Storage
 				{
 					hasVirtualItems = true;
 				}
+				catch (Exception ex) when ((uint)ex.HResult == 0x80070490) // ERROR_NOT_FOUND
+				{
+					// The source app's storage items provider failed, so the FileDrop list below is used instead
+					if (!packageView.Contains("FileDrop"))
+					{
+						App.Logger.LogWarning(ex, ex.Message);
+						return (itemsList, false);
+					}
+				}
 				catch (Exception ex)
 				{
 					App.Logger.LogWarning(ex, ex.Message);
