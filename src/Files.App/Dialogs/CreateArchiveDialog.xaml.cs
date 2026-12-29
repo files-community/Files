@@ -11,10 +11,9 @@ namespace Files.App.Dialogs
 {
 	public sealed partial class CreateArchiveDialog : ContentDialog
 	{
-		private FrameworkElement RootAppElement
+		private FrameworkElement? RootAppElement
 		{
-			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-			get => (FrameworkElement)MainWindow.Instance.Content;
+			get => UIHelpers.RootAppElement;
 		}
 
 		private bool canCreate = false;

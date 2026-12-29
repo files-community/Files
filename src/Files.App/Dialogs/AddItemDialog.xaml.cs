@@ -11,10 +11,9 @@ namespace Files.App.Dialogs
 	{
 		private readonly IAddItemService addItemService = Ioc.Default.GetRequiredService<IAddItemService>();
 
-		private FrameworkElement RootAppElement
+		private FrameworkElement? RootAppElement
 		{
-			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-			get => (FrameworkElement)MainWindow.Instance.Content;
+			get => UIHelpers.RootAppElement;
 		}
 
 		public AddItemDialogViewModel ViewModel

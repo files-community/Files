@@ -9,10 +9,9 @@ namespace Files.App.Dialogs
 {
 	public sealed partial class FileTooLargeDialog : ContentDialog, IDialog<FileTooLargeDialogViewModel>
 	{
-		private FrameworkElement RootAppElement
+		private FrameworkElement? RootAppElement
 		{
-			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-			get => (FrameworkElement)MainWindow.Instance.Content;
+			get => UIHelpers.RootAppElement;
 		}
 
 		public FileTooLargeDialogViewModel ViewModel
