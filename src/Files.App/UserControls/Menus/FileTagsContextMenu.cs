@@ -124,7 +124,7 @@ namespace Files.App.UserControls.Menus
 			var commonFileTags = SelectedItems
 				.Select(x => x?.FileTags ?? Enumerable.Empty<string>())
 				.DefaultIfEmpty(Enumerable.Empty<string>())
-				.Aggregate((x, y) => x.Intersect(y))
+				.Aggregate((x, y) => x.Intersect(y).ToArray())
 				.Select(x => Items.FirstOrDefault(y => x == (y.Tag as TagViewModel)?.Uid));
 
 			commonFileTags.OfType<ToggleMenuFlyoutItem>().ForEach(x => x.IsChecked = true);
