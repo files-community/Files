@@ -240,7 +240,10 @@ namespace Files.App.Views
 			{
 				try
 				{
-					ReadOnlySpan<byte> json = File.ReadAllBytes(Path.Combine(folder, fileName));
+					// Share write and delete so the settings server can replace the file during the read
+					using var stream = new FileStream(Path.Combine(folder, fileName), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+					var buffer = new byte[stream.Length];
+					ReadOnlySpan<byte> json = buffer.AsSpan(0, stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false));
 					if (json.StartsWith(Encoding.UTF8.Preamble))
 						json = json[Encoding.UTF8.Preamble.Length..];
 
