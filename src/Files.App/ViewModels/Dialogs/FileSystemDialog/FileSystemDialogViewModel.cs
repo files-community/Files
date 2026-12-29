@@ -63,8 +63,13 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 
 			foreach (var item in items)
 			{
-				if (item is FileSystemDialogConflictItemViewModel conflictItem && conflictItem.IsConflict)
-					conflictItem.ConflictResolveOption = _AggregatedResolveOption;
+				if (item is FileSystemDialogConflictItemViewModel conflictItem)
+				{
+					if (conflictItem.IsConflict)
+						conflictItem.ConflictResolveOption = _AggregatedResolveOption;
+
+					conflictItem.PropertyChanged += ConflictItem_PropertyChanged;
+				}
 
 				item.Messenger = _messenger;
 			}
@@ -76,7 +81,7 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 
 		public bool IsNameAvailableForItem(BaseFileSystemDialogItemViewModel item, string name)
 		{
-			return Items.Where(x => !x.SourcePath!.Equals(item.SourcePath)).Cast<FileSystemDialogConflictItemViewModel>().All(x => x.DestinationDisplayName != name);
+			return !string.IsNullOrWhiteSpace(name) && Items.Where(x => !x.SourcePath!.Equals(item.SourcePath)).Cast<FileSystemDialogConflictItemViewModel>().All(x => x.DestinationDisplayName != name);
 		}
 
 		public void ApplyConflictOptionToAll(FileNameConflictResolveOptionType e)
@@ -89,9 +94,23 @@ namespace Files.App.ViewModels.Dialogs.FileSystemDialog
 					if (item is FileSystemDialogConflictItemViewModel conflictItem && conflictItem.ConflictResolveOption != FileNameConflictResolveOptionType.None)
 						conflictItem.ConflictResolveOption = e;
 				}
-
-				PrimaryButtonEnabled = true;
 			}
+		}
+
+		private void ConflictItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			// Changing CustomName also changes DestinationDisplayName
+			if (e.PropertyName is nameof(FileSystemDialogConflictItemViewModel.DestinationDisplayName) or nameof(FileSystemDialogConflictItemViewModel.IsTextBoxVisible))
+				UpdatePrimaryButton();
+		}
+
+		private void UpdatePrimaryButton()
+		{
+			// The names being edited must all be available to continue
+			PrimaryButtonEnabled = Items
+				.OfType<FileSystemDialogConflictItemViewModel>()
+				.Where(x => x.IsTextBoxVisible)
+				.All(x => IsNameAvailableForItem(x, x.DestinationDisplayName!));
 		}
 
 		public IEnumerable<IFileSystemDialogConflictItemViewModel> GetItemsResult()
