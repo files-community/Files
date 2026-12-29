@@ -607,10 +607,11 @@ namespace Files.App.Services
 				if (!string.IsNullOrEmpty(password))
 					zipFile.Password = password;
 
-				if (zipFile.Cast<ZipEntry>().Where(entry => entry.IsFile && entry.IsCrypted).MinBy(entry => entry.Size) is not { } encryptedEntry)
+				// An empty file is only read when all the encrypted files are empty
+				if (zipFile.Cast<ZipEntry>().Where(entry => entry.IsFile && entry.IsCrypted).MinBy(entry => (entry.Size == 0, entry.Size)) is not { } encryptedEntry)
 					return true;
 
-				// The check at the start of a ZipCrypto file lets 1 in 256 wrong passwords through, so the smallest encrypted file is read to its end
+				// The check at the start of a ZipCrypto file lets 1 in 256 wrong passwords through, so the smallest nonempty encrypted file is read to its end
 				try
 				{
 					using var stream = zipFile.GetInputStream(encryptedEntry);

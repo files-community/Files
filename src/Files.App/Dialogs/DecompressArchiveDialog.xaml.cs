@@ -23,18 +23,16 @@ namespace Files.App.Dialogs
 			set => DataContext = value;
 		}
 
-		private CancellationTokenSource? passwordCheckCancellation;
-
 		public DecompressArchiveDialog()
 		{
 			InitializeComponent();
 
 			// Escape or closing the dialog stops the password check
-			Closing += (_, _) => passwordCheckCancellation?.Cancel();
+			Closing += (_, _) => ViewModel?.CancelPasswordCheck();
 			PreviewKeyDown += (_, e) =>
 			{
 				if (e.Key is VirtualKey.Escape)
-					passwordCheckCancellation?.Cancel();
+					ViewModel?.CancelPasswordCheck();
 			};
 		}
 
@@ -45,7 +43,7 @@ namespace Files.App.Dialogs
 
 			// The dialog doesn't respond to its buttons while the password is checked
 			if (GetTemplateChild("SecondaryButton") is Button cancelButton)
-				cancelButton.Click += (_, _) => passwordCheckCancellation?.Cancel();
+				cancelButton.Click += (_, _) => ViewModel?.CancelPasswordCheck();
 		}
 
 		private async void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -56,37 +54,24 @@ namespace Files.App.Dialogs
 			// The dialog stays open until the password opens the archive, so nothing is extracted with a wrong one
 			var password = new DisposableArray(Encoding.UTF8.GetBytes(Password.Password));
 			var deferral = args.GetDeferral();
-			using var cancellation = passwordCheckCancellation = new CancellationTokenSource();
-			ViewModel.IsWrongPassword = false;
-			ViewModel.IsPasswordCheckIndeterminate = true;
-			ViewModel.PasswordCheckProgress = 0;
-			ViewModel.IsCheckingPassword = true;
-			var progress = new Progress<double>(percent =>
-			{
-				ViewModel.IsPasswordCheckIndeterminate = false;
-				ViewModel.PasswordCheckProgress = percent;
-			});
 			try
 			{
-				if (await ViewModel.IsPasswordCorrectAsync(password, cancellation.Token, progress) && !cancellation.IsCancellationRequested)
+				if (await ViewModel.CheckPasswordAsync(password))
 				{
 					ViewModel.PrimaryButtonClickCommand.Execute(password);
+					return;
 				}
-				else
-				{
-					args.Cancel = true;
-					ViewModel.IsWrongPassword = !cancellation.IsCancellationRequested;
-					password.Dispose();
-				}
+
+				args.Cancel = true;
+				password.Dispose();
 			}
 			finally
 			{
-				ViewModel.IsCheckingPassword = false;
-				passwordCheckCancellation = null;
 				deferral.Complete();
 			}
 
-			if (cancellation.IsCancellationRequested)
+			// A check that was canceled closes the dialog
+			if (!ViewModel.IsWrongPassword)
 				Hide();
 		}
 
