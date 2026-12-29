@@ -458,10 +458,7 @@ namespace Files.App.UserControls
 				if (Omnibar.IsFocused)
 					await DispatcherQueue.EnqueueOrInvokeAsync(viewModel.PopulateOmnibarSuggestionsForPathMode);
 				else
-				{
-					viewModel.PathModeSuggestionItems.Clear();
-					viewModel.IsPathModeSuggestionAutoSelected = false;
-				}
+					viewModel.ClearPathModeSuggestions();
 			}
 			else if (e.NewMode == OmnibarCommandPaletteMode)
 			{
@@ -513,6 +510,9 @@ namespace Files.App.UserControls
 
 				// When Omnibar loses focus, revert to Path Mode to display BreadcrumbBar
 				Omnibar.CurrentSelectedMode = OmnibarPathMode;
+
+				// Gaining focus populates the path suggestions again, so the previous ones can't show meanwhile
+				ViewModel?.ClearPathModeSuggestions();
 			}
 		}
 
