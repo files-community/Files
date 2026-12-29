@@ -13,8 +13,9 @@ public sealed partial class DriveItemInfo
 	public string Label { get; }
 	public DriveType Kind { get; }
 	public byte[] Icon { get; }
+	public bool CanEject { get; }
 
-	internal DriveItemInfo(string id, StorageFolder root, string name, string label, DriveType kind, byte[] icon)
+	internal DriveItemInfo(string id, StorageFolder root, string name, string label, DriveType kind, byte[] icon, bool canEject)
 	{
 		Id = id;
 		Root = root;
@@ -22,5 +23,6 @@ public sealed partial class DriveItemInfo
 		Label = label;
 		Kind = kind;
 		Icon = icon;
+		CanEject = canEject;
 	}
 }
