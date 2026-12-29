@@ -42,6 +42,15 @@ namespace Files.App.Views.Shells
 		public ColumnShellPage() : base(new CurrentInstanceViewModel(FolderLayoutModes.ColumnView))
 		{
 			InitializeComponent();
+
+			InstanceViewModel.PropertyChanged += InstanceViewModel_PropertyChanged;
+		}
+
+		private void InstanceViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+		{
+			// The column can take over from its pane now that its folder is open
+			if (e.PropertyName is nameof(CurrentInstanceViewModel.IsPageTypeNotHome) && TabBarItemParameter is { } tabArguments)
+				RaiseContentChanged(this, tabArguments);
 		}
 
 		protected override void OnNavigatedTo(NavigationEventArgs eventArgs)
