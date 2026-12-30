@@ -21,7 +21,7 @@
 				FontWeight = 400,
 				Padding = 12,
 				ScrollBackLimit = 1000,
-				WordSeparator = " ()[]{}:;|│!&*<>@&quot;&squo;"
+				WordSeparator = " ()[]{}:;|│!&*<>@\"'"
 			};
 		}
 

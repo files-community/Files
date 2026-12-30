@@ -8,11 +8,14 @@
 	xmlns:datamodels="using:Files.App.Data.Models"
 	xmlns:models="using:Files.App.Utils.Terminal"
 	xmlns:helpers="using:Files.App.Helpers"
+	xmlns:local="using:Files.App.UserControls"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	xmlns:wctconverters="using:CommunityToolkit.WinUI.Converters"
 	mc:Ignorable="d">
 
 	<UserControl.Resources>
 		<ResourceDictionary>
+			<wctconverters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 			<Style x:Key="TerminalSidebarSplitterStyle" TargetType="controls:GridSplitter">
 				<Setter Property="HorizontalAlignment" Value="Stretch" />
 				<Setter Property="VerticalAlignment" Value="Stretch" />
@@ -41,7 +44,25 @@
 		</Grid.ColumnDefinitions>
 
 		<!--  Active terminal  -->
-		<ContentPresenter Grid.Column="0" Content="{x:Bind MainPageViewModel.ActiveTerminal, Mode=OneWay}" />
+		<ItemsControl
+			x:Name="TerminalHost"
+			Grid.Column="0"
+			HorizontalContentAlignment="Stretch"
+			VerticalContentAlignment="Stretch"
+			ItemsSource="{x:Bind MainPageViewModel.Terminals, Mode=OneWay}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<Grid />
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="datamodels:TerminalModel">
+					<local:TerminalView
+						Session="{x:Bind}"
+						Visibility="{x:Bind IsActive, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
 
 		<!--  Resize splitter (cursor changes to resize arrow on hover; no visible line)  -->
 		<controls:GridSplitter

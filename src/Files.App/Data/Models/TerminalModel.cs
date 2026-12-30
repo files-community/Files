@@ -1,21 +1,26 @@
-﻿using Microsoft.UI.Xaml.Controls;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Files.App.Utils.Terminal;
 
 namespace Files.App.Data.Models
 {
-	public partial class TerminalModel : IDisposable
+	public partial class TerminalModel : ObservableObject
 	{
-		public string Id { get; init; } = "";
-		public string Name { get; init; } = "";
-		public Control? Control { get; init; }
+		private bool _isActive;
 
-		public void Dispose()
+		public TerminalModel(string id, ShellProfile profile)
+			=> (Id, Profile) = (id, profile);
+
+		public string Id { get; }
+		public ShellProfile Profile { get; }
+		public string Name => Profile.Name;
+
+		public bool IsActive
 		{
-			(Control as IDisposable)?.Dispose();
+			get => _isActive;
+			set => SetProperty(ref _isActive, value);
 		}
+
+		public event EventHandler? Closing;
+
+		public void Close() => Closing?.Invoke(this, EventArgs.Empty);
 	}
 }

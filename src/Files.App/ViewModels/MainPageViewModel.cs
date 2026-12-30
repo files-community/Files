@@ -192,14 +192,9 @@ namespace Files.App.ViewModels
 				if (Terminals.IsEmpty())
 					IsTerminalViewOpen = true;
 				var termId = Guid.NewGuid().ToString();
-				Terminals.Add(new TerminalModel()
-				{
-					Name = (e ?? TerminalSelectedProfile).Name,
-					Id = termId,
-					Control = new TerminalView(e ?? TerminalSelectedProfile, termId)
-				});
-				OnPropertyChanged(nameof(SelectedTerminal));
-				OnPropertyChanged(nameof(ActiveTerminal));
+				Terminals.Add(new TerminalModel(termId, e ?? TerminalSelectedProfile));
+				SelectedTerminal = Terminals.Count - 1;
+				UpdateActiveTerminal();
 			});
 			TerminalToggleCommand = new RelayCommand(() =>
 			{
@@ -224,12 +219,15 @@ namespace Files.App.ViewModels
 				var terminal = Terminals.FirstOrDefault(x => x.Id == name);
 				if (terminal is null)
 					return;
-				terminal.Dispose();
+				var selected = ActiveTerminal;
+				var removedIndex = Terminals.IndexOf(terminal);
+				terminal.Close();
 				Terminals.Remove(terminal);
-				SelectedTerminal = int.Min(SelectedTerminal, Terminals.Count - 1);
+				var selectedIndex = selected is null ? -1 : Terminals.IndexOf(selected);
+				SelectedTerminal = selectedIndex >= 0 ? selectedIndex : int.Min(removedIndex, Terminals.Count - 1);
 				if (Terminals.IsEmpty())
 					IsTerminalViewOpen = false;
-				OnPropertyChanged(nameof(ActiveTerminal));
+				UpdateActiveTerminal();
 			});
 			OpenNetworkSharingSettingsCommand = new AsyncRelayCommand(ExecuteOpenNetworkSharingSettingsCommand);
 
@@ -267,23 +265,6 @@ namespace Files.App.ViewModels
 						break;
 				}
             };
-
-			this.PropertyChanged += (s, e) =>
-			{
-				if (e.PropertyName == nameof(ActiveTerminal))
-				{
-					if (ActiveTerminal is TerminalView termView)
-					{
-						GetTerminalFolder = termView.GetTerminalFolder;
-						SetTerminalFolder = termView.SetTerminalFolder;
-					}
-					else
-					{
-						GetTerminalFolder = null;
-						SetTerminalFolder = null;
-					}
-				}
-			};
 
 			GeneralSettingsService.PropertyChanged += (s, e) =>
 			{
@@ -532,18 +513,25 @@ namespace Files.App.ViewModels
 
 		public ObservableCollection<TerminalModel> Terminals { get; } = new();
 
-		private int _selectedTerminal;
+		private int _selectedTerminal = -1;
 		public int SelectedTerminal
 		{
 			get => _selectedTerminal;
 			set
 			{
-				if (value != -1)
-					if (SetProperty(ref _selectedTerminal, value))
-						OnPropertyChanged(nameof(ActiveTerminal));
+				if (SetProperty(ref _selectedTerminal, value))
+					UpdateActiveTerminal();
 			}
 		}
 
-		public Control? ActiveTerminal => SelectedTerminal >= 0 && SelectedTerminal < Terminals.Count ? Terminals[SelectedTerminal].Control : null;
+		public TerminalModel? ActiveTerminal => SelectedTerminal >= 0 && SelectedTerminal < Terminals.Count ? Terminals[SelectedTerminal] : null;
+
+		private void UpdateActiveTerminal()
+		{
+			var active = ActiveTerminal;
+			foreach (var terminal in Terminals)
+				terminal.IsActive = terminal == active;
+			OnPropertyChanged(nameof(ActiveTerminal));
+		}
 	}
 }

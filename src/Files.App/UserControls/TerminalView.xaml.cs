@@ -15,6 +15,15 @@ namespace Files.App.UserControls
 {
 	public sealed partial class TerminalView : UserControl, IDisposable
 	{
+		public TerminalModel? Session
+		{
+			get => (TerminalModel?)GetValue(SessionProperty);
+			set => SetValue(SessionProperty, value);
+		}
+
+		public static readonly DependencyProperty SessionProperty =
+			DependencyProperty.Register(nameof(Session), typeof(TerminalModel), typeof(TerminalView), new PropertyMetadata(null));
+
 		private static readonly Regex TerminalDirectoryPattern = new(
 			@"[a-zA-Z]:\\(((?![<>:""\r/\\|?*]).)+((?<![ .])\\)?)*",
 			RegexOptions.Compiled);
@@ -30,9 +39,6 @@ namespace Files.App.UserControls
 		private TerminalKeyBindings? _keyBindings;
 		private bool _isDisposed;
 
-		public TerminalView(ShellProfile profile, string id) : this()
-			=> (_profile, _id) = (profile, id);
-
 		public TerminalView()
 		{
 			InitializeComponent();
@@ -40,11 +46,22 @@ namespace Files.App.UserControls
 
 		private void TerminalView_Loaded(object sender, RoutedEventArgs e)
 		{
-			if (_isDisposed || _profile is null || _terminalControl is not null)
+			if (_isDisposed || _terminalControl is not null)
 				return;
 
+			if (Session is not { } session)
+			{
+				App.Logger.LogError("Cannot initialize a terminal view without a session.");
+				return;
+			}
+
+			_profile = session.Profile;
+			_id = session.Id;
+			session.Closing += TerminalSession_Closing;
 			InitializeTerminal(_profile);
 		}
+
+		private void TerminalSession_Closing(object? sender, EventArgs e) => Dispose();
 
 		private void InitializeTerminal(ShellProfile profile)
 		{
@@ -187,10 +204,49 @@ namespace Files.App.UserControls
 			if (_profile is null || _terminalControl is null || _connection is null)
 				return;
 
-			var command = _profile.Location.Contains("wsl.exe", StringComparison.OrdinalIgnoreCase)
-				? $"cd \"$(wslpath \"{folder}\")\"\r"
-				: $"cd \"{folder}\"\r";
+			if (folder.Any(char.IsControl))
+			{
+				App.Logger.LogWarning("Cannot sync a terminal folder containing control characters.");
+				return;
+			}
+
+			var shell = System.IO.Path.GetFileName(_profile.Location);
+			string command;
+			if (shell.Equals("wsl.exe", StringComparison.OrdinalIgnoreCase))
+			{
+				var path = folder.Replace("'", "'\\''");
+				command = $"cd -- \"$(wslpath -u '{path}')\"\r";
+			}
+			else if (shell.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase) ||
+					 shell.Equals("pwsh.exe", StringComparison.OrdinalIgnoreCase))
+			{
+				var path = folder.Replace("'", "''");
+				command = $"Set-Location -LiteralPath '{path}'\r";
+			}
+			else if (shell.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase))
+			{
+				command = $"cd /d {EscapeCommandPromptPath(folder)}\r";
+			}
+			else
+			{
+				App.Logger.LogWarning("Cannot sync a terminal folder for unsupported shell {Shell}.", shell);
+				return;
+			}
+
 			_connection.WriteInput(command.ToCharArray());
+		}
+
+		private static string EscapeCommandPromptPath(string path)
+		{
+			var escaped = new StringBuilder();
+			foreach (var character in path)
+			{
+				if (" ^&|<>()%!".Contains(character))
+					escaped.Append('^').Append(character);
+				else
+					escaped.Append(character);
+			}
+			return escaped.ToString();
 		}
 
 		public void Dispose()
@@ -200,6 +256,8 @@ namespace Files.App.UserControls
 
 			_isDisposed = true;
 			_keyBindings?.Detach();
+			if (Session is { } session)
+				session.Closing -= TerminalSession_Closing;
 
 			if (_terminalControl is not null)
 			{
