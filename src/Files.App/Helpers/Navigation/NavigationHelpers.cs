@@ -202,6 +202,9 @@ namespace Files.App.Helpers
 					tabItem.IconSource = result.Item2;
 					tabItem.ToolTipText = result.Item3;
 					RefreshTabPathHints();
+
+					if (tabItem == MainPageViewModel.SelectedTabItem && !App.AppModel.IsMainWindowClosed)
+						MainWindow.Instance.AppWindow.Title = $"{tabItem.Description} - Files";
 				}
 			}
 		}
