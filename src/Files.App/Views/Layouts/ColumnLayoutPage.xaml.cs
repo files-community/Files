@@ -30,6 +30,11 @@ namespace Files.App.Views.Layouts
 
 		private ColumnsLayoutPage? columnsOwner;
 
+		/// <summary>
+		/// The item that was selected when the focus moved to the previous column, selected again when it comes back.
+		/// </summary>
+		public ListedItem? ItemToSelectOnReturn { get; set; }
+
 		private ListViewItem? openedFolderPresenter;
 		private ListedItem? openedFolderItem;
 
@@ -455,7 +460,10 @@ namespace Files.App.Views.Layouts
 		protected override void OnSelectionChanged(SelectionChangedEventArgs e)
 		{
 			if (e.AddedItems.Count > 0)
+			{
+				ItemToSelectOnReturn = null;
 				columnsOwner?.HandleSelectionChange(this);
+			}
 
 			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
 			{
@@ -616,8 +624,10 @@ namespace Files.App.Views.Layouts
 				var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage)
 					? associatedColumnShellPage.ColumnParams!.Column
 					: 0;
+				var itemToSelectOnReturn = SelectedItem;
 				this.FindAscendant<ColumnsLayoutPage>()?.MoveFocusToPreviousBlade(currentBladeIndex);
 				FileList.SelectedItem = null;
+				ItemToSelectOnReturn = itemToSelectOnReturn;
 				ClearOpenedFolderSelectionIndicator();
 				e.Handled = true;
 			}
