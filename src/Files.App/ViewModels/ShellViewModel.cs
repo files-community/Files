@@ -833,7 +833,8 @@ namespace Files.App.ViewModels
 
 		private async void App_ServerChanged(object? sender, string name)
 		{
-			if (isDisposed || !ServerChangeNames.TryGetFolderUpdatedPath(name, out var path))
+			if (isDisposed || !ServerChangeNames.TryGetFolderUpdatedPath(name, out var path) ||
+				!string.Equals(Path.GetDirectoryName(path)?.TrimEnd('\\'), WorkingDirectory?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
 				return;
 
 			// The folder watcher doesn't see changes inside subfolders, such as a new custom icon

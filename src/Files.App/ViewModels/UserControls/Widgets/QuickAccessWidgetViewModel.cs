@@ -74,7 +74,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
 				{
 					if (Items.FirstOrDefault(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)) is { } item)
-						await item.ReloadCardThumbnailAsync();
+						await item.LoadCardThumbnailAsync();
 				});
 			}
 		}
@@ -268,7 +268,7 @@ namespace Files.App.ViewModels.UserControls.Widgets
 				Constants.UserEnvironmentPaths.ShellPlaces.TryGetValue(x.Path.ToUpperInvariant(), out var shellPlace) &&
 				shellPlace == Constants.UserEnvironmentPaths.RecycleBinPath);
 			if (recycleBinItem is not null)
-				await recycleBinItem.ReloadCardThumbnailAsync();
+				await recycleBinItem.LoadCardThumbnailAsync();
 		}
 
 		private async void Items_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)

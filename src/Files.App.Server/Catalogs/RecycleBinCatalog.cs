@@ -27,9 +27,7 @@ internal static class RecycleBinCatalog
 				if (drive.DriveType == System.IO.DriveType.Network || !drive.IsReady)
 					continue;
 				var path = Path.Combine(drive.Name, "$RECYCLE.BIN", sid);
-				// An item needs both its $I metadata file and its $R data; Windows ignores orphaned $I files
-				if (Directory.Exists(path) && Directory.EnumerateFiles(path, "$I*").Any(metadataPath =>
-					Path.Exists(Path.Combine(path, "$R" + Path.GetFileName(metadataPath)[2..]))))
+				if (Directory.Exists(path) && Directory.EnumerateFiles(path, "$I*").Any())
 					return true;
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

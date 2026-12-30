@@ -25,8 +25,6 @@ namespace Files.Storage
 
 		public void Start() => _folderChangeWatcher.Start();
 
-		public void Stop() => _folderChangeWatcher.Stop();
-
 		private void FolderChangeWatcher_FolderChanged(object? sender, WindowsFolderChangeEventArgs e)
 		{
 			if (!string.IsNullOrEmpty(e.Path))

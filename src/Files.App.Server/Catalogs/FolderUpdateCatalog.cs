@@ -47,15 +47,18 @@ internal static class FolderUpdateCatalog
 				timer.Change(UpdateDelay, Timeout.Infinite);
 		}
 
-		// Folders are checked separately, since a drive can be slow to answer
-		foreach (var path in settled)
+		if (settled.Length is 0)
+			return;
+
+		// Files are updated too, and a drive can be slow to answer
+		_ = Task.Run(() =>
 		{
-			_ = Task.Run(() =>
+			foreach (var path in settled)
 			{
 				if (Directory.Exists(path))
 					ServerEvents.Notify(ServerChangeNames.FolderUpdated(path));
-			});
-		}
+			}
+		});
 	}
 
 	internal static void Stop()

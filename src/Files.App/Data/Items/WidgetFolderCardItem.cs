@@ -2,10 +2,6 @@
 // Licensed under the MIT License.
 
 using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Win32;
-using Windows.Win32.System.Com;
-using Windows.Win32.System.WinRT;
-using Windows.Win32.UI.Shell;
 
 namespace Files.App.Data.Items
 {
@@ -38,39 +34,10 @@ namespace Files.App.Data.Items
 
 		// Methods
 
-		public async Task LoadCardThumbnailAsync()
-		{
-			if (_isDisposed || string.IsNullOrEmpty(Path))
-				return;
-
-			var thumbnailSize = (int)(Constants.ShellIconSizes.Large * App.AppModel.AppWindowDPI);
-			// Ensure thumbnail size is at least 1 to prevent layout errors
-			thumbnailSize = Math.Max(1, thumbnailSize);
-			var hr = PInvoke.RoGetAgileReference(AgileReferenceOptions.AGILEREFERENCE_DEFAULT, typeof(IShellItem).GUID, Item.ThisPtr, out IAgileReference shellItemReference);
-			if (hr.ThrowIfFailedOnDebug().Failed)
-				return;
-
-			var rawThumbnailData = await STATask.RunPooled(() =>
-			{
-				if (shellItemReference.Resolve(out IShellItem shellItem).ThrowIfFailedOnDebug().Failed)
-					return null;
-
-				using var folder = new WindowsFolder(shellItem);
-				folder.TryGetThumbnail(thumbnailSize, SIIGBF.SIIGBF_ICONONLY, out var data);
-				return data;
-			}, App.Logger);
-			if (_isDisposed || rawThumbnailData is null)
-				return;
-
-			var thumbnail = await rawThumbnailData.ToBitmapAsync();
-			if (!_isDisposed)
-				Thumbnail = thumbnail;
-		}
-
 		/// <summary>
-		/// Reloads the icon by path like the sidebar does, so it reflects the current state even when another app changed it.
+		/// Loads the icon by path like the sidebar does, so it reflects the current state even when another app changed it.
 		/// </summary>
-		public async Task ReloadCardThumbnailAsync()
+		public async Task LoadCardThumbnailAsync()
 		{
 			if (_isDisposed || Path is not { Length: > 0 } path)
 				return;
