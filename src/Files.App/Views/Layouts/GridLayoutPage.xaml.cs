@@ -417,13 +417,23 @@ namespace Files.App.Views.Layouts
 			ContentScroller = FileList.FindDescendant<ScrollViewer>(x => x.Name == "ScrollViewer");
 		}
 
+		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		protected override void OnSelectionChanged(SelectionChangedEventArgs e)
 		{
-			foreach (var item in e.AddedItems)
-				SetCheckboxSelectionState(item);
+			// Unrealized rows get their checkbox state in ContainerContentChanging
+			if (FileList.ItemsPanelRoot is { } panel && e.AddedItems.Count + e.RemovedItems.Count > panel.Children.Count)
+			{
+				foreach (var container in panel.Children.OfType<GridViewItem>())
+					SetCheckboxSelectionState(container.Content, container);
+			}
+			else
+			{
+				foreach (var item in e.AddedItems)
+					SetCheckboxSelectionState(item);
 
-			foreach (var item in e.RemovedItems)
-				SetCheckboxSelectionState(item);
+				foreach (var item in e.RemovedItems)
+					SetCheckboxSelectionState(item);
+			}
 		}
 
 		protected override bool IsRenameTextBoxCompact
