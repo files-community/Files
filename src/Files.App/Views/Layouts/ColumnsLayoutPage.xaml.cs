@@ -6,6 +6,7 @@ using Files.App.Controls;
 using Files.App.ViewModels.Layouts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Storage;
 using Windows.Win32;
@@ -195,6 +196,7 @@ namespace Files.App.Views.Layouts
 		public override void Dispose()
 		{
 			base.Dispose();
+			CancelPendingFocus();
 
 			var columnHostItems = ColumnHost.Items.OfType<BladeItem>().Select(blade => blade.Content as Frame).ToList();
 			foreach (var frame in columnHostItems)
@@ -404,6 +406,7 @@ namespace Files.App.Views.Layouts
 		[WinRT.DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		public void MoveFocusToPreviousBlade(int currentBladeIndex)
 		{
+			CancelPendingFocus();
 			if (currentBladeIndex <= 0)
 				return;
 
@@ -459,6 +462,74 @@ namespace Files.App.Views.Layouts
 				firstContainer.Focus(FocusState.Programmatic);
 			else
 				next.FileList.Focus(FocusState.Programmatic);
+		}
+
+		private const int PendingFocusCheckMs = 16;
+		private const int PendingFocusTimeoutMs = 1000;
+
+		private Microsoft.UI.Dispatching.DispatcherQueueTimer? pendingFocusTimer;
+
+		/// <summary>
+		/// Moves the focus to the next column once its page is loaded, such as right after the column was opened.
+		/// </summary>
+		[WinRT.DynamicWindowsRuntimeCast(typeof(DependencyObject))]
+		public void MoveFocusToNextBladeWhenReady(int currentBladeIndex)
+		{
+			CancelPendingFocus();
+
+			// There's nothing to wait for when no column was opened
+			if (currentBladeIndex <= 0 || currentBladeIndex >= ColumnHost.ActiveBlades.Count)
+				return;
+
+			var sourceBlade = ColumnHost.ActiveBlades[currentBladeIndex - 1];
+			var targetBlade = ColumnHost.ActiveBlades[currentBladeIndex];
+			var waited = Stopwatch.StartNew();
+
+			// The column's page is set a few dispatcher turns after the column is added, and its items arrive after that, so it's checked for a short while.
+			// It gives up if the column is replaced or closed, or the focus leaves the column the key was pressed in.
+			pendingFocusTimer = DispatcherQueue.CreateTimer();
+			pendingFocusTimer.Interval = TimeSpan.FromMilliseconds(PendingFocusCheckMs);
+			pendingFocusTimer.IsRepeating = true;
+			pendingFocusTimer.Tick += (timer, _) =>
+			{
+				if (timer != pendingFocusTimer)
+				{
+					timer.Stop();
+					return;
+				}
+
+				if (XamlRoot is null ||
+					ColumnHost.ActiveBlades.ElementAtOrDefault(currentBladeIndex) != targetBlade ||
+					(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject)?.FindAscendant<BladeItem>() != sourceBlade)
+				{
+					CancelPendingFocus();
+					return;
+				}
+
+				var column = RetrieveBladeColumnViewBase(targetBlade);
+				if (column?.FileList is not { IsLoaded: true } fileList)
+				{
+					if (waited.ElapsedMilliseconds > PendingFocusTimeoutMs)
+						CancelPendingFocus();
+					return;
+				}
+
+				// Wait for the first items so that the first one can be selected, unless the folder is empty or slow to load
+				if (fileList.Items.Count > 0 ||
+					column.ParentShellPageInstance?.ShellViewModel?.LoadState is ItemLoadState.Completed ||
+					waited.ElapsedMilliseconds > PendingFocusTimeoutMs)
+				{
+					CancelPendingFocus();
+					MoveFocusToNextBlade(currentBladeIndex);
+				}
+			};
+			pendingFocusTimer.Start();
+		}
+
+		public void CancelPendingFocus()
+		{
+			pendingFocusTimer?.Stop();
+			pendingFocusTimer = null;
 		}
 
 		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]

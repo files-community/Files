@@ -27,6 +27,15 @@ namespace Files.App.Views.Layouts
 		// Fields
 
 		private readonly DispatcherQueueTimer doubleClickTimer;
+		private readonly DispatcherQueueTimer keyboardOpenTimer;
+
+		// True while the selection is being moved with the keyboard, until the next pointer press
+		private bool isSelectingWithKeyboard;
+
+		// True once the next column was closed for the keys that are following each other quickly
+		private bool isNextColumnClosedForKeys;
+
+		private const int KeyboardOpenDelayMs = 150;
 
 		private ColumnsLayoutPage? columnsOwner;
 
@@ -96,6 +105,10 @@ namespace Files.App.Views.Layouts
 			storageArchiveService.CompressionCompleted += StorageArchiveService_CompressionCompleted;
 
 			doubleClickTimer = DispatcherQueue.CreateTimer();
+			keyboardOpenTimer = DispatcherQueue.CreateTimer();
+
+			// Also for presses the items handle themselves, so a click right after a key opens its folder at once
+			FileList.AddHandler(PointerPressedEvent, new PointerEventHandler(FileList_PointerPressedAlways), true);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Style))]
@@ -104,6 +117,10 @@ namespace Files.App.Views.Layouts
 			SetRowStyle(openedFolderPresenter, null);
 			openedFolderPresenter = lvi;
 			SetRowStyle(openedFolderPresenter, this.Resources["PathTracedRowStyle"] as Style);
+
+			// A folder opened any other way needs closing again if the keys move on from it
+			if (lvi is not null)
+				isNextColumnClosedForKeys = false;
 
 			if (openedFolderItem is not null)
 				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
@@ -448,6 +465,8 @@ namespace Files.App.Views.Layouts
 			if (openedFolderItem is not null)
 				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
 
+			keyboardOpenTimer.Stop();
+
 			base.Dispose();
 			columnsOwner = null;
 		}
@@ -459,7 +478,25 @@ namespace Files.App.Views.Layouts
 
 			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
 			{
-				TryOpenSelectedFolder();
+				// A folder selected with the keyboard opens at once, but while the keys follow each other quickly,
+				// e.g. when Down is held, only the one the selection stops on is opened
+				if (isSelectingWithKeyboard && keyboardOpenTimer.IsRunning)
+				{
+					// Up and Down clear the opened folder before the selection moves, so the column is closed once here
+					if (!isNextColumnClosedForKeys)
+					{
+						CloseFolder();
+						isNextColumnClosedForKeys = true;
+					}
+				}
+				else
+				{
+					isNextColumnClosedForKeys = false;
+					TryOpenSelectedFolder();
+				}
+
+				if (isSelectingWithKeyboard)
+					keyboardOpenTimer.Debounce(OpenFolderSelectedWithKeyboard, TimeSpan.FromMilliseconds(KeyboardOpenDelayMs));
 			}
 			else if (SelectedItems?.Count > 1
 				|| SelectedItem?.PrimaryItemAttribute is StorageItemTypes.File
@@ -470,6 +507,13 @@ namespace Files.App.Views.Layouts
 			{
 				CloseFolder();
 			}
+		}
+
+		private void OpenFolderSelectedWithKeyboard()
+		{
+			isNextColumnClosedForKeys = false;
+			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
+				TryOpenSelectedFolder();
 		}
 
 		private void TryOpenSelectedFolder()
@@ -553,6 +597,7 @@ namespace Files.App.Views.Layouts
 			// falls back to the helper's "null is mouse-like" semantics instead of using a stale device.
 			lastPointerDeviceType = null;
 			isRightButtonPressed = false;
+			isSelectingWithKeyboard = true;
 
 			if
 			(
@@ -626,7 +671,18 @@ namespace Files.App.Views.Layouts
 				var currentBladeIndex = (ParentShellPageInstance is ColumnShellPage associatedColumnShellPage)
 					? associatedColumnShellPage.ColumnParams!.Column
 					: 0;
-				this.FindAscendant<ColumnsLayoutPage>()?.MoveFocusToNextBlade(currentBladeIndex + 1);
+				var owner = this.FindAscendant<ColumnsLayoutPage>();
+
+				// Open the folder the keys stopped on now rather than after the delay, and move to its column once its page is ready
+				if (keyboardOpenTimer.IsRunning)
+				{
+					keyboardOpenTimer.Stop();
+					OpenFolderSelectedWithKeyboard();
+					owner?.MoveFocusToNextBladeWhenReady(currentBladeIndex + 1);
+				}
+				else
+					owner?.MoveFocusToNextBlade(currentBladeIndex + 1);
+
 				e.Handled = true;
 			}
 		}
@@ -675,6 +731,13 @@ namespace Files.App.Views.Layouts
 		{
 			lastPointerDeviceType = e.Pointer.PointerDeviceType;
 			isRightButtonPressed = e.GetCurrentPoint(null).Properties.IsRightButtonPressed;
+		}
+
+		private void FileList_PointerPressedAlways(object sender, PointerRoutedEventArgs e)
+		{
+			isSelectingWithKeyboard = false;
+			keyboardOpenTimer.Stop();
+			columnsOwner?.CancelPendingFocus();
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(UIElement))]
