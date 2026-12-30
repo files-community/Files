@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -744,7 +745,7 @@ namespace Files.App.Views.Shells
 				case ItemLoadStatusChangedEventArgs.ItemLoadStatus.InProgress:
 					var columnCanNavigateBackward = false;
 					var columnCanNavigateForward = false;
-					if (SlimContentPage is ColumnsLayoutPage browser)
+					if (this.FindAscendant<ColumnsLayoutPage>() is { } browser)
 					{
 						columnCanNavigateBackward = browser.ParentShellPageInstance?.CanNavigateBackward ?? false;
 						columnCanNavigateForward = browser.ParentShellPageInstance?.CanNavigateForward ?? false;
