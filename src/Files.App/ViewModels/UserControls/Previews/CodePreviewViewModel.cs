@@ -43,7 +43,7 @@ namespace Files.App.ViewModels.Previews
 			try
 			{
 				var text = TextValue ?? await ReadFileAsTextAsync(PreviewFile);
-				details.Add(GetFileProperty("PropertyLineCount", text.Split('\n').Length));
+				details.Add(GetFileProperty("PropertyLineCount", text.AsSpan().Count('\n') + 1));
 
 				var extension = Item.FileExtension!.ToLowerInvariant();
 				var language = extensions[extension];
