@@ -83,6 +83,7 @@ namespace Files.App.Views
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
 			_updateDateDisplayTimer.Tick += UpdateDateDisplayTimer_Tick;
 			App.AppModel.PropertyChanged += AppModel_PropertyChanged;
+			MainWindow.Instance.VisibilityChanged += MainWindow_VisibilityChanged;
 
 			ApplySidebarWidthState();
 
@@ -550,7 +551,7 @@ namespace Files.App.Views
 
 		private void PreviewPane_Loaded(object sender, RoutedEventArgs e)
 		{
-			if (App.AppModel.IsMainWindowVisible)
+			if (MainWindow.Instance.Visible)
 				_updateDateDisplayTimer.Start();
 		}
 
@@ -569,18 +570,22 @@ namespace Files.App.Views
 
 		private void AppModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName is not (nameof(AppModel.IsMainWindowClosed) or nameof(AppModel.IsMainWindowVisible)))
+			if (e.PropertyName != nameof(AppModel.IsMainWindowClosed))
 				return;
 
-			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging.
-			// While the window is minimized nothing shows the labels, so they're updated once it's shown again.
-			if (App.AppModel.IsMainWindowClosed || !App.AppModel.IsMainWindowVisible)
+			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging
+			if (App.AppModel.IsMainWindowClosed)
 				_updateDateDisplayTimer.Stop();
-			else if (InfoPane is not null && InfoPane.IsLoaded)
-			{
-				InfoPane.ViewModel.UpdateDateDisplay();
+			else if (InfoPane is not null && InfoPane.IsLoaded && MainWindow.Instance.Visible)
 				_updateDateDisplayTimer.Start();
-			}
+		}
+
+		private void MainWindow_VisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
+		{
+			if (!e.Visible)
+				_updateDateDisplayTimer.Stop();
+			else if (InfoPane is not null && InfoPane.IsLoaded && !App.AppModel.IsMainWindowClosed)
+				_updateDateDisplayTimer.Start();
 		}
 
 		private void Page_SizeChanged(object sender, SizeChangedEventArgs e)

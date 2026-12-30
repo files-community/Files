@@ -81,16 +81,6 @@ namespace Files.App.Data.Models
 			}
 		}
 
-		private bool _IsMainWindowVisible = true;
-		/// <summary>
-		/// Gets or sets whether the main window can be seen, that is whether it isn't minimized.
-		/// </summary>
-		public bool IsMainWindowVisible
-		{
-			get => _IsMainWindowVisible;
-			set => SetProperty(ref _IsMainWindowVisible, value);
-		}
-
 		private int _PropertiesWindowCount = 0;
 		public int PropertiesWindowCount
 		{
