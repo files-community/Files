@@ -478,6 +478,9 @@ namespace Files.App
 			}
 		}
 
+		private const uint WM_SIZE = 0x0005;
+		private const nuint SIZE_MINIMIZED = 1;
+
 		protected override bool OnWindowMessageReceived(uint message, WPARAM wParam, LPARAM lParam, ref LRESULT result)
 		{
 			if ((!CanWindowToFront) && message == Windows.Win32.PInvoke.WM_WINDOWPOSCHANGING)
@@ -489,6 +492,14 @@ namespace Files.App
 			{
 				result = new(Win32PInvoke.MNC_CLOSE << 16);
 				return true;
+			}
+			else if (message == WM_SIZE)
+			{
+				// Lets the timers that only update what's on screen pause while the window is minimized.
+				// It's set outside the window message, since restoring updates the labels.
+				var isVisible = wParam.Value != SIZE_MINIMIZED;
+				if (isVisible != App.AppModel.IsMainWindowVisible)
+					DispatcherQueue.TryEnqueue(() => App.AppModel.IsMainWindowVisible = isVisible);
 			}
 
 			return false;
