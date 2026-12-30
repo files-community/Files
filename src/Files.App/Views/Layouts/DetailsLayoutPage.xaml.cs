@@ -1855,15 +1855,14 @@ namespace Files.App.Views.Layouts
 			if (tagName is null || parent?.DataContext is not ListedItem item)
 				return;
 
+			// Before awaiting, so the tap doesn't also reach the row
+			e.Handled = true;
+
 			var tagId = FileTagsSettingsService.GetTagsByName(tagName).FirstOrDefault()?.Uid;
 
 			if (tagId is not null)
 			{
-				var fileTags = item.FileTags
-					?? throw new InvalidOperationException("The selected item does not have initialized tags.");
-				item.FileTags = fileTags
-					.Except((string[])[tagId])
-					.ToArray();
+				await FileTagsHelper.ChangeTagsAsync((ListedItem[])[item], tags => tags.Where(tag => tag != tagId).ToArray());
 
 				if (ParentShellPageInstance is not null)
 				{
@@ -1871,8 +1870,6 @@ namespace Files.App.Views.Layouts
 					await shellViewModel.RefreshTagGroups();
 				}
 			}
-
-			e.Handled = true;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]

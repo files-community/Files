@@ -104,6 +104,9 @@ namespace Files.App.Utils
 		public ulong? FileFRN { get; set; }
 
 		private string[]? fileTags;
+		/// <summary>
+		/// The tags shown for the item. Setting this doesn't save them; use <see cref="FileTagsHelper.ChangeTagsAsync"/> for that.
+		/// </summary>
 		[DisallowNull]
 		public string[]? FileTags
 		{
@@ -113,19 +116,8 @@ namespace Files.App.Utils
 				if (fileTags is not null && fileTags.SequenceEqual(value))
 					return;
 
-				// fileTags is null when the item is first created
-				var fileTagsInitialized = fileTags is not null;
 				if (SetProperty(ref fileTags, value))
 				{
-					// only set the tags if the file tags have been changed
-					if (fileTagsInitialized)
-					{
-						var path = this.GetRequiredPath();
-						var dbInstance = FileTagsHelper.GetDbInstance();
-						dbInstance.SetTags(path, FileFRN, value);
-						_ = FileTagsHelper.WriteFileTagAsync(path, value);
-					}
-
 					HasTags = !value.IsEmpty();
 					OnPropertyChanged(nameof(FileTagsUI));
 				}
