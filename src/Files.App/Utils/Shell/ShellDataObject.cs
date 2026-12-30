@@ -74,8 +74,8 @@ namespace Files.App.Utils.Shell
 			}
 		}
 
-		/// <summary>Places file system paths on the clipboard with the specified preferred drop effect.</summary>
-		public static void SetClipboard(IReadOnlyList<string> paths, uint preferredDropEffect)
+		/// <summary>Creates a Shell data object for file system paths, with the file list older apps read.</summary>
+		public static IDataObject CreateWithFileList(IReadOnlyList<string> paths)
 		{
 			var items = new List<ShellItem>(paths.Count);
 			try
@@ -85,14 +85,21 @@ namespace Files.App.Utils.Shell
 
 				IDataObject dataObject = Create(items);
 				SetFileDropList(dataObject, paths);
-				SetData(dataObject, PreferredDropEffectFormat, preferredDropEffect);
-				SetClipboard(dataObject);
+				return dataObject;
 			}
 			finally
 			{
 				foreach (ShellItem item in items)
 					item.Dispose();
 			}
+		}
+
+		/// <summary>Places file system paths on the clipboard with the specified preferred drop effect.</summary>
+		public static void SetClipboard(IReadOnlyList<string> paths, uint preferredDropEffect)
+		{
+			IDataObject dataObject = CreateWithFileList(paths);
+			SetData(dataObject, PreferredDropEffectFormat, preferredDropEffect);
+			SetClipboard(dataObject);
 		}
 
 		private static ShellItem? GetCommonParent(IReadOnlyList<ShellItem> items)
@@ -125,8 +132,15 @@ namespace Files.App.Utils.Shell
 
 		/// <summary>Reads the Shell IDList Array clipboard payload from a data object.</summary>
 		public static byte[]? GetShellIdListArray(IDataObject dataObject)
+			=> GetBytes(dataObject, ShellIdListArrayFormat);
+
+		/// <summary>Reads a 32-bit value the shell's drag helpers keep in a data object, or 0 if it is missing.</summary>
+		public static uint GetUInt32(IDataObject dataObject, string formatName)
+			=> GetBytes(dataObject, formatName) is { Length: >= sizeof(uint) } data ? BitConverter.ToUInt32(data) : 0;
+
+		private static byte[]? GetBytes(IDataObject dataObject, string formatName)
 		{
-			if (!TryGetData(dataObject, ShellIdListArrayFormat, -1, TYMED.TYMED_HGLOBAL, out STGMEDIUM medium))
+			if (!TryGetData(dataObject, formatName, -1, TYMED.TYMED_HGLOBAL, out STGMEDIUM medium))
 				return null;
 
 			void* data = null;

@@ -12,6 +12,10 @@ namespace Files.App.Helpers
 	/// </summary>
 	public static partial class Win32Helper
 	{
+		/// <summary>Gets whether a key or mouse button is physically down now.</summary>
+		public static bool IsKeyDown(int key)
+			=> (PInvoke.GetAsyncKeyState(key) & 0x8000) != 0;
+
 		/// <summary>
 		/// Brings the app window to foreground.
 		/// </summary>

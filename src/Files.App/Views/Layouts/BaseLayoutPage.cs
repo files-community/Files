@@ -87,6 +87,20 @@ namespace Files.App.Views.Layouts
 		private bool contextInvocationValid;
 		private TypedEventHandler<UIElement, ContextRequestedEventArgs>? contextRequestedHandler;
 
+		private const long RightDragContextMenuDelayMs = 500;
+		private PointerEventHandler? rightDragPressedHandler;
+		private PointerEventHandler? rightDragMovedHandler;
+		private SelectorItem? rightDragContainer;
+		private ListedItem? rightDragItem;
+		private Point rightDragStartPosition;
+		private uint rightDragPointerId;
+
+		// Shared by all pages, since the drag can end over another pane or column
+		private static long suppressContextMenuUntil;
+
+		private static bool IsContextMenuSuppressed
+			=> Environment.TickCount64 < suppressContextMenuUntil;
+
 		// Properties
 
 		protected NavigationToolbar? NavToolbar
@@ -656,6 +670,11 @@ namespace Files.App.Views.Layouts
 			// the built-in flyout handling. The menus open at the captured point once built.
 			contextRequestedHandler = OnContextRequestedForPlacement;
 			AddHandler(UIElement.ContextRequestedEvent, contextRequestedHandler, true);
+
+			rightDragPressedHandler ??= RightDrag_PointerPressed;
+			rightDragMovedHandler ??= RightDrag_PointerMoved;
+			AddHandler(UIElement.PointerPressedEvent, rightDragPressedHandler, true);
+			AddHandler(UIElement.PointerMovedEvent, rightDragMovedHandler, true);
 		}
 
 		private void OnContextRequestedForPlacement(UIElement sender, ContextRequestedEventArgs e)
@@ -687,6 +706,15 @@ namespace Files.App.Views.Layouts
 
 		private void ItemContextFlyout_Opening(object? sender, object e)
 		{
+			rightDragContainer = null;
+
+			// The right-button release that ends a right-button drag must not open the context menu
+			if (IsContextMenuSuppressed)
+			{
+				ItemContextFlyoutHost.CancelOpening();
+				return;
+			}
+
 			if (ItemContextFlyoutHost.CancelOpening() is { } target)
 			{
 				var cancellationToken = RenewShellMenuToken();
@@ -968,6 +996,13 @@ namespace Files.App.Views.Layouts
 				contextRequestedHandler = null;
 			}
 
+			if (rightDragPressedHandler is not null)
+				RemoveHandler(UIElement.PointerPressedEvent, rightDragPressedHandler);
+			if (rightDragMovedHandler is not null)
+				RemoveHandler(UIElement.PointerMovedEvent, rightDragMovedHandler);
+			rightDragContainer = null;
+			rightDragItem = null;
+
 			var parameter = e.Parameter as NavigationArguments;
 			if (parameter is not null && !parameter.IsLayoutSwitch)
 			{
@@ -978,6 +1013,14 @@ namespace Files.App.Views.Layouts
 
 		private void BaseContextFlyout_Opening(object? sender, object e)
 		{
+			rightDragContainer = null;
+
+			if (IsContextMenuSuppressed)
+			{
+				BaseContextFlyoutHost.CancelOpening();
+				return;
+			}
+
 			if (BaseContextFlyoutHost.CancelOpening() is { } target)
 			{
 				var cancellationToken = RenewShellMenuToken();
@@ -1097,6 +1140,13 @@ namespace Files.App.Views.Layouts
 				var sortedItems = SortingHelper.OrderFileList(itemList, folderSettings.DirectorySortOption, folderSettings.DirectorySortDirection, folderSettings.SortDirectoriesAlongsideFiles, folderSettings.SortFilesFirst, folderSettings.DirectorySortPropertyId).ToList();
 				var orderedItems = sortedItems.SkipWhile(x => x != firstItem).Concat(sortedItems.TakeWhile(x => x != firstItem)).ToList();
 
+				// Mouse drags of file system items go through the shell, so other apps get the same data as from File Explorer
+				if (TryStartShellDrag(orderedItems, false))
+				{
+					e.Cancel = true;
+					return;
+				}
+
 				var shellItemList = SafetyExtensions.IgnoreExceptions(() => orderedItems.Select(item => new ShellItem(item.IsRecycleBinItem
 					? ShellPath.GetRecycleBinParsingName(item.GetRequiredPath())
 					: item.GetRequiredPath())).ToArray());
@@ -1138,10 +1188,112 @@ namespace Files.App.Views.Layouts
 		}
 
 		protected virtual void FileList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+			=> EndItemDrag();
+
+		private void EndItemDrag()
 		{
 			// Set can window to front (#13255)
 			itemDragging = false;
 			MainWindow.Instance.SetCanWindowToFront(true);
+		}
+
+		private bool TryStartShellDrag(IReadOnlyList<ListedItem> items, bool rightButton)
+		{
+			if (ShellDragSource.GetPaths(items) is not { } paths ||
+				!ShellDragSource.TryStart(paths, rightButton, () =>
+				{
+					// The button-up that ends the drag, or the other button that cancels it, must not open a context menu
+					suppressContextMenuUntil = Environment.TickCount64 + RightDragContextMenuDelayMs;
+					EndItemDrag();
+					if (rightButton)
+						OnRightDragCompleted();
+				}))
+				return false;
+
+			suppressContextMenuUntil = long.MaxValue;
+
+			// Set can window to front (#13255)
+			MainWindow.Instance.SetCanWindowToFront(false);
+			itemDragging = true;
+			return true;
+		}
+
+		// The list only starts drags with the left button, so right-button drags are started here as in File Explorer
+		[DynamicWindowsRuntimeCast(typeof(DependencyObject))]
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		private void RightDrag_PointerPressed(object sender, PointerRoutedEventArgs e)
+		{
+			rightDragContainer = null;
+			rightDragItem = null;
+
+			var point = e.GetCurrentPoint(this);
+			if (e.Pointer.PointerDeviceType is not Microsoft.UI.Input.PointerDeviceType.Mouse ||
+				!point.Properties.IsRightButtonPressed ||
+				!AllowItemDrag ||
+				IsRenamingItem ||
+				(e.OriginalSource as DependencyObject)?.FindAscendantOrSelf<SelectorItem>() is not { Content: ListedItem item } container ||
+				// Nested pages (Columns) see the same press; only the page that owns the item starts the drag
+				ItemsControl.IndexFromContainer(container) < 0 ||
+				// Only file system items can go into the shell's drag
+				item.IsRecycleBinItem ||
+				item.ItemPath is not { } itemPath ||
+				!Path.IsPathFullyQualified(itemPath) ||
+				ZipStorageFolder.IsZipPath(itemPath, false) ||
+				FtpHelpers.IsFtpPath(itemPath))
+				return;
+
+			rightDragContainer = container;
+			rightDragItem = item;
+			rightDragStartPosition = point.Position;
+			rightDragPointerId = e.Pointer.PointerId;
+		}
+
+		private void RightDrag_PointerMoved(object sender, PointerRoutedEventArgs e)
+		{
+			if (rightDragContainer is not { } container || rightDragItem is not { } item)
+				return;
+
+			var point = e.GetCurrentPoint(this);
+			if (e.Pointer.PointerId != rightDragPointerId || !point.Properties.IsRightButtonPressed)
+			{
+				rightDragContainer = null;
+				rightDragItem = null;
+				return;
+			}
+
+			// The same drag distance as File Explorer, converted from pixels
+			var scale = XamlRoot?.RasterizationScale ?? 1;
+			if (Math.Abs(point.Position.X - rightDragStartPosition.X) * scale < PInvoke.GetSystemMetrics(Windows.Win32.UI.WindowsAndMessaging.SYSTEM_METRICS_INDEX.SM_CXDRAG) &&
+				Math.Abs(point.Position.Y - rightDragStartPosition.Y) * scale < PInvoke.GetSystemMetrics(Windows.Win32.UI.WindowsAndMessaging.SYSTEM_METRICS_INDEX.SM_CYDRAG))
+				return;
+
+			rightDragContainer = null;
+			rightDragItem = null;
+
+			// The container was recycled for another item since the press
+			if (!ReferenceEquals(container.Content, item))
+				return;
+
+			// Like File Explorer, an unselected item is dragged alone and becomes the selection
+			List<ListedItem> items = container.IsSelected ? [item, .. SelectedItems.Where(x => x != item)] : [item];
+			if (!container.IsSelected)
+				ItemManipulationModel.SetSelectedItem(item);
+
+			// A context menu still being built for an earlier right-click must not open during the drag
+			RenewShellMenuToken();
+			ItemContextMenuFlyout.Hide();
+			BaseContextMenuFlyout.Hide();
+
+			// The shell's drag carries the right button, so File Explorer, the desktop and Files show their drop menu
+			if (!TryStartShellDrag(items, true))
+				OnRightDragCompleted();
+		}
+
+		/// <summary>
+		/// Called after a right-button drag started from this page ends.
+		/// </summary>
+		protected virtual void OnRightDragCompleted()
+		{
 		}
 
 		private void Item_DragLeave(object sender, DragEventArgs e)

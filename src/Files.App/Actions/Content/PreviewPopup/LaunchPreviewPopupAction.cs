@@ -2,14 +2,12 @@
 // Licensed under the MIT License.
 
 using Microsoft.UI.Dispatching;
-using Windows.Win32;
 
 namespace Files.App.Actions
 {
 	[GeneratedRichCommand]
 	internal sealed partial class LaunchPreviewPopupAction : ObservableObject, IAction
 	{
-		private const int KeyDownMask = 0x8000;
 		private static readonly TimeSpan HoldToPreviewDuration = TimeSpan.FromMilliseconds(750);
 		private static readonly TimeSpan HoldPollInterval = TimeSpan.FromMilliseconds(30);
 
@@ -64,7 +62,7 @@ namespace Files.App.Actions
 			holdTimer?.Stop();
 
 			var keys = Ioc.Default.GetRequiredService<ICommandManager>().LaunchPreviewPopup.HotKeys.Select(hotKey => (int)hotKey.Key).ToArray();
-			if (!keys.Any(IsKeyDown) || DispatcherQueue.GetForCurrentThread() is not { } dispatcherQueue)
+			if (!keys.Any(Win32Helper.IsKeyDown) || DispatcherQueue.GetForCurrentThread() is not { } dispatcherQueue)
 				return;
 
 			var pressedAt = Environment.TickCount64;
@@ -72,7 +70,7 @@ namespace Files.App.Actions
 			holdTimer.Interval = HoldPollInterval;
 			holdTimer.Tick += async (timer, _) =>
 			{
-				if (keys.Any(IsKeyDown))
+				if (keys.Any(Win32Helper.IsKeyDown))
 					return;
 
 				timer.Stop();
@@ -81,9 +79,6 @@ namespace Files.App.Actions
 			};
 			holdTimer.Start();
 		}
-
-		private static bool IsKeyDown(int key)
-			=> (PInvoke.GetAsyncKeyState(key) & KeyDownMask) != 0;
 
 		private async Task SwitchPopupPreviewAsync()
 		{

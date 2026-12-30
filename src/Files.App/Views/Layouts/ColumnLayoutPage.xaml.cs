@@ -547,6 +547,12 @@ namespace Files.App.Views.Layouts
 			isRightButtonPressed = false;
 		}
 
+		protected override void OnRightDragCompleted()
+		{
+			// A drag raises no RightTapped to clear the flag
+			isRightButtonPressed = false;
+		}
+
 		protected override async void FileList_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
 		{
 			// Keyboard navigation has no pointer device; clear the cached value so SelectionChanged
