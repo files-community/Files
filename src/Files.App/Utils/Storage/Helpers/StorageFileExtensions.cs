@@ -197,12 +197,8 @@ namespace Files.App.Utils.Storage
 				}
 			}
 
-			// The folders are looked up off the UI thread, since returning to it after each one waits while it's busy loading the folder.
-			// Pages and FTP paths have nothing to wait for, so they're still done here and complete right away as before.
-			if (pathBoxItems.All(IsPageItem) || FtpHelpers.IsFtpPath(value))
-				await LookUpDisplayNamesAsync();
-			else
-				await Task.Run(LookUpDisplayNamesAsync);
+			// The folders are looked up on this thread: looking them up on a thread pool thread while their folders load could crash the app
+			await LookUpDisplayNamesAsync();
 
 			for (var i = 0; i < pathBoxItems.Count; i++)
 			{
