@@ -277,7 +277,7 @@ namespace Files.App.Views.Layouts
 			pendingSelectionChanges.Clear();
 
 			var selectedItems = ListViewBase.SelectedItems.Cast<ListedItem>().Where(x => x is not null).ToList();
-			if (!IsCurrentSelection(selectedItems))
+			if (!SelectedItems.SequenceEqual(selectedItems))
 				SelectedItems = selectedItems;
 
 			changes.ForEach(OnSelectionChanged);
@@ -300,7 +300,7 @@ namespace Files.App.Views.Layouts
 
 			var selectedItems = ListViewBase.SelectedItems.Cast<ListedItem>().Where(x => x is not null).ToList();
 
-			if (IsCurrentSelection(selectedItems))
+			if (SelectedItems is not null && SelectedItems.SequenceEqual(selectedItems))
 				return;
 
 			SelectedItems = selectedItems;
