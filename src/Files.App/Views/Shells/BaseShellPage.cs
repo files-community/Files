@@ -349,7 +349,7 @@ namespace Files.App.Views.Shells
 					headBranch);
 			}
 
-			var itemsCount = shellViewModel.FilesAndFolders.Count;
+			var itemsCount = shellViewModel.TotalItemsCount;
 			contentPage.InfoPaneViewModel.DirectoryItemCount = $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
 			UpdateStatusBarItemCount(contentPage, shellViewModel);
 			contentPage.UpdateSelectionSize();

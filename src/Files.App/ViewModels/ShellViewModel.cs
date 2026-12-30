@@ -77,6 +77,9 @@ namespace Files.App.ViewModels
 		// Number of folders in FilesAndFolders
 		public int FoldersCount { get; private set; }
 
+		// Number of items in the folder, including the ones hidden by the filter
+		public int TotalItemsCount { get; private set; }
+
 		private readonly LayoutPreferencesManager folderSettings;
 
 		private ListedItem? currentFolder;
@@ -407,6 +410,7 @@ namespace Files.App.ViewModels
 			// The previous listing stays visible through navigation, so drop it before showing the indicator
 			FilesAndFolders.Clear();
 			FoldersCount = 0;
+			TotalItemsCount = 0;
 			IsLocationUnavailable = true;
 		}
 
@@ -1013,6 +1017,7 @@ namespace Files.App.ViewModels
 			filesAndFolders.Clear();
 			FilesAndFolders.Clear();
 			FoldersCount = 0;
+			TotalItemsCount = 0;
 			CancelSearch();
 		}
 
@@ -1213,6 +1218,7 @@ namespace Files.App.ViewModels
 						: await Task.Run(() => filesAndFoldersLocal.Where(x => MatchesFilter(x, filter)).ToList(), addFilesCTS.Token);
 
 					var displayedFoldersCount = displayedFilesAndFolders.Count(x => x.PrimaryItemAttribute == StorageItemTypes.Folder && !x.IsArchive);
+					var totalItemsCount = filesAndFoldersLocal.Count(x => !x.IsAlternateStream);
 
 					await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 					{
@@ -1224,6 +1230,7 @@ namespace Files.App.ViewModels
 							pendingSearchResults.Clear();
 
 							FoldersCount = displayedFoldersCount;
+							TotalItemsCount = totalItemsCount;
 
 							if (folderSettings.DirectoryGroupOption != GroupOption.None || !TryApplyAddedAndRemovedItems(displayedFilesAndFolders))
 							{
