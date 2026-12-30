@@ -223,11 +223,11 @@ internal sealed partial class LibGit2Service // : IVersionControl
 					IsExecutingGitAction = false;
 					return false;
 				case GitCheckoutOptions.AbortMerge:
-					repository.Reset(ResetMode.Hard);
+					await Task.Run(() => repository.Reset(ResetMode.Hard));
 					break;
 			}
 		}
-		else if (repository.RetrieveStatus().IsDirty)
+		else if (await Task.Run(() => repository.RetrieveStatus().IsDirty))
 		{
 			var dialog = DynamicDialogFactory.GetFor_GitCheckoutConflicts(checkoutBranch.FriendlyName, repository.Head.FriendlyName);
 			await dialog.ShowAsync();
@@ -253,7 +253,7 @@ internal sealed partial class LibGit2Service // : IVersionControl
 						return false;
 					}
 
-					repository.Stashes.Add(signature);
+					await Task.Run(() => repository.Stashes.Add(signature));
 
 					isBringingChanges = resolveConflictOption is GitCheckoutOptions.BringChanges;
 					break;
