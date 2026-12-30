@@ -33,11 +33,13 @@ namespace Files.App.Utils.Storage
 	{
 		public string? OriginalPath { get; }
 		public DateTimeOffset DateDeleted { get; }
+		public BaseBasicProperties ListedProperties { get; }
 
 		public BinStorageFile(ShellFileItem item) : base(item)
 		{
 			OriginalPath = item.FilePath;
 			DateDeleted = item.RecycleDate;
+			ListedProperties = new ShellFileBasicProperties(item);
 		}
 	}
 
@@ -179,7 +181,7 @@ namespace Files.App.Utils.Storage
 			return Task.FromResult(new BaseBasicProperties());
 		}
 
-		private sealed partial class ShellFileBasicProperties : BaseBasicProperties
+		private protected sealed partial class ShellFileBasicProperties : BaseBasicProperties
 		{
 			private readonly ShellFileItem file;
 
