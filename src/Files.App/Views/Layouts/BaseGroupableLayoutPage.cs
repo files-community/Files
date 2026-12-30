@@ -76,6 +76,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked += ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked += ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked += ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.TryKeepSelection = TryKeepSelection;
 			ItemManipulationModel.AddSelectedItemsInvoked += ItemManipulationModel_AddSelectedItemsInvoked;
 			ItemManipulationModel.AddSelectedItemsCompleted += ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked += ItemManipulationModel_RemoveSelectedItemInvoked;
@@ -97,6 +98,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked -= ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked -= ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked -= ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.TryKeepSelection = null;
 			ItemManipulationModel.AddSelectedItemsInvoked -= ItemManipulationModel_AddSelectedItemsInvoked;
 			ItemManipulationModel.AddSelectedItemsCompleted -= ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked -= ItemManipulationModel_RemoveSelectedItemInvoked;
@@ -266,6 +268,20 @@ namespace Files.App.Views.Layouts
 		protected override void ZoomIn()
 		{
 			RootZoom.IsZoomedInViewActive = true;
+		}
+
+		// Cached pages still have their selection when switching back to their layout
+		private bool TryKeepSelection(List<ListedItem> items)
+		{
+			if (items.Count <= 1 || ListViewBase.SelectedItems.Count != items.Count)
+				return false;
+
+			var selectedItems = ListViewBase.SelectedItems.Cast<ListedItem>().ToList();
+			if (!selectedItems.ToHashSet().SetEquals(items))
+				return false;
+
+			SelectedItems = selectedItems;
+			return true;
 		}
 
 		private void ItemManipulationModel_AddSelectedItemsInvoked(object? sender, List<ListedItem> items)
