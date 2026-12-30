@@ -2147,7 +2147,10 @@ namespace Files.App.ViewModels
 							{
 								await Task.Delay(500);
 								token.ThrowIfCancellationRequested();
-								await LoadThumbnailAsync(item, token);
+
+								// Set when the first request didn't get the thumbnail
+								if (item.NeedsDelayedThumbnailLoad)
+									await LoadThumbnailAsync(item, token);
 							});
 						}
 					}
