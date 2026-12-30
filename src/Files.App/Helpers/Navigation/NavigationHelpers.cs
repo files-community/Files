@@ -94,7 +94,8 @@ namespace Files.App.Helpers
 				Header = GetInitialTabHeader(tabViewItemArgs),
 				IconSource = GetInitialTabIcon(tabViewItemArgs),
 				Description = GetInitialTabHeader(tabViewItemArgs),
-				ToolTipText = tabViewItemArgs as string
+				ToolTipText = tabViewItemArgs as string,
+				LoadContentOnDemand = !switchToNewTab
 			};
 
 			tabItem.NavigationParameter = new TabBarItemParameter()

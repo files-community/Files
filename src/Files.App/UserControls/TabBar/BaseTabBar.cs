@@ -108,9 +108,12 @@ namespace Files.App.UserControls.TabBar
 			OnLoaded?.Invoke(null, this);
 		}
 
+		/// <summary>
+		/// Gets the page of the selected tab, creating it if the tab hasn't been opened yet.
+		/// </summary>
 		public ITabBarItemContent? GetCurrentSelectedTabInstance()
 		{
-			return MainPageViewModel.AppInstances[App.AppModel.TabStripSelectedIndex].TabItemContent;
+			return MainPageViewModel.AppInstances[App.AppModel.TabStripSelectedIndex].EnsureContent();
 		}
 
 		public void SelectionChanged()

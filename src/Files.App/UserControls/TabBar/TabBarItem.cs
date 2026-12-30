@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 
@@ -51,6 +52,13 @@ namespace Files.App.UserControls.TabBar
 		}
 
 		private TabBarItemParameter? _NavigationArguments;
+		private bool _ContentPending;
+
+		/// <summary>
+		/// Gets or sets a value indicating whether the page waits until the tab is first shown or selected.
+		/// </summary>
+		public bool LoadContentOnDemand { get; set; }
+
 		public TabBarItemParameter? NavigationParameter
 		{
 			get => _NavigationArguments;
@@ -59,9 +67,13 @@ namespace Files.App.UserControls.TabBar
 				if (value != _NavigationArguments)
 				{
 					_NavigationArguments = value;
+					_ContentPending = false;
 					if (_NavigationArguments is not null)
 					{
-						ContentFrame?.Navigate(_NavigationArguments.InitialPageType, _NavigationArguments.NavigationParameter, new SuppressNavigationTransitionInfo());
+						if (LoadContentOnDemand && ContentFrame?.Content is null)
+							_ContentPending = true;
+						else
+							ContentFrame?.Navigate(_NavigationArguments.InitialPageType, _NavigationArguments.NavigationParameter, new SuppressNavigationTransitionInfo());
 					}
 					else
 					{
@@ -84,6 +96,26 @@ namespace Files.App.UserControls.TabBar
 			};
 
 			ContentFrame.Navigated += ContentFrame_Navigated;
+			ContentFrame.Loaded += ContentFrame_Loaded;
+		}
+
+		/// <summary>
+		/// Creates the page if it is still waiting, and returns it.
+		/// </summary>
+		public ITabBarItemContent? EnsureContent()
+		{
+			if (_ContentPending && _NavigationArguments is not null && ContentFrame is not null)
+			{
+				_ContentPending = false;
+				ContentFrame.Navigate(_NavigationArguments.InitialPageType, _NavigationArguments.NavigationParameter, new SuppressNavigationTransitionInfo());
+			}
+
+			return TabItemContent;
+		}
+
+		private void ContentFrame_Loaded(object sender, RoutedEventArgs e)
+		{
+			EnsureContent();
 		}
 
 		public void Unload()
@@ -118,6 +150,7 @@ namespace Files.App.UserControls.TabBar
 			if (frame is not null)
 			{
 				frame.Navigated -= ContentFrame_Navigated;
+				frame.Loaded -= ContentFrame_Loaded;
 				frame.Content = null;
 				ContentFrame = null;
 				OnPropertyChanged(nameof(ContentFrame));
