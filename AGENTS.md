@@ -15,11 +15,15 @@ This project is a C#/.NET WinUI 3 desktop app; an alternative to File Explorer.
 - Do not edit generated CsWin32 output directly. Update source declarations, wrappers, or generator inputs instead.
 - For UI work, use existing XAML resources, controls, converters, commands, and localization patterns. Avoid one-off styles or hard-coded user-visible strings.
 - Start by identifying the smallest relevant project, feature area, and files for the task.
-- Read nearby code before adding new abstractions. Prefer existing WinUI, MVVM, service, command, and storage patterns.
-- Keep implementation scoped to the requested behavior. Avoid opportunistic refactors, formatting churn, dependency updates, and generated file edits.
+- Read nearby code before adding new abstractions. Prefer existing WinUI, MVVM, service, command, and storage patterns. Reuse existing shared code; add a new helper only when nothing existing fits.
+- Keep implementation scoped to the requested behavior. Avoid opportunistic refactors, formatting churn, dependency updates, and generated file edits. Make the smallest change that fixes the problem, one change per PR.
 - Treat tool output as evidence. When behavior changes, run the focused build that can prove it and report anything left unverified.
+- In PRs, review comments, and replies, don't claim that something matches File Explorer or other existing behavior unless you checked it yourself.
 
 ## Code Review Rules
+
+- Before reviewing, check for stacked or overlapping PRs that change the same code, review against the right base, and flag duplicate work.
+- Before posting a review comment, verify it against the PR's head code. Back any numbers with measured data.
 
 ### Native interop
 
@@ -87,9 +91,31 @@ msbuild -restore src/Files.SourceGenerators/Files.SourceGenerators.csproj -p:Con
 msbuild -restore src/Files.App/Files.App.csproj -p:Configuration=Debug -p:Platform=x64 -v:quiet -clp:ErrorsOnly
 ```
 
+## Before changing code
+
+- Check that the issue isn't already fixed on `main`, and that the PR you are reworking isn't already merged or closed.
+- Read the issue's history, including closed PRs that tried to fix the same problem.
+- Check for open PRs that already cover or overlap the change.
+- For bugs, reproduce the problem on current `main` first.
+- Ask the user before changing user-visible behavior beyond what the fix needs.
+- Refactors must not change behavior.
+
 ## Test
 
-We currently don't have a suitable set of tests for AI agents. Just make sure that the builds succeed.
+We currently don't have a suitable set of automated tests for AI agents. Builds must succeed, and behavior changes must also be checked in the running app:
+
+- Build and test the exact change you plan to push, and compare it against `main` built with the same configuration.
+- Use real mouse and keyboard input when synthetic input can't prove the behavior, such as drag and drop or pressing Enter.
+- Check the edge cases the change can reach: canceling, items deleted mid-operation, large selections (1,000 to 30,000 items), small and empty folders, grouping and sorting, icons and thumbnails, and every layout the change touches.
+- When the change touches interop, reflection, or trimming, check that it adds no trimming or AOT warnings and verify the relevant AOT build.
+- For performance changes, check memory (a performance change must not increase memory use) and time against `main`:
+  - Install both builds side by side, with the same build configuration and the same test data.
+  - Run at least five timed runs per build, alternating (`main`, PR, `main`, PR, ...). Compare cold against cold or warm against warm: for cold timings, restart the app before every run; for warm timings, discard each build's first run, which doesn't count toward the five.
+  - Keep the machine quiet while timing: no builds, other tests, or background syncs.
+  - Start each run from a clean app state, with no restored tabs or leftover settings. Before each run, confirm the test data is unchanged (folders exist, same item counts).
+  - Report the median and the min-max range, labeling each timing as CPU or wall time and giving the build configuration. Add more runs when the ranges overlap the difference.
+- Record each result where reviewers can see it, such as the PR's test steps. Never report a check as passed without its result. If you can't run a check, say so instead of opening the PR.
+- Afterwards, delete every test folder, package, and temporary file you created.
 
 ## Commit & Push
 
@@ -127,6 +153,14 @@ Code Quality: Add source-generated settings serialization
 ```
 
 For the PR body, follow `./.github/PULL_REQUEST_TEMPLATE.md`.
+
+Before opening a PR:
+
+- Review the whole final change at least twice, not just the latest diff, each time in a fresh review that sees only the code: correctness, regressions, MVVM, size, and reuse of existing code.
+- Push the change as one commit of your own. Keep the description short, list every behavior change, give one set of numbers for performance changes, and list what wasn't tested.
+- Open the PR only when every check in [Before changing code](#before-changing-code), [Test](#test), and this list is done. Never open a work-in-progress PR. If an open PR turns out to miss any of them, close it until it meets them all.
+
+After opening a PR, re-review the pushed diff, and watch CI until it passes; if it fails for a reason unrelated to the change, say so in the PR. Answer every review comment, including bot comments, and fix the ones within the change's scope. Check bot comments against the PR's head code before answering them. Leave no open quality nits.
 
 ## WinRT server and client interoperability
 
