@@ -1194,10 +1194,6 @@ namespace Files.App.ViewModels
 			{
 				// CollectionChanged will cause UI update, which may cause significant performance degradation,
 				// so suppress CollectionChanged event here while loading items heavily.
-
-				// Note that both DataGrid and GridView don't support multi-items changes notification, so here
-				// we have to call BeginBulkOperation to suppress CollectionChanged and call EndBulkOperation
-				// in the end to fire a CollectionChanged event with NotifyCollectionChangedAction.Reset
 				await bulkOperationSemaphore.WaitAsync(addFilesCTS.Token);
 
 				var filter = FilesAndFoldersFilter;
@@ -1272,20 +1268,35 @@ namespace Files.App.ViewModels
 			}
 		}
 
-		// Applies a few added and removed items one by one when the other items keep their order, so the list isn't reset
+		// Applies added and removed items in place when the other items keep their order, so the list isn't reset
 		private bool TryApplyAddedAndRemovedItems(List<ListedItem> items)
 		{
 			const int MaxChanges = 32;
 
 			var currentItems = FilesAndFolders.ToList();
-			if (currentItems.Count == 0 || Math.Abs(items.Count - currentItems.Count) > MaxChanges)
+			if (currentItems.Count == 0 || currentItems.Count - items.Count > MaxChanges)
 				return false;
 
 			var newItems = items.ToHashSet();
 			var oldItems = currentItems.ToHashSet();
 			var removedItems = currentItems.Where(x => !newItems.Contains(x)).ToList();
-			var changesCount = removedItems.Count + items.Count(x => !oldItems.Contains(x));
 
+			// Contiguous added items are inserted together
+			var addedRuns = new List<(int Index, List<ListedItem> Items)>();
+			for (var i = 0; i < items.Count; i++)
+			{
+				if (oldItems.Contains(items[i]))
+					continue;
+
+				if (addedRuns.Count > 0 && addedRuns[^1].Index + addedRuns[^1].Items.Count == i)
+					addedRuns[^1].Items.Add(items[i]);
+				else if (addedRuns.Count == MaxChanges)
+					return false;
+				else
+					addedRuns.Add((i, [items[i]]));
+			}
+
+			var changesCount = removedItems.Count + addedRuns.Count;
 			if (changesCount is 0 or > MaxChanges || newItems.Count != items.Count || oldItems.Count != currentItems.Count ||
 				!currentItems.Where(newItems.Contains).SequenceEqual(items.Where(oldItems.Contains)))
 				return false;
@@ -1293,11 +1304,8 @@ namespace Files.App.ViewModels
 			foreach (var item in removedItems)
 				FilesAndFolders.Remove(item);
 
-			for (var i = 0; i < items.Count; i++)
-			{
-				if (!oldItems.Contains(items[i]))
-					FilesAndFolders.Insert(i, items[i]);
-			}
+			foreach (var (index, runItems) in addedRuns)
+				FilesAndFolders.InsertRange(index, runItems);
 
 			return true;
 		}
