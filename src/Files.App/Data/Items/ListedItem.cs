@@ -104,6 +104,9 @@ namespace Files.App.Utils
 		public ulong? FileFRN { get; set; }
 
 		private string[]? fileTags;
+		/// <summary>
+		/// The tags shown for the item. Setting this doesn't save them; use <see cref="FileTagsHelper.ChangeTagsAsync"/> for that.
+		/// </summary>
 		[DisallowNull]
 		public string[]? FileTags
 		{
@@ -113,19 +116,8 @@ namespace Files.App.Utils
 				if (fileTags is not null && fileTags.SequenceEqual(value))
 					return;
 
-				// fileTags is null when the item is first created
-				var fileTagsInitialized = fileTags is not null;
 				if (SetProperty(ref fileTags, value))
 				{
-					// only set the tags if the file tags have been changed
-					if (fileTagsInitialized)
-					{
-						var path = this.GetRequiredPath();
-						var dbInstance = FileTagsHelper.GetDbInstance();
-						dbInstance.SetTags(path, FileFRN, value);
-						_ = FileTagsHelper.WriteFileTagAsync(path, value);
-					}
-
 					HasTags = !value.IsEmpty();
 					OnPropertyChanged(nameof(FileTagsUI));
 				}
@@ -478,7 +470,7 @@ namespace Files.App.Utils
 			}
 			else
 			{
-				suffix = PrimaryItemAttribute == StorageItemTypes.File ? Strings.Folder.GetLocalizedResource() : "FolderItemAutomation".GetLocalizedResource();
+				suffix = PrimaryItemAttribute == StorageItemTypes.File ? Strings.File.GetLocalizedResource() : Strings.Folder.GetLocalizedResource();
 			}
 
 			return $"{Name}, {suffix}";
@@ -516,6 +508,18 @@ namespace Files.App.Utils
 		public virtual bool IsRealChanges => (itemDateAccessed is not null && itemDateAccessed != dateTimeFormatter.ToShortLabel(ItemDateAccessedReal))
 			|| (itemDateCreated is not null && itemDateCreated != dateTimeFormatter.ToShortLabel(ItemDateCreatedReal))
 			|| (itemDateModified is not null && itemDateModified != dateTimeFormatter.ToShortLabel(ItemDateModifiedReal));
+
+		/// <summary>
+		/// Gets whether the shown relative date labels were already fixed dates at the specified time, so they can't change anymore.
+		/// </summary>
+		public virtual bool AreDateLabelsFinal(DateTimeOffset since)
+			=> IsDateLabelFinal(itemDateAccessed, ItemDateAccessedReal, since)
+			&& IsDateLabelFinal(itemDateCreated, ItemDateCreatedReal, since)
+			&& IsDateLabelFinal(itemDateModified, ItemDateModifiedReal, since);
+
+		// Mirrors ApplicationDateTimeFormatter: dates out of range or a week old or more are shown without a relative part
+		protected static bool IsDateLabelFinal(string? label, DateTimeOffset date, DateTimeOffset since)
+			=> label is null || date.Year is <= 1601 or >= 9999 || (since - date).TotalDays >= 7;
 
 		public virtual void UpdateReal()
 		{
@@ -566,6 +570,9 @@ namespace Files.App.Utils
 
 		public override bool IsRealChanges => base.IsRealChanges
 			|| ItemDateDeleted != dateTimeFormatter.ToShortLabel(ItemDateDeletedReal);
+
+		public override bool AreDateLabelsFinal(DateTimeOffset since)
+			=> base.AreDateLabelsFinal(since) && IsDateLabelFinal(ItemDateDeleted, ItemDateDeletedReal, since);
 
 		public override void UpdateReal()
 		{
@@ -775,6 +782,9 @@ namespace Files.App.Utils
 
 		public override bool IsRealChanges => base.IsRealChanges
 			|| GitLastCommitDateHumanized != CreateGitLastCommitDateHumanized(GitLastCommitDate);
+
+		public override bool AreDateLabelsFinal(DateTimeOffset since)
+			=> base.AreDateLabelsFinal(since) && (GitLastCommitDate is not { } date || IsDateLabelFinal(GitLastCommitDateHumanized, date, since));
 
 		public override void UpdateReal()
 		{

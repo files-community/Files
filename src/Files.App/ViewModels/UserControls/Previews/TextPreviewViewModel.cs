@@ -28,8 +28,8 @@ namespace Files.App.ViewModels.Previews
 			{
 				var text = TextValue ?? await ReadFileAsTextAsync(PreviewFile);
 
-				details.Add(GetFileProperty("PropertyLineCount", text.Split('\n').Length));
-				details.Add(GetFileProperty("PropertyWordCount", text.Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length));
+				details.Add(GetFileProperty("PropertyLineCount", text.AsSpan().Count('\n') + 1));
+				details.Add(GetFileProperty("PropertyWordCount", CountWords(text)));
 
 				TextValue = text.Left(Constants.PreviewPane.TextCharacterLimit);
 			}
@@ -68,6 +68,26 @@ namespace Files.App.ViewModels.Previews
 			{
 				return null;
 			}
+		}
+
+		private static int CountWords(string text)
+		{
+			var count = 0;
+			var inWord = false;
+			foreach (var c in text)
+			{
+				if (c is ' ' or '\n')
+				{
+					inWord = false;
+				}
+				else if (!inWord)
+				{
+					inWord = true;
+					count++;
+				}
+			}
+
+			return count;
 		}
 
 		private static bool ExcludedExtensions(string? extension)

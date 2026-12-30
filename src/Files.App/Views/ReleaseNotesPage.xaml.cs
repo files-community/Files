@@ -24,6 +24,9 @@ namespace Files.App.Views
 			get => (FrameworkElement)MainWindow.Instance.Content;
 		}
 
+		// Close() in Dispose fails a pending web view initialization
+		private bool isDisposed;
+
 		private IShellPage? appInstance;
 		private IShellPage AppInstance
 			=> appInstance ?? throw new InvalidOperationException("The release notes page has not been initialized.");
@@ -102,7 +105,8 @@ namespace Files.App.Views
 			}
 			catch (Exception ex)
 			{
-				App.Logger.LogWarning(ex, ex.Message);
+				if (!isDisposed)
+					App.Logger.LogWarning(ex, ex.Message);
 			}
 		}
 
@@ -143,11 +147,15 @@ namespace Files.App.Views
 				";
 
 				await sender.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
+				if (isDisposed)
+					return;
+
 				sender.WebMessageReceived += WebView_WebMessageReceived;
 			}
 			catch (Exception ex)
 			{
-				App.Logger.LogWarning(ex, ex.Message);
+				if (!isDisposed)
+					App.Logger.LogWarning(ex, ex.Message);
 			}
 		}
 
@@ -201,6 +209,7 @@ namespace Files.App.Views
 
 		public void Dispose()
 		{
+			isDisposed = true;
 			BlogPostWebView.WebMessageReceived -= WebView_WebMessageReceived;
 			BlogPostWebView.Close();
 		}

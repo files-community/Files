@@ -94,7 +94,8 @@ namespace Files.App.Helpers
 				Header = GetInitialTabHeader(tabViewItemArgs),
 				IconSource = GetInitialTabIcon(tabViewItemArgs),
 				Description = GetInitialTabHeader(tabViewItemArgs),
-				ToolTipText = tabViewItemArgs as string
+				ToolTipText = tabViewItemArgs as string,
+				LoadContentOnDemand = !switchToNewTab
 			};
 
 			tabItem.NavigationParameter = new TabBarItemParameter()
@@ -370,7 +371,8 @@ namespace Files.App.Helpers
 					var rootItem = await FilesystemTasks.WrapNullable(() => DriveHelpers.GetRootFromPathAsync(currentPath));
 					if (rootItem)
 					{
-						var currentFolderResult = await FilesystemTasks.WrapNullable(() => StorageFileExtensions.DangerousGetFolderFromPathAsync(currentPath, rootItem.Result));
+						// Looked up off the UI thread, since returning to it waits while it's busy loading the folder
+						var currentFolderResult = await Task.Run(() => FilesystemTasks.WrapNullable(() => StorageFileExtensions.DangerousGetFolderFromPathAsync(currentPath, rootItem.Result)));
 						if (currentFolderResult.Result is { } currentFolder && !string.IsNullOrEmpty(currentFolder.DisplayName))
 							tabLocationHeader = currentFolder.DisplayName;
 					}

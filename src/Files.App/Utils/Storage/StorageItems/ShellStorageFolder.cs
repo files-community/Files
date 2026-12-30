@@ -40,11 +40,13 @@ namespace Files.App.Utils.Storage
 	{
 		public string? OriginalPath { get; }
 		public DateTimeOffset DateDeleted { get; }
+		public BaseBasicProperties ListedProperties { get; }
 
 		public BinStorageFolder(ShellFileItem item) : base(item)
 		{
 			OriginalPath = item.FilePath;
 			DateDeleted = item.RecycleDate;
+			ListedProperties = new ShellFolderBasicProperties(item);
 		}
 	}
 
@@ -52,6 +54,9 @@ namespace Files.App.Utils.Storage
 	{
 		string? OriginalPath { get; }
 		DateTimeOffset DateDeleted { get; }
+
+		// Size and dates read when this item was created
+		BaseBasicProperties ListedProperties { get; }
 	}
 
 	public partial class ShellStorageFolder : BaseStorageFolder
@@ -111,9 +116,9 @@ namespace Files.App.Utils.Storage
 			});
 		}
 
-		protected static async Task<(ShellFileItem? Folder, List<ShellFileItem>? Items)> GetFolderAndItems(string path, bool enumerate, int startIndex = 0, int maxItemsToRetrieve = int.MaxValue)
+		protected static async Task<(ShellFileItem? Folder, List<ShellFileItem>? Items)> GetFolderAndItems(string path, bool enumerate, int startIndex = 0, int maxItemsToRetrieve = int.MaxValue, CancellationToken cancellationToken = default)
 		{
-			return await Win32Helper.GetShellFolderAsync(path, !enumerate, enumerate, startIndex, maxItemsToRetrieve);
+			return await Win32Helper.GetShellFolderAsync(path, !enumerate, enumerate, startIndex, maxItemsToRetrieve, cancellationToken);
 		}
 
 		public override IAsyncOperation<StorageFolder> ToStorageFolderAsync() => throw new NotSupportedException();
@@ -183,7 +188,7 @@ namespace Files.App.Utils.Storage
 		{
 			return AsyncInfo.Run<IReadOnlyList<IStorageItem>?>(async (cancellationToken) =>
 			{
-				var res = await GetFolderAndItems(Path, true, (int)startIndex, (int)maxItemsToRetrieve);
+				var res = await GetFolderAndItems(Path, true, (int)startIndex, (int)maxItemsToRetrieve, cancellationToken);
 				if (res.Items is null)
 				{
 					return null;
@@ -312,7 +317,7 @@ namespace Files.App.Utils.Storage
 			});
 		}
 
-		private sealed partial class ShellFolderBasicProperties : BaseBasicProperties
+		private protected sealed partial class ShellFolderBasicProperties : BaseBasicProperties
 		{
 			private readonly ShellFileItem folder;
 

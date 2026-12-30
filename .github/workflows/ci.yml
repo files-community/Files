@@ -51,11 +51,11 @@ jobs:
     steps:
 
     - name: Checkout the repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 2
     - name: Setup .NET
-      uses: actions/setup-dotnet@v5
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
 
     - name: Install XamlStyler.Console
       run: 'dotnet tool install --global XamlStyler.Console'
@@ -95,13 +95,13 @@ jobs:
     steps:
 
     - name: Checkout the repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Setup MSBuild
-      uses: microsoft/setup-msbuild@v3
+      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
     - name: Setup NuGet
-      uses: NuGet/setup-nuget@v3
+      uses: NuGet/setup-nuget@fd55a6f3b34392fa83fde1454582407d8c714123 # v4.0
     - name: Setup .NET
-      uses: actions/setup-dotnet@v5
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         global-json-file: global.json
 
@@ -176,7 +176,7 @@ jobs:
       name: Measure MSIX package size
       shell: pwsh
       run: |
-        $packages = Get-ChildItem $env:APPX_PACKAGE_DIR -Recurse -Include *.msixbundle, *.msix |
+        $packages = Get-ChildItem $env:APPX_PACKAGE_DIR -Recurse -Include *.msixbundle |
           Where-Object { $_.DirectoryName -notmatch '\\Dependencies\\' }
 
         $totalBytes = 0
@@ -192,7 +192,7 @@ jobs:
 
     - if: env.CONFIGURATION == env.AUTOMATED_TESTS_CONFIGURATION
       name: Upload MSIX size
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: 'msix-size-${{ env.ARCHITECTURE }}'
         path: ${{ env.ARTIFACTS_STAGING_DIR }}\msix-size-${{ env.ARCHITECTURE }}.txt
@@ -218,7 +218,7 @@ jobs:
 
     - if: env.ARCHITECTURE == env.AUTOMATED_TESTS_ARCHITECTURE && env.CONFIGURATION == env.AUTOMATED_TESTS_CONFIGURATION
       name: Upload the packages to the Artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: 'Appx Packages (${{ env.CONFIGURATION }}, ${{ env.ARCHITECTURE }})'
         path: ${{ env.ARTIFACTS_STAGING_DIR }}
@@ -233,7 +233,7 @@ jobs:
     steps:
 
     - name: Download MSIX sizes
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: msix-size-*
         merge-multiple: true
@@ -284,14 +284,14 @@ jobs:
       run: exit 1
 
     - name: Checkout the repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Setup .NET
-      uses: actions/setup-dotnet@v5
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         global-json-file: global.json
 
     - name: Download the packages from the Artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: 'Appx Packages (${{ env.CONFIGURATION }}, ${{ env.AUTOMATED_TESTS_ARCHITECTURE }})'
         path: ${{ env.ARTIFACTS_STAGING_DIR }}
@@ -342,7 +342,7 @@ jobs:
 
     # Retry integration tests if first attempt fails
     - name: Run interaction tests
-      uses: nick-fields/retry@v4
+      uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
       with:
         timeout_minutes: 20
         max_attempts: 3
@@ -356,14 +356,14 @@ jobs:
             --report-trx-filename testResults.trx
 
     - if: github.event_name == 'pull_request'
-      uses: geekyeggo/delete-artifact@v6
+      uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
       with:
         name: '*'
 
     # Uploaded after the cleanup step above so a failed run keeps its diagnostics
     - if: failure()
       name: Upload the test diagnostics to the Artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: 'Test Diagnostics (${{ env.CONFIGURATION }}, ${{ env.AUTOMATED_TESTS_ARCHITECTURE }})'
         if-no-files-found: warn
@@ -386,7 +386,7 @@ jobs:
     #     Get-Content $env:AUTOMATED_TESTS_ASSEMBLY_DIR\testResults.md
 
     # - name: Publish tests result
-    #   uses: marocchino/sticky-pull-request-comment@v2
+    #   uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
     #   with:
     #     header: test-result
     #     path: '${{ env.AUTOMATED_TESTS_ASSEMBLY_DIR }}\testResults.md'

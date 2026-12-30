@@ -55,7 +55,7 @@ namespace Files.App.Helpers
 			return dialog;
 		}
 
-		public static DynamicDialog GetFor_CreateItemDialog(string itemType, string? itemName)
+		public static DynamicDialog GetFor_CreateItemDialog(AddItemDialogItemType itemType, string? itemName)
 		{
 			DynamicDialog? dialog = null;
 			TextBox inputText = new()
@@ -102,7 +102,7 @@ namespace Files.App.Helpers
 
 			dialog = new DynamicDialog(new DynamicDialogViewModel()
 			{
-				TitleText = string.Format(Strings.CreateNewItemTitle.GetLocalizedResource(), itemType),
+				TitleText = string.Format(Strings.CreateNewItemTitle.GetLocalizedResource(), itemType.ToString().GetLocalizedResource().ToLower()),
 				SubtitleText = Strings.EnterAnItemName.GetLocalizedResource(),
 				DisplayControl = new Grid()
 				{
@@ -120,6 +120,10 @@ namespace Files.App.Helpers
 					// unpredictable schedule, so keep refocusing until focus verifiably sticks
 					for (int i = 0; i < 20; i++)
 					{
+						// Focus and selection calls stall once the main window is closed
+						if (App.AppModel.IsMainWindowClosed)
+							return;
+
 						if (inputText.XamlRoot is not null &&
 							Equals(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(inputText.XamlRoot), inputText))
 							return;
@@ -140,7 +144,7 @@ namespace Files.App.Helpers
 			});
 
 			// Prefill text box with default name #17845
-			if (itemType.Equals("Folder", StringComparison.OrdinalIgnoreCase))
+			if (itemType is AddItemDialogItemType.Folder)
 				inputText.Text = Strings.NewFolder.GetLocalizedResource();
 			else if (itemName is not null)
 				inputText.Text = FilesystemHelpers.FilterRestrictedCharacters(string.Format(Strings.CreateNewFile.GetLocalizedResource(), itemName));

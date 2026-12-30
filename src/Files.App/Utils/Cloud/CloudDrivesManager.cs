@@ -11,10 +11,11 @@ namespace Files.App.Utils.Cloud
 {
 	public static class CloudDrivesManager
 	{
-		// HRESULT_FROM_WIN32 of ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND and ERROR_INVALID_DRIVE
+		// HRESULT_FROM_WIN32 of ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND and ERROR_INVALID_DRIVE, and E_INVALIDARG
 		private const int FileNotFoundHResult = unchecked((int)0x80070002);
 		private const int PathNotFoundHResult = unchecked((int)0x80070003);
 		private const int InvalidDriveHResult = unchecked((int)0x8007000F);
+		private const int InvalidArgHResult = unchecked((int)0x80070057);
 
 		private static readonly ILogger _logger = Ioc.Default.GetRequiredService<ILogger<App>>();
 		private static readonly ICloudDetector _detector = Ioc.Default.GetRequiredService<ICloudDetector>();
@@ -91,6 +92,11 @@ namespace Files.App.Utils.Cloud
 			{
 				// A cloud folder whose drive or path is gone surfaces from the shell as an HRESULT instead
 				_logger?.LogInformation(ex, "Failed to find the cloud folder");
+			}
+			catch (ArgumentException ex) when (ex.HResult == InvalidArgHResult && cloudProviderItem.Path is { } path && Path.IsPathFullyQualified(path))
+			{
+				// A cloud folder path that leads to a file or through one is refused as an invalid parameter
+				_logger?.LogInformation(ex, "The cloud folder path isn't a folder");
 			}
 			catch (UnauthorizedAccessException ex)
 			{

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using Files.Shared.Extensions;
+using Files.Shared.Helpers;
 using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -67,7 +68,7 @@ public static class ShellImage
 	}
 
 	/// <summary>Returns the icon overlay for a file or folder.</summary>
-	public static byte[]? GetIconOverlay(string? path, int size, bool isDirectory)
+	public static unsafe byte[]? GetIconOverlay(string? path, int size, bool isDirectory, ShellPidl? folderPidl = null)
 	{
 		if (string.IsNullOrEmpty(path))
 			return null;
@@ -78,7 +79,15 @@ public static class ShellImage
 
 		try
 		{
-			nuint result = PInvoke.SHGetFileInfo(path, isDirectory ? FILE_FLAGS_AND_ATTRIBUTES.FILE_ATTRIBUTE_DIRECTORY : 0, ref shFileInfo, flags);
+			nuint result = 0;
+			if (folderPidl is not null && SafetyExtensions.IgnoreExceptions(() => OpenRelative(folderPidl, path, item => item.PIDL.GetBytes())) is { } pidl)
+			{
+				fixed (byte* pidlPtr = pidl)
+					result = PInvoke.SHGetFileInfo((PCWSTR)(char*)pidlPtr, 0, &shFileInfo, (uint)sizeof(SHFILEINFOW), flags | SHGFI_FLAGS.SHGFI_PIDL);
+			}
+
+			if (result is 0)
+				result = PInvoke.SHGetFileInfo(path, isDirectory ? FILE_FLAGS_AND_ATTRIBUTES.FILE_ATTRIBUTE_DIRECTORY : 0, ref shFileInfo, flags);
 			if (result is 0)
 				return null;
 
@@ -119,7 +128,8 @@ public static class ShellImage
 		string? path,
 		int size,
 		bool isFolder,
-		IconOptions iconOptions)
+		IconOptions iconOptions,
+		ShellPidl? folderPidl = null)
 	{
 		if (string.IsNullOrWhiteSpace(path))
 			return null;
@@ -127,8 +137,8 @@ public static class ShellImage
 		byte[]? iconData = null;
 
 		// Attempt to get file icon/thumbnail using IShellItemImageFactory GetImage
-		using var shellItem = SafetyExtensions.IgnoreExceptions(()
-			=> ShellPath.Open(path));
+		using var shellItem = (folderPidl is null ? null : SafetyExtensions.IgnoreExceptions(() => OpenRelative(folderPidl, path, item => ShellItem.Open(item.IShellItem))))
+			?? SafetyExtensions.IgnoreExceptions(() => ShellPath.Open(path));
 
 		if (shellItem is not null && shellItem.IShellItem is IShellItemImageFactory shellFactory)
 		{
@@ -214,6 +224,30 @@ public static class ShellImage
 
 			return iconData;
 		}
+	}
+
+	/// <summary>Returns whether an item can be resolved relative to its folder, or needs its full path.</summary>
+	public static bool CanBindRelative(string path)
+	{
+		if (path.Length >= 260
+			|| !Path.IsPathFullyQualified(path)
+			|| path.StartsWith(@"\\?\", StringComparison.Ordinal)
+			|| path.StartsWith(@"\\SHELL\", StringComparison.Ordinal)
+			|| path.Contains("::{", StringComparison.Ordinal)
+			|| path.Contains("$Recycle.Bin", StringComparison.OrdinalIgnoreCase)
+			|| path.Contains(".library-ms", StringComparison.OrdinalIgnoreCase))
+			return false;
+
+		var parentPath = Path.GetDirectoryName(path);
+		return !string.IsNullOrEmpty(parentPath) && !string.IsNullOrEmpty(Path.GetFileName(path))
+			&& !parentPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Any(segment => FileExtensionHelpers.IsZipFile(Path.GetExtension(segment)));
+	}
+
+	private static T OpenRelative<T>(ShellPidl folderPidl, string path, Func<ShellItem, T> use)
+	{
+		using var folder = new ShellItem(folderPidl);
+		using var item = new ShellItem(folder, Path.GetFileName(path));
+		return use(item);
 	}
 
 	public static Bitmap? GetBitmapFromHBitmap(HBITMAP hBitmap)

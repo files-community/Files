@@ -8,16 +8,16 @@ namespace Files.App.Utils.Storage
 	public static class SortingHelper
 	{
 		private static object? OrderByNameFunc(ListedItem item)
-			=> item.Name;
+			=> NaturalStringComparer.GetSortKey(item.ItemNameRaw);
 
 		public static Func<ListedItem, object?> GetSortFunc(SortOption directorySortOption)
 		{
 			return directorySortOption switch
 			{
-				SortOption.Name => item => item.Name,
+				SortOption.Name => OrderByNameFunc,
 				SortOption.DateModified => item => item.ItemDateModifiedReal,
 				SortOption.DateCreated => item => item.ItemDateCreatedReal,
-				SortOption.FileType => item => item.ItemType,
+				SortOption.FileType => item => NaturalStringComparer.GetSortKey(item.ItemType),
 				SortOption.Size => item => item.FileSizeBytes,
 				SortOption.SyncStatus => item => item.SyncStatusString,
 				SortOption.FileTag => item => item.FileTags?.FirstOrDefault(),
@@ -67,7 +67,7 @@ namespace Files.App.Utils.Storage
 			{
 				ordered = directorySortOption switch
 				{
-					SortOption.Name => sortDirectoriesAlongsideFiles
+					SortOption.Name or SortOption.FileType => sortDirectoriesAlongsideFiles
 						? filesAndFolders.OrderBy(orderFunc, naturalStringComparer)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders).ThenBy(orderFunc, naturalStringComparer),
 
@@ -86,7 +86,7 @@ namespace Files.App.Utils.Storage
 			{
 				ordered = directorySortOption switch
 				{
-					SortOption.Name => sortDirectoriesAlongsideFiles
+					SortOption.Name or SortOption.FileType => sortDirectoriesAlongsideFiles
 						? filesAndFolders.OrderByDescending(orderFunc, naturalStringComparer)
 						: filesAndFolders.OrderBy(PrioritizeFilesOrFolders)
 							.ThenByDescending(orderFunc, naturalStringComparer),

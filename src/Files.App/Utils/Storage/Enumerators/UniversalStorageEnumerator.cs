@@ -37,7 +37,7 @@ namespace Files.App.Utils.Storage
 
 			while (true)
 			{
-				IReadOnlyList<IStorageItem> items;
+				IReadOnlyList<IStorageItem>? items;
 
 				uint maxItemsToRetrieve = 300;
 
@@ -55,13 +55,17 @@ namespace Files.App.Utils.Storage
 
 				try
 				{
-					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve);
+					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve).AsCancelableTask(cancellationToken);
 					if (items is null || items.Count == 0)
 					{
 						break;
 					}
 				}
 				catch (NotImplementedException)
+				{
+					break;
+				}
+				catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) // The folder was left
 				{
 					break;
 				}
@@ -140,7 +144,7 @@ namespace Files.App.Utils.Storage
 					}
 
 					if (cancellationToken.IsCancellationRequested)
-						break;
+						return tempList;
 				}
 
 				count += maxItemsToRetrieve;
@@ -204,7 +208,7 @@ namespace Files.App.Utils.Storage
 			StorageFolderWithPath? currentStorageFolder,
 			CancellationToken cancellationToken)
 		{
-			var basicProperties = await folder.GetBasicPropertiesAsync();
+			var basicProperties = folder is IBinStorageItem binItem ? binItem.ListedProperties : await folder.GetBasicPropertiesAsync();
 			if (!cancellationToken.IsCancellationRequested)
 			{
 				if (folder is ShortcutStorageFolder linkFolder)
@@ -278,7 +282,7 @@ namespace Files.App.Utils.Storage
 			StorageFolderWithPath? currentStorageFolder,
 			CancellationToken cancellationToken)
 		{
-			var basicProperties = await file.GetBasicPropertiesAsync();
+			var basicProperties = file is IBinStorageItem binItem ? binItem.ListedProperties : await file.GetBasicPropertiesAsync();
 			// Display name does not include extension
 			var itemName = file.Name;
 			var itemModifiedDate = basicProperties.DateModified;

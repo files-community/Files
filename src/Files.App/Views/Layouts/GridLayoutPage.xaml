@@ -220,6 +220,7 @@
 						Padding="0"
 						HorizontalAlignment="Left"
 						VerticalAlignment="Top"
+						x:Load="False"
 						AutomationProperties.AccessibilityView="Raw"
 						Checked="ItemSelected_Checked"
 						DoubleTapped="SelectionCheckbox_DoubleTapped"
@@ -264,7 +265,6 @@
 				<Grid
 					x:Name="FilesRootGrid"
 					Width="260"
-					Height="{Binding Path=RowHeightListView, ElementName=PageRoot, Mode=OneWay}"
 					Padding="12,0,12,0"
 					HorizontalAlignment="Stretch"
 					VerticalAlignment="Center"
@@ -286,8 +286,6 @@
 						<!--  Thumbnail  -->
 						<Grid
 							x:Name="IconBox"
-							Width="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
-							Height="{Binding Path=IconBoxSizeListView, ElementName=PageRoot, Mode=OneWay}"
 							HorizontalAlignment="Center"
 							VerticalAlignment="Center"
 							AutomationProperties.Name="{helpers:ResourceString Name=FileBrowserThumbnailIconColumnGrid/AutomationProperties/Name}"
@@ -342,11 +340,14 @@
 							x:Name="SelectionCheckbox"
 							Width="20"
 							MinWidth="0"
+							MinHeight="0"
 							HorizontalAlignment="Center"
+							x:Load="False"
 							AutomationProperties.AccessibilityView="Raw"
 							Checked="ItemSelected_Checked"
 							DoubleTapped="SelectionCheckbox_DoubleTapped"
 							Opacity="0"
+							RenderTransformOrigin="0.5,0.5"
 							Unchecked="ItemSelected_Unchecked" />
 					</Grid>
 
@@ -497,6 +498,7 @@
 								Padding="0"
 								HorizontalAlignment="Left"
 								VerticalAlignment="Top"
+								x:Load="False"
 								AutomationProperties.AccessibilityView="Raw"
 								Canvas.ZIndex="100"
 								Checked="ItemSelected_Checked"

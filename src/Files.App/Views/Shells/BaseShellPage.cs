@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -158,7 +159,8 @@ namespace Files.App.Views.Shells
 					if (value)
 					{
 						_IsCurrentInstanceTCS.TrySetResult();
-						_updateDateDisplayTimer?.Start();
+						if (MainWindow.Instance.Visible)
+							_updateDateDisplayTimer?.Start();
 						ShellViewModel?.UpdateDateDisplay();
 					}
 					else
@@ -228,6 +230,7 @@ namespace Files.App.Views.Shells
 			_lastDateTimeFormats = userSettingsService.GeneralSettingsService.DateTimeFormat;
 
 			App.AppModel.PropertyChanged += AppModel_PropertyChanged;
+			MainWindow.Instance.VisibilityChanged += MainWindow_VisibilityChanged;
 		}
 
 		private void AppModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -238,7 +241,15 @@ namespace Files.App.Views.Shells
 			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging
 			if (App.AppModel.IsMainWindowClosed)
 				_updateDateDisplayTimer?.Stop();
-			else if (IsCurrentInstance)
+			else if (IsCurrentInstance && MainWindow.Instance.Visible)
+				_updateDateDisplayTimer?.Start();
+		}
+
+		private void MainWindow_VisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
+		{
+			if (!e.Visible)
+				_updateDateDisplayTimer?.Stop();
+			else if (IsCurrentInstance && !App.AppModel.IsMainWindowClosed)
 				_updateDateDisplayTimer?.Start();
 		}
 
@@ -270,6 +281,11 @@ namespace Files.App.Views.Shells
 		{
 			var contentPage = ContentPage
 				?? throw new InvalidOperationException("The content page is not available for selection.");
+
+			// Selecting the new item can scroll the renaming row away and recycle it, which cancels the rename;
+			// also skip it while a rename is being restarted after a list reset
+			if (contentPage.IsRenamingItem || contentPage.IsRenameRestartPending)
+				return;
 
 			// Raised by the directory watcher, which can fire while the user is typing in the
 			// omnibar - don't yank focus in that case (the omnibar's TryCancel doesn't help here
@@ -333,7 +349,7 @@ namespace Files.App.Views.Shells
 					headBranch);
 			}
 
-			var itemsCount = shellViewModel.FilesAndFolders.Count;
+			var itemsCount = shellViewModel.TotalItemsCount;
 			contentPage.InfoPaneViewModel.DirectoryItemCount = $"{itemsCount} {Strings.Items.GetLocalizedFormatResource(itemsCount)}";
 			UpdateStatusBarItemCount(contentPage, shellViewModel);
 			contentPage.UpdateSelectionSize();
@@ -734,7 +750,7 @@ namespace Files.App.Views.Shells
 				case ItemLoadStatusChangedEventArgs.ItemLoadStatus.InProgress:
 					var columnCanNavigateBackward = false;
 					var columnCanNavigateForward = false;
-					if (SlimContentPage is ColumnsLayoutPage browser)
+					if (this.FindAscendant<ColumnsLayoutPage>() is { } browser)
 					{
 						columnCanNavigateBackward = browser.ParentShellPageInstance?.CanNavigateBackward ?? false;
 						columnCanNavigateForward = browser.ParentShellPageInstance?.CanNavigateForward ?? false;
@@ -986,6 +1002,7 @@ namespace Files.App.Views.Shells
 			GitHelpers.GitFetchCompleted -= FilesystemViewModel_GitDirectoryUpdated;
 
 			App.AppModel.PropertyChanged -= AppModel_PropertyChanged;
+			MainWindow.Instance.VisibilityChanged -= MainWindow_VisibilityChanged;
 
 			_updateDateDisplayTimer?.Stop();
 			if (_updateDateDisplayTimer is not null)

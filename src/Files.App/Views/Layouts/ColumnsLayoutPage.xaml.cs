@@ -6,6 +6,7 @@ using Files.App.Controls;
 using Files.App.ViewModels.Layouts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Storage;
 using Windows.Win32;
@@ -106,6 +107,10 @@ namespace Files.App.Views.Layouts
 			var blade = activeBlades[index];
 			blade?.SetWidth(minimumTextWidth);
 
+			// A new column is shown once it has its width, so it doesn't appear wider first
+			if (blade is not null)
+				blade.Opacity = 1;
+
 			ColumnHost.ScrollToEnd();
 		}
 
@@ -157,7 +162,8 @@ namespace Files.App.Views.Layouts
 				SearchQuery = args.SearchQuery,
 				SearchPathParam = args.SearchPathParam,
 				NavPathParam = path,
-				SelectItems = path == args.NavPathParam ? args.SelectItems : null
+				SelectItems = path == args.NavPathParam ? args.SelectItems : null,
+				FocusOnNavigation = path == args.NavPathParam
 			});
 
 			var index = 0;
@@ -169,7 +175,8 @@ namespace Files.App.Views.Layouts
 					{
 						Column = ++index,
 						NavPathParam = path,
-						SelectItems = path == args.NavPathParam ? args.SelectItems : null
+						SelectItems = path == args.NavPathParam ? args.SelectItems : null,
+						FocusOnNavigation = path == args.NavPathParam
 					});
 			}
 		}
@@ -193,6 +200,7 @@ namespace Files.App.Views.Layouts
 		public override void Dispose()
 		{
 			base.Dispose();
+			CancelPendingFocus();
 
 			var columnHostItems = ColumnHost.Items.OfType<BladeItem>().Select(blade => blade.Content as Frame).ToList();
 			foreach (var frame in columnHostItems)
@@ -216,6 +224,10 @@ namespace Files.App.Views.Layouts
 				if (frame?.Content is IDisposable disposable)
 					disposable.Dispose();
 			}
+
+			foreach (var timer in revealTimers)
+				timer.Stop();
+			revealTimers.Clear();
 
 			UnhookEvents();
 			CommandsViewModel?.Dispose();
@@ -402,6 +414,7 @@ namespace Files.App.Views.Layouts
 		[WinRT.DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		public void MoveFocusToPreviousBlade(int currentBladeIndex)
 		{
+			CancelPendingFocus();
 			if (currentBladeIndex <= 0)
 				return;
 
@@ -450,14 +463,68 @@ namespace Files.App.Views.Layouts
 					shell.IsCurrentInstance = blade == activeBlade;
 			}
 
-			next.FileList.SelectedIndex = 0;
+			// The item selected before leaving the column is selected again, otherwise the first one
+			if (next.FileList.SelectedItem is null)
+			{
+				if (next.ItemToSelectOnReturn is { } itemToSelect && next.FileList.Items.Contains(itemToSelect))
+					next.FileList.SelectedItem = itemToSelect;
+				else
+					next.FileList.SelectedIndex = 0;
+			}
+
+			if (next.FileList.SelectedItem is { } selectedItem)
+			{
+				next.FileList.ScrollIntoView(selectedItem);
+				next.FileList.UpdateLayout();
+			}
 
 			// BladeItem.Focus falls through to the title-bar tab strip; focus the inner ListViewItem.
-			if (next.FileList.ContainerFromIndex(0) is ListViewItem firstContainer)
-				firstContainer.Focus(FocusState.Programmatic);
+			if (next.FileList.ContainerFromItem(next.FileList.SelectedItem) is ListViewItem selectedContainer)
+				selectedContainer.Focus(FocusState.Programmatic);
 			else
 				next.FileList.Focus(FocusState.Programmatic);
 		}
+
+		private Microsoft.UI.Dispatching.DispatcherQueueTimer? pendingFocusTimer;
+
+		/// <summary>
+		/// Moves the focus to the next column once its items are shown, such as right after the column was opened.
+		/// </summary>
+		[WinRT.DynamicWindowsRuntimeCast(typeof(DependencyObject))]
+		public void MoveFocusToNextBladeWhenReady(int currentBladeIndex)
+		{
+			CancelPendingFocus();
+			if (currentBladeIndex <= 0 || currentBladeIndex >= ColumnHost.ActiveBlades.Count)
+				return;
+
+			var sourceBlade = ColumnHost.ActiveBlades[currentBladeIndex - 1];
+			var targetBlade = ColumnHost.ActiveBlades[currentBladeIndex];
+			var deadline = Environment.TickCount64 + 1000;
+			var timer = pendingFocusTimer ??= DispatcherQueue.CreateTimer();
+			TryMoveFocus();
+
+			// The column's page is set a few dispatcher turns after it's opened and its items arrive after that, so it's checked until then
+			void TryMoveFocus()
+			{
+				// Gives up if the column was replaced or closed, or the focus left the column the key was pressed in
+				if (XamlRoot is null ||
+					ColumnHost.ActiveBlades.ElementAtOrDefault(currentBladeIndex) != targetBlade ||
+					(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject)?.FindAscendant<BladeItem>() != sourceBlade)
+					return;
+
+				var column = RetrieveBladeColumnViewBase(targetBlade);
+				var isTimedOut = Environment.TickCount64 > deadline;
+
+				// Waits for the first items so that the first one is selected, unless the folder is empty or slow to load
+				if (column?.FileList is { IsLoaded: true } fileList &&
+					(fileList.Items.Count > 0 || column.ParentShellPageInstance?.ShellViewModel?.LoadState is ItemLoadState.Completed || isTimedOut))
+					MoveFocusToNextBlade(currentBladeIndex);
+				else if (!isTimedOut)
+					timer.Debounce(TryMoveFocus, TimeSpan.FromMilliseconds(16));
+			}
+		}
+
+		public void CancelPendingFocus() => pendingFocusTimer?.Stop();
 
 		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]
 		private ColumnLayoutPage? RetrieveBladeColumnViewBase(BladeItem blade)
@@ -625,14 +692,33 @@ namespace Files.App.Views.Layouts
 			return (lastCommonItemIndex, relativeIndex);
 		}
 
+		private const int RevealDelayMs = 500;
+
+		// Kept until they fire, so a column whose width is never fitted is still shown
+		private readonly HashSet<Microsoft.UI.Dispatching.DispatcherQueueTimer> revealTimers = [];
+
 		private (Frame, BladeItem) CreateAndAddNewBlade()
 		{
 			var frame = new Frame();
 			frame.Navigated += Frame_Navigated;
 			var newblade = new BladeItem()
 			{
-				Content = frame
+				Content = frame,
+
+				// Hidden until the column's width is fitted to its items, or shortly after if the folder is still loading
+				Opacity = 0
 			};
+
+			var revealTimer = DispatcherQueue.CreateTimer();
+			revealTimer.IsRepeating = false;
+			revealTimer.Tick += (timer, _) =>
+			{
+				revealTimers.Remove(timer);
+				newblade.Opacity = 1;
+			};
+			revealTimer.Interval = TimeSpan.FromMilliseconds(RevealDelayMs);
+			revealTimers.Add(revealTimer);
+			revealTimer.Start();
 
 			ColumnHost.Items.Add(newblade);
 			return (frame, newblade);

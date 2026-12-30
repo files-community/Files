@@ -5,16 +5,16 @@ using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using System.IO;
 using WinRT;
 
 namespace Files.App.Dialogs
 {
 	public sealed partial class FilesystemOperationDialog : ContentDialog, IDialog<FileSystemDialogViewModel>
 	{
-		private FrameworkElement RootAppElement
+		private FrameworkElement? RootAppElement
 		{
-			[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-			get => (FrameworkElement)MainWindow.Instance.Content;
+			get => UIHelpers.RootAppElement;
 		}
 
 		public FileSystemDialogViewModel ViewModel
@@ -74,13 +74,26 @@ namespace Files.App.Dialogs
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Button))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		protected override void OnApplyTemplate()
 		{
 			base.OnApplyTemplate();
 
 			var primaryButton = this.FindDescendant("PrimaryButton") as Button;
 			if (primaryButton is not null)
+			{
 				primaryButton.GotFocus += PrimaryButton_GotFocus;
+				primaryButton.IsEnabledChanged += PrimaryButton_IsEnabledChanged;
+			}
+
+			if (this.FindDescendant("BackgroundElement") is FrameworkElement background)
+				background.Tapped += Background_Tapped;
+		}
+
+		private void PrimaryButton_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
+		{
+			// The accent style of the default button flashes when the focus moves while the button is disabled
+			DefaultButton = e.NewValue is true ? ContentDialogButton.Primary : ContentDialogButton.None;
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Button))]
@@ -112,7 +125,19 @@ namespace Files.App.Dialogs
 				conflictItem.ConflictResolveOption == FileNameConflictResolveOptionType.GenerateNewName)
 			{
 				StartRename(conflictItem);
+				e.Handled = true;
 			}
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(DependencyObject))]
+		private void Background_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+		{
+			if ((e.OriginalSource as DependencyObject)?.FindAscendantOrSelf<TextBox>() is not null)
+				return;
+
+			// Clicking an empty area doesn't move the focus out of the text box
+			foreach (var item in ViewModel.Items.OfType<FileSystemDialogConflictItemViewModel>().Where(x => x.IsTextBoxVisible).ToList())
+				EndRename(item);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
@@ -125,7 +150,14 @@ namespace Files.App.Dialogs
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
 		private void NameEdit_Loaded(object sender, RoutedEventArgs e)
 		{
-			(sender as TextBox)?.Focus(FocusState.Programmatic);
+			if (sender is not TextBox textBox)
+				return;
+
+			textBox.Focus(FocusState.Programmatic);
+
+			// Select the name without the extension
+			var nameLength = Path.GetFileNameWithoutExtension(textBox.Text).Length;
+			textBox.Select(0, nameLength > 0 ? nameLength : textBox.Text.Length);
 		}
 
 		private void FilesystemOperationDialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
@@ -186,8 +218,6 @@ namespace Files.App.Dialogs
 
 			if (ViewModel.IsNameAvailableForItem(conflictItem, conflictItem.CustomName!))
 				conflictItem.IsTextBoxVisible = false;
-			else
-				ViewModel.PrimaryButtonEnabled = false;
 
 			if (conflictItem.CustomName!.Equals(conflictItem.DisplayName))
 			{

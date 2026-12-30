@@ -18,7 +18,7 @@
     <Identity
         Name="FilesDev"
         Publisher="CN=Files"
-        Version="4.4.2.0" />
+        Version="4.4.3.0" />
 
     <Properties>
         <DisplayName>Files - Dev</DisplayName>
@@ -198,7 +198,7 @@
         </Extension>
         <Extension Category="windows.activatableClass.outOfProcessServer">
             <OutOfProcessServer ServerName="Files.App.Server" uap5:IdentityType="activateAsActivator">
-                <Path>Files.App.Server\Files.App.Server.exe</Path>
+                <Path>Files.App.Server.exe</Path>
                 <Instancing>singleInstance</Instancing>
                 <ActivatableClass ActivatableClassId="Files.App.Server.AppService" />
                 <ActivatableClass ActivatableClassId="Files.App.Server.DriveService" />

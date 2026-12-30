@@ -30,6 +30,10 @@ namespace Files.App.Helpers
 		/// </param>
 		public static async Task<bool> ShowDialogAsync(string title, string message, string primaryText = "OK", string? secondaryText = null)
 		{
+			// A dialog can only be created on the UI thread, and file operations may ask from a background thread
+			if (MainWindow.Instance.DispatcherQueue is { HasThreadAccess: false } dispatcher)
+				return await dispatcher.EnqueueOrInvokeAsync(() => ShowDialogAsync(title, message, primaryText, secondaryText));
+
 			var dialog = new DynamicDialog(new DynamicDialogViewModel()
 			{
 				TitleText = title,
@@ -40,6 +44,21 @@ namespace Files.App.Helpers
 			});
 
 			return await ShowDialogAsync(dialog) == DynamicDialogResult.Primary;
+		}
+
+		/// <summary>
+		/// Builds and shows a dialog on the UI thread, for callers on a background thread that can't create it themselves.
+		/// </summary>
+		public static async Task<DynamicDialogResult> ShowDialogAsync(Func<DynamicDialog> createDialog)
+		{
+			if (MainWindow.Instance.DispatcherQueue is { HasThreadAccess: false } dispatcher)
+			{
+				// A failed hop returns default, which isn't a defined result
+				var result = await dispatcher.EnqueueOrInvokeAsync(() => ShowDialogAsync(createDialog));
+				return result == default ? DynamicDialogResult.Cancel : result;
+			}
+
+			return await ShowDialogAsync(createDialog());
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(Frame))]

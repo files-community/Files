@@ -180,22 +180,37 @@ namespace Files.App.Utils.Storage
 		{
 			var pathBoxItems = GetDirectoryPathComponents(value);
 
-			foreach (var item in pathBoxItems)
+			static bool IsPageItem(PathBoxItem item)
+				=> item.Path is "Home" or "ReleaseNotes" or "Settings";
+
+			var displayNames = new string?[pathBoxItems.Count];
+			async Task LookUpDisplayNamesAsync()
 			{
+				for (var i = 0; i < pathBoxItems.Count; i++)
+				{
+					if (IsPageItem(pathBoxItems[i]))
+						continue;
+
+					var path = pathBoxItems[i].Path!;
+					BaseStorageFolder? folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
+					displayNames[i] = folder?.DisplayName;
+				}
+			}
+
+			// The folders are looked up on this thread: looking them up on a thread pool thread while their folders load could crash the app
+			await LookUpDisplayNamesAsync();
+
+			for (var i = 0; i < pathBoxItems.Count; i++)
+			{
+				var item = pathBoxItems[i];
 				if (item.Path == "Home")
 					item.Title = Strings.Home.GetLocalizedResource();
 				else if (item.Path == "ReleaseNotes")
 					item.Title = Strings.ReleaseNotes.GetLocalizedResource();
 				else if (item.Path == "Settings")
 					item.Title = Strings.Settings.GetLocalizedResource();
-				else
-				{
-					var path = item.Path!;
-					BaseStorageFolder? folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
-
-					if (!string.IsNullOrEmpty(folder?.DisplayName))
-						item.Title = folder.DisplayName;
-				}
+				else if (!string.IsNullOrEmpty(displayNames[i]))
+					item.Title = displayNames[i];
 
 				item.ChevronToolTip = string.Format(Strings.BreadcrumbBarChevronButtonToolTip.GetLocalizedResource(), item.Title);
 			}
@@ -269,7 +284,7 @@ namespace Files.App.Utils.Storage
 			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null)
 				=> (await DangerousGetFolderWithPathFromPathAsync(value, rootFolder, parentFolder)).Item;
 		public async static Task<StorageFolderWithPath> DangerousGetFolderWithPathFromPathAsync
-			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null)
+			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null, CancellationToken cancellationToken = default)
 		{
 			// Archive paths can't be resolved by chaining WinRT GetFolderAsync from a network root/parent
 			// (an archive is not a real subfolder of the share); resolve them directly like local archives.
@@ -310,7 +325,8 @@ namespace Files.App.Utils.Storage
 			var fullPath = (parentFolder is not null && !FtpHelpers.IsFtpPath(value) && !Path.IsPathRooted(value) && !ShellStorageFolder.IsShellPath(value)) // "::{" not a valid root
 				? Path.GetFullPath(Path.Combine(parentFolder.Path, value)) // Relative path
 				: value;
-			var item = await BaseStorageFolder.GetFolderFromPathAsync(fullPath);
+			var item = await BaseStorageFolder.GetFolderFromPathAsync(fullPath).AsCancelableTask(cancellationToken)
+				?? throw new FileNotFoundException(null, fullPath);
 
 			if (parentFolder is not null && parentFolder.Item is IPasswordProtectedItem ppis && item is IPasswordProtectedItem ppid)
 				ppid.Credentials = ppis.Credentials;

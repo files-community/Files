@@ -11,6 +11,9 @@ namespace Files.App.Utils.Storage
 {
 	public static class Win32StorageEnumerator
 	{
+		// About a screen of rows in the default Details size
+		private const int FirstBatchSize = 100;
+
 		private static readonly ISizeProvider folderSizeProvider = Ioc.Default.GetRequiredService<ISizeProvider>();
 		private static readonly IStorageCacheService fileListCache = Ioc.Default.GetRequiredService<IStorageCacheService>();
 
@@ -30,10 +33,12 @@ namespace Files.App.Utils.Storage
 		)
 		{
 			var sampler = new IntervalSampler(500);
-			// Intermediate flushes merge in sorted, so an early first paint costs no reshuffle later
-			var firstBatchSampler = new IntervalSampler(25);
+			// Intermediate flushes merge in sorted, so an early first paint costs no reshuffle later.
+			// The first one waits for about a screen of rows, or 50 ms in slow folders.
+			var firstBatchSampler = new IntervalSampler(50);
 			var hasFlushedFirstBatch = false;
 			var tempList = new List<ListedItem>();
+			var pendingIcons = new List<Task>();
 			var count = 0;
 
 			IUserSettingsService userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
@@ -64,7 +69,7 @@ namespace Files.App.Utils.Storage
 							if (file is not null)
 							{
 								var filePath = file.ItemPath!;
-								file.PreloadedIconData = await iconCacheService.GetIconAsync(file.ItemPath, file.FileExtension, false, iconSize);
+								SetPreloadedIcon(file, iconCacheService.GetIconAsync(file.ItemPath, file.FileExtension, false, iconSize), pendingIcons);
 								tempList.Add(file);
 								++count;
 
@@ -80,7 +85,7 @@ namespace Files.App.Utils.Storage
 								if (folder is not null)
 								{
 									var folderPath = folder.ItemPath!;
-									folder.PreloadedIconData = await iconCacheService.GetIconAsync(folder.ItemPath, null, true, iconSize);
+									SetPreloadedIcon(folder, iconCacheService.GetIconAsync(folder.ItemPath, null, true, iconSize), pendingIcons);
 									tempList.Add(folder);
 									++count;
 
@@ -108,9 +113,13 @@ namespace Files.App.Utils.Storage
 					if (intermediateAction is not null &&
 						(hasFlushedFirstBatch
 							? sampler.CheckNow()
-							: tempList.Count > 0 && firstBatchSampler.CheckNow()))
+							: tempList.Count >= FirstBatchSize || (tempList.Count > 0 && firstBatchSampler.CheckNow())))
 					{
+						if (!hasFlushedFirstBatch)
+							sampler.Reset();
+
 						hasFlushedFirstBatch = true;
+						await WhenIconsSetAsync(pendingIcons, cancellationToken);
 						await intermediateAction(tempList);
 
 						// clear the temporary list every time we do an intermediate action
@@ -123,7 +132,39 @@ namespace Files.App.Utils.Storage
 				hFile.Dispose();
 			}
 
+			await WhenIconsSetAsync(pendingIcons, cancellationToken);
+
 			return tempList;
+		}
+
+		// A type's first icon comes from the server; fetching misses while the listing continues keeps them off the enumeration path
+		private static void SetPreloadedIcon(ListedItem item, Task<byte[]?> iconTask, List<Task> pendingIcons)
+		{
+			if (iconTask.IsCompletedSuccessfully)
+				item.PreloadedIconData = iconTask.Result;
+			else
+				pendingIcons.Add(SetWhenFetchedAsync(item, iconTask));
+
+			static async Task SetWhenFetchedAsync(ListedItem item, Task<byte[]?> iconTask)
+				=> item.PreloadedIconData = await iconTask;
+		}
+
+		// Every row in a batch has its icon before the batch is shown, unless the server is too slow to answer or the listing is cancelled;
+		// a late icon still lands on its row, and the row's own icon load follows as usual
+		private static async Task WhenIconsSetAsync(List<Task> pendingIcons, CancellationToken cancellationToken)
+		{
+			if (pendingIcons.Count is 0)
+				return;
+
+			try
+			{
+				await Task.WhenAll(pendingIcons).WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
+			}
+			catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+			{
+			}
+
+			pendingIcons.Clear();
 		}
 
 		private static IEnumerable<ListedItem> EnumAdsForPath(string itemPath, ListedItem main)

@@ -175,7 +175,10 @@ namespace Files.App.Services
 					? entry.Name : Path.GetFileNameWithoutExtension(entry.Name),
 				LastModified = entry.Modified?.LocalDateTime ?? DateTime.MinValue,
 				Pidl = entry.Pidl,
-			}).ToList();
+			})
+			// Windows can keep several shortcuts to the same file; list it once, as the widget shows it, so the lists stay comparable
+			.Distinct()
+			.ToList();
 			var previous = folders ? RecentFolders : RecentFiles;
 			var target = folders ? _RecentFolders : _RecentFiles;
 			lock (target)
@@ -196,7 +199,7 @@ namespace Files.App.Services
 			if (newItems.Count - oldItems.Count is 1)
 			{
 				var differences = newItems.Except(oldItems);
-				if (differences.Take(2).Count() == 1)
+				if (differences.Take(2).Count() == 1 && newItems.Skip(1).SequenceEqual(oldItems))
 					return new(NotifyCollectionChangedAction.Add, newItems.First());
 			}
 			else if (oldItems.Count - newItems.Count is 1)
@@ -207,7 +210,12 @@ namespace Files.App.Services
 					for (int i = 0; i < oldItems.Count; i++)
 					{
 						if (i >= newItems.Count || !newItems[i].Equals(oldItems[i]))
-							return new(NotifyCollectionChangedAction.Remove, oldItems[i], index: i);
+						{
+							if (oldItems.Where((_, j) => j != i).SequenceEqual(newItems))
+								return new(NotifyCollectionChangedAction.Remove, oldItems[i], index: i);
+
+							break;
+						}
 					}
 				}
 			}
@@ -221,7 +229,13 @@ namespace Files.App.Services
 				for (int i = oldItems.Count - 1; i >= 0; i--)
 				{
 					if (!oldItems[i].Equals(newItems[i]))
-						return new(NotifyCollectionChangedAction.Move, oldItems[i], index: 0, oldIndex: i);
+					{
+						// Only a move to the front is reported as a move; any other reorder refreshes the list
+						if (newItems[0].Equals(oldItems[i]) && newItems.Skip(1).SequenceEqual(oldItems.Where((_, j) => j != i)))
+							return new(NotifyCollectionChangedAction.Move, oldItems[i], index: 0, oldIndex: i);
+
+						break;
+					}
 				}
 			}
 

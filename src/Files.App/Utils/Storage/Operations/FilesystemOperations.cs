@@ -6,7 +6,6 @@ using Microsoft.UI.Xaml.Controls;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Windows.Foundation.Metadata;
 using Windows.Storage;
 using Windows.Win32;
 
@@ -171,18 +170,13 @@ namespace Files.App.Utils.Storage
 					var destinationName = destination.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Last();
 					var sourceName = source.Path.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Last();
 
-					ContentDialog dialog = new()
+					ContentDialogResult result = await UIHelpers.TryShowAsync(() => new ContentDialog()
 					{
 						Title = Strings.ErrorDialogThisActionCannotBeDone.GetLocalizedResource(),
 						Content = $"{Strings.ErrorDialogTheDestinationFolder.GetLocalizedResource()} ({destinationName}) {Strings.ErrorDialogIsASubfolder.GetLocalizedResource()} ({sourceName})",
 						//PrimaryButtonText = "Skip".GetLocalizedResource(),
 						CloseButtonText = Strings.Cancel.GetLocalizedResource()
-					};
-
-					if (ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 8))
-						dialog.XamlRoot = MainWindow.Instance.Content.XamlRoot;
-
-					ContentDialogResult result = await dialog.TryShowAsync();
+					});
 
 					if (result == ContentDialogResult.Primary)
 						fsProgress.ReportStatus(FileSystemStatusCode.InProgress | FileSystemStatusCode.Success);
@@ -404,18 +398,13 @@ namespace Files.App.Utils.Storage
 					var destinationName = destination.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Last();
 					var sourceName = source.Path.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Last();
 
-					ContentDialog dialog = new()
+					ContentDialogResult result = await UIHelpers.TryShowAsync(() => new ContentDialog()
 					{
 						Title = Strings.ErrorDialogThisActionCannotBeDone.GetLocalizedResource(),
 						Content = $"{Strings.ErrorDialogTheDestinationFolder.GetLocalizedResource()} ({destinationName}) {Strings.ErrorDialogIsASubfolder.GetLocalizedResource()} ({sourceName})",
 						//PrimaryButtonText = "Skip".GetLocalizedResource(),
 						CloseButtonText = Strings.Cancel.GetLocalizedResource()
-					};
-
-					if (ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 8))
-						dialog.XamlRoot = MainWindow.Instance.Content.XamlRoot;
-
-					ContentDialogResult result = await dialog.TryShowAsync();
+					});
 
 					if (result == ContentDialogResult.Primary)
 						fsProgress.ReportStatus(FileSystemStatusCode.InProgress | FileSystemStatusCode.Success);
@@ -610,7 +599,7 @@ namespace Files.App.Utils.Storage
 			else if (fsResult == FileSystemStatusCode.InUse)
 			{
 				// TODO: Retry
-				await DialogDisplayHelper.ShowDialogAsync(DynamicDialogFactory.GetFor_FileInUseDialog());
+				await DialogDisplayHelper.ShowDialogAsync(() => DynamicDialogFactory.GetFor_FileInUseDialog());
 			}
 
 			if (deleteFromRecycleBin)
@@ -745,7 +734,7 @@ namespace Files.App.Utils.Storage
 				else if (renamed == FileSystemStatusCode.InUse)
 				{
 					// TODO: Retry
-					await DialogDisplayHelper.ShowDialogAsync(DynamicDialogFactory.GetFor_FileInUseDialog());
+					await DialogDisplayHelper.ShowDialogAsync(() => DynamicDialogFactory.GetFor_FileInUseDialog());
 				}
 				else if (renamed == FileSystemStatusCode.NotFound)
 				{
@@ -753,16 +742,14 @@ namespace Files.App.Utils.Storage
 				}
 				else if (renamed == FileSystemStatusCode.AlreadyExists)
 				{
-					var ItemAlreadyExistsDialog = new ContentDialog()
+					ContentDialogResult result = await UIHelpers.TryShowAsync(() => new ContentDialog()
 					{
 						Title = Strings.ItemAlreadyExistsDialogTitle.GetLocalizedResource(),
 						Content = Strings.ItemAlreadyExistsDialogContent.GetLocalizedResource(),
 						PrimaryButtonText = Strings.GenerateNewName.GetLocalizedResource(),
 						SecondaryButtonText = Strings.ItemAlreadyExistsDialogSecondaryButtonText.GetLocalizedResource(),
 						CloseButtonText = Strings.Cancel.GetLocalizedResource()
-					};
-
-					ContentDialogResult result = await ItemAlreadyExistsDialog.TryShowAsync();
+					});
 
 					if (result == ContentDialogResult.Primary)
 					{

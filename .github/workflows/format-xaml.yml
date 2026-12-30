@@ -5,16 +5,20 @@ on:
 
 jobs:
   format-xaml:
-    if: github.event.issue.pull_request && github.event.comment.body == '/format'
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/format' &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: windows-2025-vs2026
     environment: Pull Requests
     permissions:
-      contents: write
+      contents: read
+      pull-requests: write
 
     steps:
       - name: Generate GitHub Apps token
         id: generate
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
@@ -26,28 +30,39 @@ jobs:
 
           "CAN_RUN=1" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Login to gh cli
-        run: |
-          "GH_TOKEN=${{ steps.generate.outputs.token }}" | Out-File -FilePath $env:GITHUB_ENV -Append
-
       - name: Check if PR can be committed to
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if (!(gh pr -R ${{ github.repository }} view ${{ github.event.issue.number }} --json maintainerCanModify -q '.maintainerCanModify' | ConvertFrom-Json))
           { 
-            gh pr comment ${{ github.event.issue.number }} -b "🔒 This PR cannot be committed to. Ensure that Allow edits from maintainers is enabled."
+            gh pr -R ${{ github.repository }} comment ${{ github.event.issue.number }} -b "🔒 This PR cannot be committed to. Ensure that Allow edits from maintainers is enabled."
             "CAN_RUN=0" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
 
           # all steps after this one must have the env.CAN_RUN == 1 condition
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.CAN_RUN == 1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        if: env.CAN_RUN == 1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+
+      # Installed before the PR is checked out, from nuget.org only
+      - name: Install XamlStyler.Console
+        if: env.CAN_RUN == 1
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP 'nuget.config'
+          '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>' | Out-File -FilePath $config -Encoding utf8
+          dotnet tool install --global XamlStyler.Console --version 3.2501.8 --configfile $config
 
       - name: Set git identity
         if: env.CAN_RUN == 1
+        env:
+          GH_TOKEN: ${{ steps.generate.outputs.token }}
         run: |
           $data = gh api graphql -f query='query {
             viewer {
@@ -61,22 +76,22 @@ jobs:
 
       - name: Checkout PR
         if: env.CAN_RUN == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh pr checkout ${{ github.event.issue.number }} -b pr
 
       - name: Check if PR has modified XAML files
         if: env.CAN_RUN == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $baseRef = gh pr view ${{ github.event.issue.number }} --json baseRefName --jq '.baseRefName'
           $changedFiles = (git diff --name-only pr..$baseRef) -split "\n" | Where-Object {$_ -like "*.xaml"}
           if ($changedFiles.Count -eq 0)
           {
-            gh pr comment ${{ github.event.issue.number }} -b "⛔ No XAML files found to format."
+            gh pr -R ${{ github.repository }} comment ${{ github.event.issue.number }} -b "⛔ No XAML files found to format."
             "CAN_RUN=0" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
-
-      - name: Install XamlStyler.Console
-        if: env.CAN_RUN == 1
-        run: dotnet tool install --global XamlStyler.Console
 
       - name: Format XAML files
         if: env.CAN_RUN == 1
@@ -87,12 +102,14 @@ jobs:
 
       - name: Commit formatted files
         if: env.CAN_RUN == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git add --renormalize *.xaml
           git status --porcelain
           if ((git status --porcelain) -eq $null)
           {
-            gh pr comment ${{ github.event.issue.number }} -b "⛔ No XAML files changed."
+            gh pr -R ${{ github.repository }} comment ${{ github.event.issue.number }} -b "⛔ No XAML files changed."
             "CAN_RUN=0" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
           else
@@ -102,6 +119,8 @@ jobs:
 
       - name: Push to PR
         if: env.CAN_RUN == 1
+        env:
+          GH_TOKEN: ${{ steps.generate.outputs.token }}
         run: |
           # this is all to get the right repo and branch to push to 
 
@@ -125,12 +144,12 @@ jobs:
 
           $url = [UriBuilder]($data.Url)
           $url.UserName = 'x-access-token'
-          $url.Password = '${{ steps.generate.outputs.token }}'
-          git push $url.Uri.AbsoluteUri pr:$($data.Branch)
+          $url.Password = $env:GH_TOKEN
+          git push --no-verify $url.Uri.AbsoluteUri pr:$($data.Branch)
 
           if ($LASTEXITCODE -eq 0)
           {
-            gh pr comment ${{ github.event.issue.number }} -b "✅ Successfully formatted XAML files."
+            gh pr -R ${{ github.repository }} comment ${{ github.event.issue.number }} -b "✅ Successfully formatted XAML files."
           }
           else
           {
@@ -140,4 +159,6 @@ jobs:
 
       - name: Comment if failed
         if: failure() && env.CAN_RUN == 0
-        run: gh pr comment ${{ github.event.issue.number }} -b "⚠️ Failed to format XAML files, check [the logs](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}) for more information."
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr -R ${{ github.repository }} comment ${{ github.event.issue.number }} -b "⚠️ Failed to format XAML files, check [the logs](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}) for more information."

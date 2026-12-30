@@ -69,7 +69,7 @@ namespace Files.App.Views.Properties
 			AppThemeModeService.AppThemeModeChanged += AppThemeModeService_AppThemeModeChanged;
 			Window.Closed += Window_Closed;
 
-			AppThemeModeService.ApplyResources();
+			AppThemeModeService.SetAppThemeMode(Window, Window.AppWindow.TitleBar, AppThemeModeService.AppThemeMode, false);
 			UpdatePageLayout(this.Width);
 			PropertiesSidebar.SelectedItem = MainPropertiesViewModel.SelectedNavigationItem;
 			_dragRegionSubscription?.Dispose();
@@ -113,6 +113,9 @@ namespace Files.App.Views.Properties
 			Window.Closed -= Window_Closed;
 			_dragRegionSubscription?.Dispose();
 			_dragRegionSubscription = null;
+
+			// Closing the window doesn't navigate away from the current page
+			(MainContentFrame.Content as BasePropertiesPage)?.Dispose();
 
 			if (MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource is not null &&
 				!MainPropertiesViewModel.ChangedPropertiesCancellationTokenSource.IsCancellationRequested)

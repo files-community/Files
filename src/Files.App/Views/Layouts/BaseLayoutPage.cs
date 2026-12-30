@@ -118,6 +118,7 @@ namespace Files.App.Views.Layouts
 		public IShellPage? ParentShellPageInstance { get; private set; }
 
 		public bool IsRenamingItem { get; set; }
+		public bool IsRenameRestartPending { get; protected set; }
 		public bool LockPreviewPaneContent { get; set; }
 
 		protected static TimeSpan RenameDoubleClickGuardDuration
@@ -812,7 +813,7 @@ namespace Files.App.Views.Layouts
 
 			var commonTags = selected
 				.Select(x => (IEnumerable<string>)(x?.FileTags ?? []))
-				.Aggregate((a, b) => a.Intersect(b))
+				.Aggregate((a, b) => a.Intersect(b).ToArray())
 				.ToHashSet();
 
 			var tagPathData = (string)Application.Current.Resources["App.Theme.PathIcon.FilledTag"];
@@ -833,14 +834,11 @@ namespace Files.App.Views.Layouts
 				toggle.Click += async (s, _) =>
 				{
 					var toggled = (ToggleMenuFlyoutItem)s;
-					var tv = (TagViewModel)toggled.Tag;
-					foreach (var it in selected.Where(i => i is not null))
-					{
-						var existing = it.FileTags ?? [];
-						it.FileTags = toggled.IsChecked
-							? (existing.Contains(tv.Uid) ? existing : [.. existing, tv.Uid])
-							: existing.Where(u => u != tv.Uid).ToArray();
-					}
+					var uid = ((TagViewModel)toggled.Tag).Uid;
+					var isChecked = toggled.IsChecked;
+					await FileTagsHelper.ChangeTagsAsync(selected, existing => isChecked
+						? (existing.Contains(uid) ? existing : [.. existing, uid])
+						: existing.Where(u => u != uid).ToArray());
 					if (ParentShellPageInstance is { } parentShellPage)
 						await parentShellPage.GetRequiredShellViewModel().RefreshTagGroups();
 				};
@@ -902,9 +900,10 @@ namespace Files.App.Views.Layouts
 					if (!UIHelpers.IsTextInputFocused(XamlRoot))
 						ItemManipulationModel.FocusSelectedItems();
 				}
+				// In Columns, only the column the navigation opened takes the focus, so the other columns don't move it as they load
 				else if (navigationArguments is not null &&
 					ParentShellPageInstance is { } parentShellPage &&
-					parentShellPage.InstanceViewModel.FolderSettings.LayoutMode is not FolderLayoutModes.ColumnView)
+					(parentShellPage.InstanceViewModel.FolderSettings.LayoutMode is not FolderLayoutModes.ColumnView || navigationArguments.FocusOnNavigation))
 				{
 					if (!UIHelpers.IsTextInputFocused(XamlRoot))
 						parentShellPage.PaneHolder?.FocusActivePane();
@@ -1400,30 +1399,36 @@ namespace Files.App.Views.Layouts
 			scrollSettleTimer.Start();
 		}
 
+		private static class RowInputHandlers
+		{
+			// Marks containers whose input handlers are attached, on the row itself so it survives wrapper recreation
+			public static readonly DependencyProperty AreAttachedProperty =
+				DependencyProperty.RegisterAttached("AreAttached", typeof(bool), typeof(RowInputHandlers), new PropertyMetadata(false));
+		}
+
 		private void RefreshContainer(SelectorItem container, bool inRecycleQueue)
 		{
 			container.Loaded -= FileListItem_Loaded;
-			container.PointerPressed -= FileListItem_PointerPressed;
-			container.PointerEntered -= FileListItem_PointerEntered;
-			container.PointerExited -= FileListItem_PointerExited;
-			container.Tapped -= FileListItem_Tapped;
-			container.DoubleTapped -= FileListItem_DoubleTapped;
-			container.RightTapped -= FileListItem_RightTapped;
 
 			if (inRecycleQueue)
 			{
 				UninitializeDrag(container);
+				return;
 			}
-			else
-			{
-				container.Loaded += FileListItem_Loaded;
-				container.PointerPressed += FileListItem_PointerPressed;
-				container.PointerEntered += FileListItem_PointerEntered;
-				container.PointerExited += FileListItem_PointerExited;
-				container.Tapped += FileListItem_Tapped;
-				container.DoubleTapped += FileListItem_DoubleTapped;
-				container.RightTapped += FileListItem_RightTapped;
-			}
+
+			container.Loaded += FileListItem_Loaded;
+
+			// Recycled containers are out of view and get no input, so these stay attached for the container's lifetime
+			if ((bool)container.GetValue(RowInputHandlers.AreAttachedProperty))
+				return;
+
+			container.SetValue(RowInputHandlers.AreAttachedProperty, true);
+			container.PointerPressed += FileListItem_PointerPressed;
+			container.PointerEntered += FileListItem_PointerEntered;
+			container.PointerExited += FileListItem_PointerExited;
+			container.Tapped += FileListItem_Tapped;
+			container.DoubleTapped += FileListItem_DoubleTapped;
+			container.RightTapped += FileListItem_RightTapped;
 		}
 
 		private void RefreshItem(SelectorItem container, object item, bool inRecycleQueue, ContainerContentChangingEventArgs args)

@@ -91,7 +91,12 @@ namespace Files.App.Utils.Storage.Operations
 										}
 										else
 										{
-											ComputeFileSize(itemPath);
+											// Files that are still being written can be listed as empty
+											var size = findData.GetSize();
+											if (size > 0)
+												AddFile(itemPath, size);
+											else
+												ComputeFileSize(itemPath);
 										}
 
 										if (token.IsCancellationRequested)
@@ -124,13 +129,19 @@ namespace Files.App.Utils.Storage.Operations
 				0,
 				null);
 
-			if (!hFile.IsInvalid && PInvoke.GetFileSizeEx(hFile, out size) && _computedFiles.TryAdd(path, size))
-			{
-				Interlocked.Add(ref _size, size);
-				ItemsCountChanged?.Invoke(ItemsCount);
-			}
+			if (!hFile.IsInvalid && PInvoke.GetFileSizeEx(hFile, out size))
+				AddFile(path, size);
 
 			return size;
+		}
+
+		private void AddFile(string path, long size)
+		{
+			if (!_computedFiles.TryAdd(path, size))
+				return;
+
+			Interlocked.Add(ref _size, size);
+			ItemsCountChanged?.Invoke(ItemsCount);
 		}
 
 		public void ForceComputeFileSize(string path)

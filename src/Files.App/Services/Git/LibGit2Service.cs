@@ -121,7 +121,11 @@ internal sealed partial class LibGit2Service // : IVersionControl
 					.GroupBy(b => b.IsRemote)
 					.SelectMany(g => g.Take(MAX_NUMBER_OF_BRANCHES))
 					.OrderByDescending(b => b.IsCurrentRepositoryHead)
-					.Select(b => new BranchItem(b.FriendlyName, b.IsCurrentRepositoryHead, b.IsRemote, TryGetTrackingDetails(b)?.AheadBy ?? 0, TryGetTrackingDetails(b)?.BehindBy ?? 0))
+					.Select(b =>
+					{
+						var trackingDetails = TryGetTrackingDetails(b);
+						return new BranchItem(b.FriendlyName, b.IsCurrentRepositoryHead, b.IsRemote, trackingDetails?.AheadBy ?? 0, trackingDetails?.BehindBy ?? 0);
+					})
 					.ToArray();
 			}
 			catch (Exception)
@@ -223,11 +227,11 @@ internal sealed partial class LibGit2Service // : IVersionControl
 					IsExecutingGitAction = false;
 					return false;
 				case GitCheckoutOptions.AbortMerge:
-					repository.Reset(ResetMode.Hard);
+					await Task.Run(() => repository.Reset(ResetMode.Hard));
 					break;
 			}
 		}
-		else if (repository.RetrieveStatus().IsDirty)
+		else if (await Task.Run(() => repository.RetrieveStatus().IsDirty))
 		{
 			var dialog = DynamicDialogFactory.GetFor_GitCheckoutConflicts(checkoutBranch.FriendlyName, repository.Head.FriendlyName);
 			await dialog.ShowAsync();
@@ -253,7 +257,7 @@ internal sealed partial class LibGit2Service // : IVersionControl
 						return false;
 					}
 
-					repository.Stashes.Add(signature);
+					await Task.Run(() => repository.Stashes.Add(signature));
 
 					isBringingChanges = resolveConflictOption is GitCheckoutOptions.BringChanges;
 					break;
@@ -440,11 +444,13 @@ internal sealed partial class LibGit2Service // : IVersionControl
 					if (signature is not null && !string.IsNullOrWhiteSpace(token))
 					{
 						fetchOptions.CredentialsProvider = (url, user, cred)
-							=> new UsernamePasswordCredentials
-							{
-								Username = signature.Name,
-								Password = token
-							};
+							=> IsGitHubUrl(url)
+								? new UsernamePasswordCredentials
+								{
+									Username = signature.Name,
+									Password = token
+								}
+								: null;
 					}
 
 					try
@@ -498,6 +504,13 @@ internal sealed partial class LibGit2Service // : IVersionControl
 			}
 		}
 	}
+
+	// Only GitHub remotes use the saved GitHub sign-in
+	internal static bool IsGitHubUrl(string? url)
+		=> Uri.TryCreate(url, UriKind.Absolute, out var uri)
+			&& uri.Scheme == Uri.UriSchemeHttps
+			&& uri.IsDefaultPort
+			&& uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase);
 
 	private static bool IsRepoValid(string path)
 	{

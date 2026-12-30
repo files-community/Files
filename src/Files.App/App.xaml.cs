@@ -89,6 +89,9 @@ namespace Files.App
 				var appActivationArguments = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
 				var isStartupTask = appActivationArguments.Data is Windows.ApplicationModel.Activation.IStartupTaskActivatedEventArgs;
 
+				// The folder a protocol launch opens is resolved while the window and main page initialize
+				MainWindow.PreResolveActivationFolder(appActivationArguments.Data);
+
 				// Build the DI container off-thread while the window initializes
 				var appModel = AppModel;
 				var servicesTask = Task.Run(() =>
@@ -130,11 +133,12 @@ namespace Files.App
 				var serviceProvider = await servicesTask;
 
 				var userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
-				var serverInitialization = SafetyExtensions.IgnoreExceptions(async () =>
+				// The server call blocks its calling thread, so it's made off the UI thread to keep the first frame from waiting on it
+				var serverInitialization = SafetyExtensions.IgnoreExceptions(() => Task.Run(async () =>
 				{
 					await ServerSession;
 					await Server.AppService.InitializeAsync();
-				}, Logger);
+				}), Logger);
 				if (isStartupTask && userSettingsService.GeneralSettingsService.CloseToBackground)
 				{
 					await serverInitialization;

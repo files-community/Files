@@ -12,7 +12,6 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Windows.Foundation;
 using Windows.Storage;
@@ -77,6 +76,9 @@ namespace Files.App.ViewModels
 
 		// Number of folders in FilesAndFolders
 		public int FoldersCount { get; private set; }
+
+		// Number of items in the folder, including the ones hidden by the filter
+		public int TotalItemsCount { get; private set; }
 
 		private readonly LayoutPreferencesManager folderSettings;
 
@@ -191,6 +193,10 @@ namespace Files.App.ViewModels
 		private CancellationTokenSource? filterDebounceCS;
 		private CancellationTokenSource? networkAvailabilityCTS;
 		private bool isDisposed;
+
+		private DateTimeOffset? lastDateDisplayUpdate;
+		private int dateFormatChanges;
+		private int lastDateDisplayFormatChanges;
 
 		public event EventHandler? FocusFilterHeader;
 
@@ -404,6 +410,7 @@ namespace Files.App.ViewModels
 			// The previous listing stays visible through navigation, so drop it before showing the indicator
 			FilesAndFolders.Clear();
 			FoldersCount = 0;
+			TotalItemsCount = 0;
 			IsLocationUnavailable = true;
 		}
 
@@ -950,6 +957,10 @@ namespace Files.App.ViewModels
 		{
 			switch (e.SettingName)
 			{
+				case nameof(UserSettingsService.GeneralSettingsService.DateTimeFormat):
+					// Labels formatted from now on use the new format, so the next date refresh checks every label
+					Interlocked.Increment(ref dateFormatChanges);
+					break;
 				case nameof(UserSettingsService.FoldersSettingsService.ShowFileExtensions):
 				case nameof(UserSettingsService.FoldersSettingsService.ShowThumbnails):
 				case nameof(UserSettingsService.FoldersSettingsService.ShowHiddenItems):
@@ -1019,6 +1030,7 @@ namespace Files.App.ViewModels
 			filesAndFolders.Clear();
 			FilesAndFolders.Clear();
 			FoldersCount = 0;
+			TotalItemsCount = 0;
 			CancelSearch();
 		}
 
@@ -1219,6 +1231,7 @@ namespace Files.App.ViewModels
 						: await Task.Run(() => filesAndFoldersLocal.Where(x => MatchesFilter(x, filter)).ToList(), addFilesCTS.Token);
 
 					var displayedFoldersCount = displayedFilesAndFolders.Count(x => x.PrimaryItemAttribute == StorageItemTypes.Folder && !x.IsArchive);
+					var totalItemsCount = filesAndFoldersLocal.Count(x => !x.IsAlternateStream);
 
 					await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 					{
@@ -1230,6 +1243,7 @@ namespace Files.App.ViewModels
 							pendingSearchResults.Clear();
 
 							FoldersCount = displayedFoldersCount;
+							TotalItemsCount = totalItemsCount;
 
 							if (folderSettings.DirectoryGroupOption != GroupOption.None || !TryApplyAddedAndRemovedItems(displayedFilesAndFolders))
 							{
@@ -1539,12 +1553,19 @@ namespace Files.App.ViewModels
 			FilesAndFolders.GetExtendedGroupHeaderInfo = groupInfoSelector.Item2;
 		}
 
-		private bool isLoadingItems = false;
+		/// <summary>
+		/// How far the item load of the current folder or search has gone.
+		/// </summary>
+		public ItemLoadState LoadState { get; private set; }
+
+		// Identifies the latest folder load or search, so one that was replaced doesn't mark the next one as completed
+		private int itemLoadId;
+
+		/// <summary>
+		/// Whether the items are being enumerated.
+		/// </summary>
 		public bool IsLoadingItems
-		{
-			get => isLoadingItems;
-			set => isLoadingItems = value;
-		}
+			=> LoadState is ItemLoadState.Enumerating;
 
 		private int displayNameReorderRequested;
 		private int displayNameReorderRunning;
@@ -1559,7 +1580,7 @@ namespace Files.App.ViewModels
 				{
 					while (Interlocked.Exchange(ref displayNameReorderRequested, 0) == 1)
 					{
-						if (folderSettings.DirectorySortOption != SortOption.Name || isLoadingItems)
+						if (folderSettings.DirectorySortOption != SortOption.Name || IsLoadingItems)
 							continue;
 
 						try
@@ -1663,7 +1684,9 @@ namespace Files.App.ViewModels
 							IconOptions.ReturnThumbnailOnly | IconOptions.ReturnOnlyIfCached);
 
 					cancellationToken.ThrowIfCancellationRequested();
-					loadNonCachedThumbnail = true;
+
+					// A full-size cached image thumbnail is what the non-cached request returns; other types, such as videos, can be cached at lower quality
+					loadNonCachedThumbnail = result is null || !FileExtensionHelpers.IsImageFile(item.FileExtension) || !FileThumbnailHelper.IsFullSize(result, thumbnailSize);
 				}
 
 				// Skip the per-item icon fetch when the preloaded per-extension icon cannot differ from the final icon
@@ -1928,6 +1951,7 @@ namespace Files.App.ViewModels
 							var syncStatus = CloudDriveSyncStatus.Unknown;
 							ulong? fileFRN = null;
 							string[] fileTag = [];
+							var fileTagsBefore = item.FileTags;
 							string imageDimensions = string.Empty, fileVersion = string.Empty, mediaDuration = string.Empty;
 							string? folderRelativeId = null;
 							await Task.Run(async () =>
@@ -1970,7 +1994,9 @@ namespace Files.App.ViewModels
 									item.FolderRelativeId = folderRelativeId;
 									item.SyncStatusUI = syncStatusUI;
 									item.FileFRN = fileFRN;
-									item.FileTags = fileTag;
+									// Skip tags changed while this load read them, as they are newer
+									if (ReferenceEquals(item.FileTags, fileTagsBefore))
+										item.FileTags = fileTag;
 									item.IsElevationRequired = isElevationRequired;
 									item.ImageDimensions = imageDimensions;
 									item.FileVersion = fileVersion;
@@ -2036,6 +2062,7 @@ namespace Files.App.ViewModels
 								var syncStatus = CloudDriveSyncStatus.Unknown;
 								ulong? fileFRN = null;
 								string[] fileTag = [];
+								var fileTagsBefore = item.FileTags;
 								FilesystemResult<IDictionary<string, object>>? extraProperties = null;
 								(ulong Capacity, ulong FreeSpace)? driveSpace = null;
 								await Task.Run(async () =>
@@ -2076,7 +2103,9 @@ namespace Files.App.ViewModels
 									item.FolderRelativeId = folderRelativeId;
 									item.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(syncStatus);
 									item.FileFRN = fileFRN;
-									item.FileTags = fileTag;
+									// Skip tags changed while this load read them, as they are newer
+									if (ReferenceEquals(item.FileTags, fileTagsBefore))
+										item.FileTags = fileTag;
 
 									if (extraProperties is not null)
 									{
@@ -2121,6 +2150,7 @@ namespace Files.App.ViewModels
 						token.ThrowIfCancellationRequested();
 						await FilesystemTasks.Wrap(async () =>
 						{
+							var fileTagsBefore = item.FileTags;
 							var fileTag = await Task.Run(() => FileTagsHelper.ReadFileTag(item.GetRequiredPath()));
 
 							await dispatcherQueue.EnqueueOrInvokeAsync(() =>
@@ -2128,7 +2158,9 @@ namespace Files.App.ViewModels
 								// Reset cloud sync status icon
 								item.SyncStatusUI = new CloudDriveSyncStatusUI();
 
-								item.FileTags = fileTag;
+								// Skip tags changed while this load read them, as they are newer
+								if (ReferenceEquals(item.FileTags, fileTagsBefore))
+									item.FileTags = fileTag;
 							},
 							Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 
@@ -2477,6 +2509,13 @@ namespace Files.App.ViewModels
 			HasNoWatcher = false;
 			IsLocationUnavailable = false;
 			StopWatchingForLocationRestoration();
+
+			var loadId = ++itemLoadId;
+
+			// A previous load that is still enumerating keeps its state, so that CancelLoadAndClearFiles cancels it
+			if (LoadState is ItemLoadState.Completed)
+				LoadState = ItemLoadState.None;
+
 			ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Starting });
 
 			CancelLoadAndClearFiles();
@@ -2484,12 +2523,16 @@ namespace Files.App.ViewModels
 			if (string.IsNullOrEmpty(path))
 				return;
 
+			// Drop the instances that are still waiting, so the folder opened last is the one that is loaded
+			semaphoreCTS.Cancel();
+			var currentSemaphoreCTS = semaphoreCTS = new CancellationTokenSource();
+
 			try
 			{
 				// Only one instance at a time should access this function
 				// Wait here until the previous one has ended
 				// If we're waiting and a new update request comes through simply drop this instance
-				await enumFolderSemaphore.WaitAsync(semaphoreCTS.Token);
+				await enumFolderSemaphore.WaitAsync(currentSemaphoreCTS.Token);
 			}
 			catch (OperationCanceledException)
 			{
@@ -2498,11 +2541,15 @@ namespace Files.App.ViewModels
 
 			try
 			{
+				// Another folder was opened right after the wait ended
+				if (currentSemaphoreCTS.IsCancellationRequested)
+					return;
+
 				// Drop all the other waiting instances
 				semaphoreCTS.Cancel();
 				semaphoreCTS = new CancellationTokenSource();
 
-				IsLoadingItems = true;
+				LoadState = ItemLoadState.Enumerating;
 
 				filesAndFolders.Clear();
 				desktopIniUpdateTask = null;
@@ -2524,7 +2571,10 @@ namespace Files.App.ViewModels
 				}
 
 				ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete, PreviousDirectory = previousDir, Path = path });
-				IsLoadingItems = false;
+				if (itemLoadId == loadId)
+					LoadState = ItemLoadState.Completed;
+				else
+					EndEnumeration();
 
 				if (Interlocked.Exchange(ref desktopIniUpdateTask, null) is Task task)
 					await task;
@@ -2551,14 +2601,24 @@ namespace Files.App.ViewModels
 
 			var isRecycleBin = path.StartsWith(Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.Ordinal);
 			var cancellationToken = addFilesCTS.Token;
-			var enumerated = await EnumerateItemsFromStandardFolderAsync(path, cancellationToken, library);
+			int enumerated;
+
+			try
+			{
+				enumerated = await EnumerateItemsFromStandardFolderAsync(path, cancellationToken, library);
+			}
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+			{
+				// The next folder waits for this one, and phones, servers or cloud providers can take seconds to answer
+				enumerated = -1;
+			}
 
 			// A cancelled load must not start watching the folder that was left
 			if (cancellationToken.IsCancellationRequested)
 				enumerated = -1;
 
 			// Hide progressbar after enumeration
-			IsLoadingItems = false;
+			EndEnumeration();
 
 			switch (enumerated)
 			{
@@ -2604,12 +2664,19 @@ namespace Files.App.ViewModels
 			if (IsLoadingCancelled)
 			{
 				IsLoadingCancelled = false;
-				IsLoadingItems = false;
+				EndEnumeration();
 				return;
 			}
 
 			stopwatch.Stop();
 			Debug.WriteLine($"Loading of items in {path} completed in {stopwatch.ElapsedMilliseconds} milliseconds.\n");
+		}
+
+		// A load that completed meanwhile keeps its state
+		private void EndEnumeration()
+		{
+			if (LoadState is ItemLoadState.Enumerating)
+				LoadState = ItemLoadState.None;
 		}
 
 		public void CloseWatcher()
@@ -2761,7 +2828,7 @@ namespace Files.App.ViewModels
 				// The handle from the open above is unused on the storage-folder path.
 				hFile?.Dispose();
 
-				var basicProps = await rootFolder?.GetBasicPropertiesAsync();
+				var basicProps = await rootFolder!.GetBasicPropertiesAsync().AsCancelableTask(cancellationToken);
 				var currentFolder = library ?? new ListedItem(rootFolder?.FolderRelativeId ?? string.Empty)
 				{
 					PrimaryItemAttribute = StorageItemTypes.Folder,
@@ -2848,7 +2915,7 @@ namespace Files.App.ViewModels
 				else
 				{
 					// Resolved while the folder is listed
-					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path));
+					var storageFolderTask = FilesystemTasks.Wrap(() => StorageFileExtensions.DangerousGetFolderWithPathFromPathAsync(path, cancellationToken: cancellationToken));
 
 					var folderSizesToken = folderSizesCTS.Token;
 					await Task.Run(async () =>
@@ -2863,6 +2930,10 @@ namespace Files.App.ViewModels
 
 							await ApplyFilesAndFoldersChangesAsync();
 						});
+
+						// The list now belongs to the folder that was opened next
+						if (cancellationToken.IsCancellationRequested)
+							return;
 
 						filesAndFolders.AddRange(fileList);
 
@@ -2885,7 +2956,7 @@ namespace Files.App.ViewModels
 
 						if (!string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase))
 						{
-							enumeratedCloudSyncStatus = await CheckCloudDriveSyncStatusAsync(rootFolder);
+							enumeratedCloudSyncStatus = await CheckCloudDriveSyncStatusAsync(rootFolder, cancellationToken);
 							currentFolder.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(enumeratedCloudSyncStatus.Value);
 						}
 					}
@@ -2934,6 +3005,9 @@ namespace Files.App.ViewModels
 							await ApplyFilesAndFoldersChangesAsync();
 						},
 						folderSizesToken: folderSizesToken);
+
+					if (cancellationToken.IsCancellationRequested)
+						return;
 
 					filesAndFolders.AddRange(finalList);
 
@@ -3041,12 +3115,12 @@ namespace Files.App.ViewModels
 				FolderBackgroundImageHorizontalAlignment = HorizontalAlignment.Center;
 		}
 
-		public async Task<CloudDriveSyncStatus> CheckCloudDriveSyncStatusAsync(IStorageItem? item)
+		public async Task<CloudDriveSyncStatus> CheckCloudDriveSyncStatusAsync(IStorageItem? item, CancellationToken cancellationToken = default)
 		{
 			int? syncStatus = null;
 			if (item is BaseStorageFile file && file.Properties is not null)
 			{
-				var extraProperties = await FilesystemTasks.Wrap(() => file.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus"]).AsTask());
+				var extraProperties = await FilesystemTasks.Wrap(() => file.Properties.RetrievePropertiesAsync((string[])["System.FilePlaceholderStatus"]).AsTask(cancellationToken));
 				if (extraProperties)
 				{
 					var properties = extraProperties.Result
@@ -3056,7 +3130,7 @@ namespace Files.App.ViewModels
 			}
 			else if (item is BaseStorageFolder folder && folder.Properties is not null)
 			{
-				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderSyncStatusProperties).AsTask());
+				var extraProperties = await FilesystemTasks.Wrap(() => folder.Properties.RetrievePropertiesAsync(FolderSyncStatusProperties).AsTask(cancellationToken));
 				if (extraProperties)
 				{
 					var properties = extraProperties.Result
@@ -3219,122 +3293,60 @@ namespace Files.App.ViewModels
 
 			aProcessQueueAction ??= Task.Run(() => ProcessOperationQueueAsync(watcherCTS.Token, hasSyncStatus));
 
-			var aWatcherAction = Windows.System.Threading.ThreadPool.RunAsync((x) =>
+			var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
+
+			if (hasSyncStatus)
+				notifyFilters |= FILE_NOTIFY_CHANGE_ATTRIBUTES;
+
+			if (UserSettingsService.FoldersSettingsService.AreAlternateStreamsVisible)
+				notifyFilters |= FILE_NOTIFY_CHANGE_STREAM_NAME | FILE_NOTIFY_CHANGE_STREAM_SIZE | FILE_NOTIFY_CHANGE_STREAM_WRITE;
+
+			var reader = new DirectoryChangesReader(hWatchDir, false, (uint)notifyFilters, changes =>
 			{
-				var buff = new byte[4096];
-				var rand = Guid.NewGuid();
-				var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
-
-				if (hasSyncStatus)
-					notifyFilters |= FILE_NOTIFY_CHANGE_ATTRIBUTES;
-
-				if (UserSettingsService.FoldersSettingsService.AreAlternateStreamsVisible)
-					notifyFilters |= FILE_NOTIFY_CHANGE_STREAM_NAME | FILE_NOTIFY_CHANGE_STREAM_SIZE | FILE_NOTIFY_CHANGE_STREAM_WRITE;
-
-				var overlapped = new NativeOverlapped();
-				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
-				overlapped.EventHandle = eventHandle.DangerousGetHandle();
-				const uint INFINITE = 0xFFFFFFFF;
-				var isFirstRead = true;
-
-				while (x.Status != AsyncStatus.Canceled)
+				// Nothing is returned when more changes occurred than the buffer can hold
+				if (changes.IsEmpty)
 				{
-					unsafe
-					{
-						fixed (byte* pBuff = buff)
-						{
-							ref var notifyInformation = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[0]);
-							if (x.Status != AsyncStatus.Canceled)
-							{
-								PInvoke.ReadDirectoryChanges(
-									new Windows.Win32.Foundation.HANDLE(hWatchDir),
-									pBuff,
-									4096,
-									false,
-									(Windows.Win32.Storage.FileSystem.FILE_NOTIFY_CHANGE)notifyFilters,
-									null,
-									&overlapped,
-									null);
-							}
-							else
-							{
-								break;
-							}
-
-							// Changes made while the folder was loading raised no notification
-							if (isFirstRead)
-								QueueLostChanges(path);
-							isFirstRead = false;
-
-							Debug.WriteLine("waiting: {0}", rand);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							var rc = WaitForSingleObjectEx(overlapped.EventHandle, INFINITE, true);
-							Debug.WriteLine("wait done: {0}", rand);
-
-							uint offset = 0;
-							ref var notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							// Nothing is returned when more changes occurred than the buffer can hold
-							if (overlapped.InternalHigh == IntPtr.Zero)
-							{
-								QueueLostChanges(path);
-								continue;
-							}
-
-							do
-							{
-								notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-								string? FileName = null;
-								unsafe
-								{
-									fixed (char* name = notifyInfo.FileName)
-									{
-										FileName = Path.Combine(path, new string(name, 0, (int)notifyInfo.FileNameLength / 2));
-									}
-								}
-
-								uint action = notifyInfo.Action;
-
-								Debug.WriteLine("action: {0}", action);
-
-								operationQueue.Enqueue((action, FileName));
-
-								offset += notifyInfo.NextEntryOffset;
-							}
-							while (notifyInfo.NextEntryOffset != 0 && x.Status != AsyncStatus.Canceled);
-
-							operationEvent.Set();
-
-							//ResetEvent(overlapped.hEvent);
-							Debug.WriteLine("Task running...");
-						}
-					}
+					QueueLostChanges(path);
+					return;
 				}
 
-				operationQueue.Clear();
+				foreach (var (action, name) in ReadChanges(changes))
+					operationQueue.Enqueue((action, Path.Combine(path, name)));
 
-				Debug.WriteLine("aWatcherAction done: {0}", rand);
+				operationEvent.Set();
 			});
 
 			watcherCTS.Token.Register(() =>
 			{
-				if (aWatcherAction is not null)
-				{
-					aWatcherAction?.Cancel();
-
-					// Prevent duplicate execution of this block
-					aWatcherAction = null;
-
-					Debug.WriteLine("watcher canceled");
-				}
-
-				CancelIoEx(hWatchDir, IntPtr.Zero);
-				CloseHandle(hWatchDir);
+				reader.Stop();
+				operationQueue.Clear();
 			});
+
+			reader.Start();
+
+			// Changes made while the folder was loading raised no notification
+			QueueLostChanges(path);
+		}
+
+		// Reads the action and the relative name of each change record
+		private static List<(uint Action, string Name)> ReadChanges(ReadOnlySpan<byte> changes)
+		{
+			var result = new List<(uint, string)>();
+			var offset = 0;
+			while (true)
+			{
+				// FILE_NOTIFY_INFORMATION: NextEntryOffset, Action and FileNameLength, then the name
+				var record = changes[offset..];
+				var nextEntryOffset = MemoryMarshal.Read<uint>(record);
+				var action = MemoryMarshal.Read<uint>(record[4..]);
+				var nameLength = MemoryMarshal.Read<uint>(record[8..]);
+				result.Add((action, new string(MemoryMarshal.Cast<byte, char>(record.Slice(12, (int)nameLength)))));
+
+				if (nextEntryOffset == 0)
+					return result;
+
+				offset += (int)nextEntryOffset;
+			}
 		}
 
 		// Not a system action, queued by the watcher for the changes it had no notification for
@@ -3372,14 +3384,28 @@ namespace Files.App.ViewModels
 			var loadedNames = loadedPaths.Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
 			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
 
-			// The items of a folder that was deleted are all gone
+			// A folder deleted before or during the listing has no items
 			var directory = new DirectoryInfo(path);
-			var currentNames = directory.Exists
-				? directory.EnumerateFileSystemInfos()
-					.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
-					.Select(x => x.Name)
-					.ToHashSet(StringComparer.Ordinal)
-				: new HashSet<string>(StringComparer.Ordinal);
+			HashSet<string> currentNames;
+			try
+			{
+				currentNames = directory.Exists
+					? directory.EnumerateFileSystemInfos()
+						.Where(x => showHiddenItems || !x.Attributes.HasFlag(FileAttributes.Hidden))
+						.Select(x => x.Name)
+						.ToHashSet(StringComparer.Ordinal)
+					: new HashSet<string>(StringComparer.Ordinal);
+			}
+			catch (Exception ex) when (ex is DirectoryNotFoundException || (ex is UnauthorizedAccessException && !Directory.Exists(path)))
+			{
+				// A folder pending deletion fails the listing with ERROR_ACCESS_DENIED
+				currentNames = new HashSet<string>(StringComparer.Ordinal);
+			}
+			catch (UnauthorizedAccessException)
+			{
+				// Nothing can be known about a folder that denies listing, so the list is kept
+				return ([], []);
+			}
 
 			// Names are compared with their case so that a change of case is seen as a rename
 			var currentNamesIgnoringCase = currentNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -3413,80 +3439,36 @@ namespace Files.App.ViewModels
 
 			gitProcessQueueAction ??= Task.Run(() => ProcessGitChangesQueueAsync(watcherCTS.Token));
 
-			var gitWatcherAction = Windows.System.Threading.ThreadPool.RunAsync((x) =>
+			var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_CREATION;
+
+			var reader = new DirectoryChangesReader(hWatchDir, true, (uint)notifyFilters, changes =>
 			{
-				var buff = new byte[4096];
-				var rand = Guid.NewGuid();
-				var notifyFilters = FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_CREATION;
+				// The repository is checked again when more changes occurred than the buffer can hold
+				if (changes.IsEmpty)
+					gitChangesQueue.Enqueue(FILE_ACTION_LOST_CHANGES);
+				else
+					foreach (var (action, _) in ReadChanges(changes))
+						gitChangesQueue.Enqueue(action);
 
-				var overlapped = new NativeOverlapped();
-				using var eventHandle = PInvoke.CreateEvent(null, false, false, null);
-				overlapped.EventHandle = eventHandle.DangerousGetHandle();
-				const uint INFINITE = 0xFFFFFFFF;
-
-				while (x.Status != AsyncStatus.Canceled)
-				{
-					unsafe
-					{
-						fixed (byte* pBuff = buff)
-						{
-							ref var notifyInformation = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[0]);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							PInvoke.ReadDirectoryChanges(
-								new Windows.Win32.Foundation.HANDLE(hWatchDir),
-								pBuff,
-								4096,
-								true,
-								(Windows.Win32.Storage.FileSystem.FILE_NOTIFY_CHANGE)notifyFilters,
-								null,
-								&overlapped,
-								null);
-
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							var rc = WaitForSingleObjectEx(overlapped.EventHandle, INFINITE, true);
-
-							uint offset = 0;
-							ref var notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-							if (x.Status == AsyncStatus.Canceled)
-								break;
-
-							do
-							{
-								notifyInfo = ref Unsafe.As<byte, FILE_NOTIFY_INFORMATION>(ref buff[offset]);
-
-								uint action = notifyInfo.Action;
-
-								gitChangesQueue.Enqueue(action);
-
-								offset += notifyInfo.NextEntryOffset;
-							}
-							while (notifyInfo.NextEntryOffset != 0 && x.Status != AsyncStatus.Canceled);
-
-							gitChangedEvent.Set();
-						}
-					}
-				}
-
-				gitChangesQueue.Clear();
+				gitChangedEvent.Set();
 			});
 
 			watcherCTS.Token.Register(() =>
 			{
-				if (gitWatcherAction is not null)
-				{
-					gitWatcherAction?.Cancel();
-
-					// Prevent duplicate execution of this block
-					gitWatcherAction = null;
-				}
-
-				CancelIoEx(hWatchDir, IntPtr.Zero);
-				CloseHandle(hWatchDir);
+				reader.Stop();
+				gitChangesQueue.Clear();
 			});
+
+			reader.Start();
+		}
+
+		private static async Task<bool> WaitForEventAsync(AsyncManualResetEvent resetEvent, int millisecondsTimeout, CancellationToken cancellationToken)
+		{
+			if (millisecondsTimeout != Timeout.Infinite)
+				return await resetEvent.WaitAsync(millisecondsTimeout, cancellationToken);
+
+			await resetEvent.WaitAsync(cancellationToken);
+			return true;
 		}
 
 		private async Task ProcessGitChangesQueueAsync(CancellationToken cancellationToken)
@@ -3499,7 +3481,8 @@ namespace Files.App.ViewModels
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
-					if (await gitChangedEvent.WaitAsync(DELAY, cancellationToken))
+					// Only a pending report needs a wake-up, so an unchanged repository costs no timer
+					if (await WaitForEventAsync(gitChangedEvent, changes != 0 ? DELAY : Timeout.Infinite, cancellationToken))
 					{
 						gitChangedEvent.Reset();
 						while (gitChangesQueue.TryDequeue(out var _))
@@ -3578,7 +3561,8 @@ namespace Files.App.ViewModels
 			{
 				while (!cancellationToken.IsCancellationRequested)
 				{
-					if (await operationEvent.WaitAsync(200, cancellationToken))
+					// Only pending edits or updates need a wake-up, so an unchanged folder costs no timer
+					if (await WaitForEventAsync(operationEvent, anyEdits || updateQueue.Count > 0 ? 200 : Timeout.Infinite, cancellationToken))
 					{
 						operationEvent.Reset();
 
@@ -4132,13 +4116,17 @@ namespace Files.App.ViewModels
 
 		public async Task SearchAsync(FolderSearch search)
 		{
+			var loadId = ++itemLoadId;
+			if (LoadState is ItemLoadState.Completed)
+				LoadState = ItemLoadState.None;
+
 			ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Starting });
 
 			CancelSearch();
 			var currentSearchCTS = searchCTS = new CancellationTokenSource();
 			var token = currentSearchCTS.Token;
 			filesAndFolders.Clear();
-			IsLoadingItems = true;
+			LoadState = ItemLoadState.Enumerating;
 			IsSearchResults = true;
 			HasNoWatcher = true;
 			await ApplyFilesAndFoldersChangesAsync();
@@ -4148,8 +4136,9 @@ namespace Files.App.ViewModels
 				? string.Format(Strings.SearchResultsFor.GetLocalizedResource(), search.Query)
 				: string.Empty;
 
+			// Load the header icon alongside the search instead of before it
 			if (SearchIconBitmapImage is null)
-				SearchIconBitmapImage ??= await UIHelpers.GetSearchIconResource();
+				_ = LoadSearchIconAsync();
 
 			ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.InProgress });
 
@@ -4182,8 +4171,16 @@ namespace Files.App.ViewModels
 			if (ReferenceEquals(searchCTS, currentSearchCTS))
 			{
 				ItemLoadStatusChanged?.Invoke(this, new ItemLoadStatusChangedEventArgs() { Status = ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete });
-				IsLoadingItems = false;
+				if (itemLoadId == loadId)
+					LoadState = ItemLoadState.Completed;
+				else
+					EndEnumeration();
 			}
+		}
+
+		private async Task LoadSearchIconAsync()
+		{
+			SearchIconBitmapImage ??= await UIHelpers.GetSearchIconResource();
 		}
 
 		private async Task AppendSearchResultsAsync(IReadOnlyList<ListedItem> newItems, CancellationToken token)
@@ -4250,11 +4247,28 @@ namespace Files.App.ViewModels
 		{
 			App.Logger.LogDebug($"UpdateDateDisplay: itemCount={filesAndFolders.Count}");
 
+			var formatChanges = Volatile.Read(ref dateFormatChanges);
+			var passStart = DateTimeOffset.Now;
+
+			// A relative label turns into a fixed date after a week, so labels that were already fixed at the last pass can't change.
+			// Labels formatted since a format change, or after the clock was moved back, are checked again.
+			var finalBefore = UserSettingsService.GeneralSettingsService.DateTimeFormat == DateTimeFormats.Application &&
+				formatChanges == lastDateDisplayFormatChanges &&
+				lastDateDisplayUpdate is { } lastUpdate && passStart >= lastUpdate
+					? lastDateDisplayUpdate
+					: null;
+
 			foreach (var item in filesAndFolders)
 			{
+				if (finalBefore is { } since && item.AreDateLabelsFinal(since))
+					continue;
+
 				if (item.IsRealChanges)
 					item.UpdateReal();
 			}
+
+			lastDateDisplayUpdate = passStart;
+			lastDateDisplayFormatChanges = formatChanges;
 		}
 
 		public void Dispose()

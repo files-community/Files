@@ -46,14 +46,17 @@ namespace Files.App.Utils.Signatures
 
 		private static readonly IDateTimeFormatter formatter = Ioc.Default.GetRequiredService<IDateTimeFormatter>();
 
-		public static void LoadItemSignatures(
-			string filePath,
-			ObservableCollection<SignatureInfoItem> signatures,
-			HWND hWnd,
-			CancellationToken ct)
+		public static List<SignatureInfoItem> GetItemSignatures(string filePath, HWND hWnd, CancellationToken ct)
 		{
+			var signatures = new List<SignatureInfoItem>();
 			var signChain = new List<SignNodeInfo>();
 			GetSignerCertificateInfo(filePath, signChain, ct);
+
+			if (signChain.Count == 0 || ct.IsCancellationRequested)
+				return signatures;
+
+			// This reads the whole file, and the result is the same for all of its signatures
+			var isValid = VerifyySignature(filePath);
 
 			foreach (var signNode in signChain)
 			{
@@ -68,10 +71,12 @@ namespace Files.App.Utils.Signatures
 					ValidFromTimestamp = signNode.CertChain[0].ValidFrom,
 					ValidToTimestamp = signNode.CertChain[0].ValidTo,
 					VerifiedTimestamp = signNode.CounterSign.TimeStamp,
-					Verified = signNode.IsValid,
+					Verified = isValid,
 				};
 				signatures.Add(signatureInfo);
 			}
+
+			return signatures;
 		}
 
 		public unsafe static void DisplaySignerInfoDialog(string filePath, HWND hwndParent, int index)
@@ -316,7 +321,6 @@ namespace Files.App.Utils.Signatures
 					PInvoke.CertCloseStore(signDataChain[i].hCertStoreHandle, 0);
 
 				succeded = true;
-				signNode.IsValid = VerifyySignature(fileName);
 				signNode.Index = i;
 				signChain.Add(signNode);
 			}
@@ -983,7 +987,6 @@ namespace Files.App.Utils.Signatures
 
 		class SignNodeInfo
 		{
-			public bool IsValid { get; set; } = false;
 			public string DigestAlgorithm { get; set; } = string.Empty;
 			public string Version { get; set; } = string.Empty;
 			public int Index { get; set; } = 0;

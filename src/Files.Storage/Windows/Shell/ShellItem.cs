@@ -123,6 +123,13 @@ namespace Files.Storage
 			shellItem = item;
 		}
 
+		public ShellItem(ShellItem parent, string name)
+		{
+			HRESULT result = PInvoke.SHCreateItemFromRelativeName(parent.IShellItem, name, null, out IShellItem item);
+			result.ThrowOnFailure();
+			shellItem = item;
+		}
+
 		public ShellItem(ShellPidl pidl)
 		{
 			byte[] bytes = pidl.GetBytes();
@@ -346,10 +353,7 @@ namespace Files.Storage
 
 		public ShellLink(string linkPath, SLR_FLAGS resolution = SLR_FLAGS.SLR_NO_UI, HWND window = default, TimeSpan timeout = default, bool resolve = true) : base(linkPath)
 		{
-			link = Win32ShellLink.CreateInstance<IShellLinkW>();
-			persistFile = (IPersistFile)link;
-			persistFile.Load(linkPath, STGM.STGM_READ).ThrowOnFailure();
-			persistedPath = linkPath;
+			Load(linkPath);
 
 			if (!resolve)
 				return;
@@ -371,6 +375,30 @@ namespace Files.Storage
 			link.SetPath(targetPath).ThrowOnFailure();
 			link.SetArguments(arguments ?? string.Empty).ThrowOnFailure();
 			link.SetWorkingDirectory(workingDirectory ?? string.Empty).ThrowOnFailure();
+		}
+
+		private ShellLink()
+		{
+		}
+
+		/// <summary>
+		/// Loads only the data stored in the link file, skipping the shell item for the link file itself,
+		/// so members inherited from <see cref="ShellItem"/> aren't available on the result.
+		/// </summary>
+		public static ShellLink LoadLinkData(string linkPath)
+		{
+			var shellLink = new ShellLink();
+			shellLink.Load(linkPath);
+			return shellLink;
+		}
+
+		[System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(link), nameof(persistFile))]
+		private void Load(string linkPath)
+		{
+			link = Win32ShellLink.CreateInstance<IShellLinkW>();
+			persistFile = (IPersistFile)link;
+			persistFile.Load(linkPath, STGM.STGM_READ).ThrowOnFailure();
+			persistedPath = linkPath;
 		}
 
 		private IShellLinkW Link

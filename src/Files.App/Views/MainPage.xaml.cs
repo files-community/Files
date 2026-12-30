@@ -83,6 +83,7 @@ namespace Files.App.Views
 			_updateDateDisplayTimer.Interval = TimeSpan.FromSeconds(1);
 			_updateDateDisplayTimer.Tick += UpdateDateDisplayTimer_Tick;
 			App.AppModel.PropertyChanged += AppModel_PropertyChanged;
+			MainWindow.Instance.VisibilityChanged += MainWindow_VisibilityChanged;
 
 			ApplySidebarWidthState();
 
@@ -116,19 +117,32 @@ namespace Files.App.Views
 		}
 
 		// The settings are checked again once the file has stopped changing and the app has loaded it
-		private void ServerSettingsDatabase_Reloaded() => DispatcherQueue.TryEnqueue(async () =>
+		private void ServerSettingsDatabase_Reloaded()
 		{
-			var reload = ++settingsReloads;
-			await Task.Delay(500);
-			if (reload != settingsReloads)
+			// The page can't queue work once the window is closing
+			if (App.AppModel.IsMainWindowClosed)
 				return;
 
-			SafetyExtensions.IgnoreExceptions(BaseJsonSettings.UpdateInvalidValues, App.Logger);
-			await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
-		});
+			DispatcherQueue.TryEnqueue(async () =>
+			{
+				var reload = ++settingsReloads;
+				await Task.Delay(500);
+				if (reload != settingsReloads)
+					return;
+
+				SafetyExtensions.IgnoreExceptions(BaseJsonSettings.UpdateInvalidValues, App.Logger);
+				await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger);
+			});
+		}
 
 		// Invalid values are found on the thread that reads the setting
-		private void QueueInvalidSettingsPrompt() => DispatcherQueue.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
+		private void QueueInvalidSettingsPrompt()
+		{
+			if (App.AppModel.IsMainWindowClosed)
+				return;
+
+			DispatcherQueue?.TryEnqueue(async () => await SafetyExtensions.IgnoreExceptions(InvalidSettingsPromptAsync, App.Logger));
+		}
 
 		// The dialog can't be shown while another one is open
 		private void UIHelpers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -240,7 +254,10 @@ namespace Files.App.Views
 			{
 				try
 				{
-					ReadOnlySpan<byte> json = File.ReadAllBytes(Path.Combine(folder, fileName));
+					// Share write and delete so the settings server can replace the file during the read
+					using var stream = new FileStream(Path.Combine(folder, fileName), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+					var buffer = new byte[stream.Length];
+					ReadOnlySpan<byte> json = buffer.AsSpan(0, stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false));
 					if (json.StartsWith(Encoding.UTF8.Preamble))
 						json = json[Encoding.UTF8.Preamble.Length..];
 
@@ -254,6 +271,10 @@ namespace Files.App.Views
 				catch (JsonException ex)
 				{
 					lines[fileName] = (ex.LineNumber ?? 0) + 1;
+				}
+				catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+				{
+					// Missing files have no lines to report
 				}
 				catch (Exception ex)
 				{
@@ -530,7 +551,8 @@ namespace Files.App.Views
 
 		private void PreviewPane_Loaded(object sender, RoutedEventArgs e)
 		{
-			_updateDateDisplayTimer.Start();
+			if (MainWindow.Instance.Visible)
+				_updateDateDisplayTimer.Start();
 		}
 
 		private void PreviewPane_Unloaded(object sender, RoutedEventArgs e)
@@ -554,7 +576,15 @@ namespace Files.App.Views
 			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging
 			if (App.AppModel.IsMainWindowClosed)
 				_updateDateDisplayTimer.Stop();
-			else if (InfoPane is not null && InfoPane.IsLoaded)
+			else if (InfoPane is not null && InfoPane.IsLoaded && MainWindow.Instance.Visible)
+				_updateDateDisplayTimer.Start();
+		}
+
+		private void MainWindow_VisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
+		{
+			if (!e.Visible)
+				_updateDateDisplayTimer.Stop();
+			else if (InfoPane is not null && InfoPane.IsLoaded && !App.AppModel.IsMainWindowClosed)
 				_updateDateDisplayTimer.Start();
 		}
 

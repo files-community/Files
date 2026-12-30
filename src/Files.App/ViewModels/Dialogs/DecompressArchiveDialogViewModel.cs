@@ -13,9 +13,11 @@ namespace Files.App.ViewModels.Dialogs
 		// Services
 		private ICommonDialogService CommonDialogService { get; } = Ioc.Default.GetRequiredService<ICommonDialogService>();
 		private readonly IUserSettingsService UserSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
+		private readonly IStorageArchiveService StorageArchiveService = Ioc.Default.GetRequiredService<IStorageArchiveService>();
 
 		// Fields
 		private readonly IStorageFile archive;
+		private CancellationTokenSource? passwordCheckCancellation;
 
 		// Properties
 		public BaseStorageFolder? DestinationFolder { get; private set; }
@@ -103,6 +105,70 @@ namespace Files.App.ViewModels.Dialogs
 		}
 
 		public DisposableArray? Password { get; private set; }
+
+		private bool isWrongPassword;
+		public bool IsWrongPassword
+		{
+			get => isWrongPassword;
+			private set => SetProperty(ref isWrongPassword, value);
+		}
+
+		private bool isCheckingPassword;
+		public bool IsCheckingPassword
+		{
+			get => isCheckingPassword;
+			private set => SetProperty(ref isCheckingPassword, value);
+		}
+
+		private bool isPasswordCheckIndeterminate = true;
+		public bool IsPasswordCheckIndeterminate
+		{
+			get => isPasswordCheckIndeterminate;
+			private set => SetProperty(ref isPasswordCheckIndeterminate, value);
+		}
+
+		private double passwordCheckProgress;
+		public double PasswordCheckProgress
+		{
+			get => passwordCheckProgress;
+			private set => SetProperty(ref passwordCheckProgress, value);
+		}
+
+		/// <summary>
+		/// Checks whether the password opens the archive, showing the progress of the check and whether the password is wrong.
+		/// </summary>
+		/// <returns>True if the password is correct; false if it is wrong or the check was canceled.</returns>
+		public async Task<bool> CheckPasswordAsync(DisposableArray password)
+		{
+			using var cancellation = passwordCheckCancellation = new CancellationTokenSource();
+			IsWrongPassword = false;
+			IsPasswordCheckIndeterminate = true;
+			PasswordCheckProgress = 0;
+			IsCheckingPassword = true;
+			var progress = new Progress<double>(percent =>
+			{
+				IsPasswordCheckIndeterminate = false;
+				PasswordCheckProgress = percent;
+			});
+
+			try
+			{
+				var isCorrect = await StorageArchiveService.IsPasswordCorrectAsync(archive.Path, Encoding.UTF8.GetString(password), SelectedEncoding.Encoding, cancellation.Token, progress);
+				if (cancellation.IsCancellationRequested)
+					return false;
+
+				IsWrongPassword = !isCorrect;
+				return isCorrect;
+			}
+			finally
+			{
+				IsCheckingPassword = false;
+				passwordCheckCancellation = null;
+			}
+		}
+
+		public void CancelPasswordCheck()
+			=> passwordCheckCancellation?.Cancel();
 
 		public EncodingItem[] EncodingOptions { get; set; } = EncodingItem.Defaults;
 
