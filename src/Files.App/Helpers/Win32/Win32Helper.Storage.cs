@@ -212,7 +212,11 @@ namespace Files.App.Helpers
 
 			try
 			{
+				// Writing the stream changes the modified date of the file
+				var isDateOk = GetFileDateModified(path, out var dateModified);
 				File.WriteAllBytes(path + ":Zone.Identifier", zoneIdentifier);
+				if (isDateOk)
+					SetFileDateModified(path, dateModified);
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
 			{
