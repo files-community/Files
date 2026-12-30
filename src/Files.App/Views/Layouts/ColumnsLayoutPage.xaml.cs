@@ -452,11 +452,24 @@ namespace Files.App.Views.Layouts
 					shell.IsCurrentInstance = blade == activeBlade;
 			}
 
-			next.FileList.SelectedIndex = 0;
+			// The item selected before leaving the column is selected again, otherwise the first one
+			if (next.FileList.SelectedItem is null)
+			{
+				if (next.ItemToSelectOnReturn is { } itemToSelect && next.FileList.Items.Contains(itemToSelect))
+					next.FileList.SelectedItem = itemToSelect;
+				else
+					next.FileList.SelectedIndex = 0;
+			}
+
+			if (next.FileList.SelectedItem is { } selectedItem)
+			{
+				next.FileList.ScrollIntoView(selectedItem);
+				next.FileList.UpdateLayout();
+			}
 
 			// BladeItem.Focus falls through to the title-bar tab strip; focus the inner ListViewItem.
-			if (next.FileList.ContainerFromIndex(0) is ListViewItem firstContainer)
-				firstContainer.Focus(FocusState.Programmatic);
+			if (next.FileList.ContainerFromItem(next.FileList.SelectedItem) is ListViewItem selectedContainer)
+				selectedContainer.Focus(FocusState.Programmatic);
 			else
 				next.FileList.Focus(FocusState.Programmatic);
 		}
