@@ -81,16 +81,7 @@ namespace Files.App.Views
 			{
 				// Active shell is column view
 				if (ActivePane is not null && ActivePane.IsColumnView && ActivePane.SlimContentPage is ColumnsLayoutPage columnLayoutPage)
-				{
-					var column = columnLayoutPage.ActiveColumnShellPage;
-
-					// The pane already describes the folder being opened, so it stays active until the column has loaded that folder
-					if (column is ColumnShellPage { InstanceViewModel.IsPageTypeNotHome: false, ColumnParams: { } columnParams } &&
-						columnParams.NavPathParam == columnLayoutPage.OwnerPath)
-						return ActivePane;
-
-					return column;
-				}
+					return columnLayoutPage.ActiveColumnShellPage;
 
 				return ActivePane ?? GetPane(0);
 			}
@@ -426,7 +417,7 @@ namespace Files.App.Views
 		public void FocusActivePane()
 		{
 			// In Columns layout, focusing the pane would move the focus to the first column
-			var activePane = ((ActivePane?.SlimContentPage as ColumnsLayoutPage)?.ActiveColumnShellPage ?? ActivePaneOrColumn) as BaseShellPage;
+			var activePane = ActivePaneOrColumn as BaseShellPage;
 
 			// Skip when the file list is empty and no text input currently has focus:
 			// focusing the pane in that state lands XAML focus on the outer ListView

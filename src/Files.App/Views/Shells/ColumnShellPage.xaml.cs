@@ -43,14 +43,10 @@ namespace Files.App.Views.Shells
 		{
 			InitializeComponent();
 
-			InstanceViewModel.PropertyChanged += InstanceViewModel_PropertyChanged;
-		}
+			ShellViewModel = new ShellViewModel(InstanceViewModel.FolderSettings);
 
-		private void InstanceViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-		{
-			// The column can take over from its pane now that its folder is open
-			if (e.PropertyName is nameof(CurrentInstanceViewModel.IsPageTypeNotHome) && TabBarItemParameter is { } tabArguments)
-				RaiseContentChanged(this, tabArguments);
+			// A column always shows a folder, so the toolbar doesn't treat it as Home until that folder is loaded
+			InstanceViewModel.IsPageTypeNotHome = true;
 		}
 
 		protected override void OnNavigatedTo(NavigationEventArgs eventArgs)
@@ -94,9 +90,7 @@ namespace Files.App.Views.Shells
 
 		protected override void Page_Loaded(object sender, RoutedEventArgs e)
 		{
-			// Add null check for InstanceViewModel
-			ShellViewModel = new ShellViewModel(InstanceViewModel.FolderSettings);
-			ShellViewModel.WorkingDirectoryModified += ViewModel_WorkingDirectoryModified;
+			ShellViewModel!.WorkingDirectoryModified += ViewModel_WorkingDirectoryModified;
 			ShellViewModel.ItemLoadStatusChanged += FilesystemViewModel_ItemLoadStatusChanged;
 			ShellViewModel.DirectoryInfoUpdated += FilesystemViewModel_DirectoryInfoUpdated;
 			ShellViewModel.PageTypeUpdated += FilesystemViewModel_PageTypeUpdated;
