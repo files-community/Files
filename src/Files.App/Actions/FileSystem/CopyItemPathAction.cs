@@ -38,7 +38,7 @@ namespace Files.App.Actions
 			if (context.ShellPage is { SlimContentPage: { } contentPage } shellPage)
 			{
 				var path = contentPage.SelectedItems is not null
-					? contentPage.SelectedItems.Select(x => x.ItemPath).Aggregate((accum, current) => accum + "\n" + current)
+					? string.Join("\n", contentPage.SelectedItems.Select(x => x.ItemPath))
 					: shellPage.GetRequiredShellViewModel().WorkingDirectory;
 
 				if (FtpHelpers.IsFtpPath(path))
