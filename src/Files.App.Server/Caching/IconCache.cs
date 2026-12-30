@@ -11,6 +11,9 @@ internal static class IconCache
 {
 	private static readonly ConcurrentDictionary<(string Extension, bool Folder, int Size), CachedTask<byte[]>> generic = new();
 
+	// Items resolve from their folder's ID list, so the folder's path isn't parsed again for each item
+	private static readonly ConcurrentDictionary<string, CachedTask<ShellPidl?>> folders = new(StringComparer.OrdinalIgnoreCase);
+
 	internal static async Task<IBuffer> GetGenericAsync(string extension, bool folder, int size)
 	{
 		ValidateSize(size);
@@ -28,11 +31,20 @@ internal static class IconCache
 	internal static async Task<IBuffer> GetAsync(string path, int size, bool folder, uint options, bool overlay)
 	{
 		ValidateSize(size);
+		if (folders.Count > 512)
+			folders.Clear();
+		var parentPath = ShellImage.CanBindRelative(path) ? Path.GetDirectoryName(path) : null;
+		var folderPidl = parentPath is null ? null : await folders.GetOrAdd(parentPath, key => new CachedTask<ShellPidl?>(() => STATask.RunPooled<ShellPidl?>(() => SafetyExtensions.IgnoreExceptions(() =>
+		{
+			using var item = new ShellItem(key);
+			return item.PIDL;
+		}), Program.Logger), TimeSpan.FromSeconds(30), allowNull: true)).GetAsync();
+
 		var data = await STATask.RunPooled(() =>
 		{
 			var resolved = path.StartsWith(@"\\?\", StringComparison.Ordinal) ? MtpHelpers.ResolveMtpShellPath(path) ?? path : path;
-			return overlay ? ShellImage.GetIconOverlay(resolved, size, folder)
-				: ShellImage.GetIcon(resolved, size, folder, (IconOptions)options);
+			return overlay ? ShellImage.GetIconOverlay(resolved, size, folder, folderPidl)
+				: ShellImage.GetIcon(resolved, size, folder, (IconOptions)options, folderPidl);
 		}, Program.Logger);
 		return (data ?? []).AsBuffer();
 	}
