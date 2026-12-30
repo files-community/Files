@@ -57,7 +57,7 @@ namespace Files.App.ViewModels.Properties
 				throw new InvalidOperationException("No selected files were available for property aggregation.");
 
 			// Display only the sections that all files have
-			var keys = validQueries.Select(query => query.Select(section => section.Key)).Aggregate((x, y) => x.Intersect(y));
+			var keys = validQueries.Select(query => query.Select(section => section.Key)).Aggregate((x, y) => x.Intersect(y).ToArray());
 			var sections = validQueries[0].Where(section => keys.Contains(section.Key)).OrderBy(group => group.Priority).ToArray();
 
 			foreach (var group in sections)

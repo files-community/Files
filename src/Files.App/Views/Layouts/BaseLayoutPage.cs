@@ -813,7 +813,7 @@ namespace Files.App.Views.Layouts
 
 			var commonTags = selected
 				.Select(x => (IEnumerable<string>)(x?.FileTags ?? []))
-				.Aggregate((a, b) => a.Intersect(b))
+				.Aggregate((a, b) => a.Intersect(b).ToArray())
 				.ToHashSet();
 
 			var tagPathData = (string)Application.Current.Resources["App.Theme.PathIcon.FilledTag"];
