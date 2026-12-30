@@ -159,7 +159,7 @@ namespace Files.App.Views.Shells
 					if (value)
 					{
 						_IsCurrentInstanceTCS.TrySetResult();
-						if (App.AppModel.IsMainWindowVisible)
+						if (MainWindow.Instance.Visible)
 							_updateDateDisplayTimer?.Start();
 						ShellViewModel?.UpdateDateDisplay();
 					}
@@ -230,22 +230,27 @@ namespace Files.App.Views.Shells
 			_lastDateTimeFormats = userSettingsService.GeneralSettingsService.DateTimeFormat;
 
 			App.AppModel.PropertyChanged += AppModel_PropertyChanged;
+			MainWindow.Instance.VisibilityChanged += MainWindow_VisibilityChanged;
 		}
 
 		private void AppModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName is not (nameof(AppModel.IsMainWindowClosed) or nameof(AppModel.IsMainWindowVisible)))
+			if (e.PropertyName != nameof(AppModel.IsMainWindowClosed))
 				return;
 
-			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging.
-			// While the window is minimized nothing shows the labels, so they're updated once it's shown again.
-			if (App.AppModel.IsMainWindowClosed || !App.AppModel.IsMainWindowVisible)
+			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging
+			if (App.AppModel.IsMainWindowClosed)
 				_updateDateDisplayTimer?.Stop();
-			else if (IsCurrentInstance)
-			{
-				UpdateDateDisplayIfNeeded();
+			else if (IsCurrentInstance && MainWindow.Instance.Visible)
 				_updateDateDisplayTimer?.Start();
-			}
+		}
+
+		private void MainWindow_VisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
+		{
+			if (!e.Visible)
+				_updateDateDisplayTimer?.Stop();
+			else if (IsCurrentInstance && !App.AppModel.IsMainWindowClosed)
+				_updateDateDisplayTimer?.Start();
 		}
 
 		protected void NotifyPropertyChanged([CallerMemberName] string propertyName = "")
@@ -937,11 +942,6 @@ namespace Files.App.Views.Shells
 			if (App.AppModel.IsMainWindowClosed)
 				return;
 
-			UpdateDateDisplayIfNeeded();
-		}
-
-		private void UpdateDateDisplayIfNeeded()
-		{
 			if (userSettingsService.GeneralSettingsService.DateTimeFormat != _lastDateTimeFormats)
 			{
 				_lastDateTimeFormats = userSettingsService.GeneralSettingsService.DateTimeFormat;
@@ -1002,6 +1002,7 @@ namespace Files.App.Views.Shells
 			GitHelpers.GitFetchCompleted -= FilesystemViewModel_GitDirectoryUpdated;
 
 			App.AppModel.PropertyChanged -= AppModel_PropertyChanged;
+			MainWindow.Instance.VisibilityChanged -= MainWindow_VisibilityChanged;
 
 			_updateDateDisplayTimer?.Stop();
 			if (_updateDateDisplayTimer is not null)
