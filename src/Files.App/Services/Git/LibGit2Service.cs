@@ -121,7 +121,11 @@ internal sealed partial class LibGit2Service // : IVersionControl
 					.GroupBy(b => b.IsRemote)
 					.SelectMany(g => g.Take(MAX_NUMBER_OF_BRANCHES))
 					.OrderByDescending(b => b.IsCurrentRepositoryHead)
-					.Select(b => new BranchItem(b.FriendlyName, b.IsCurrentRepositoryHead, b.IsRemote, TryGetTrackingDetails(b)?.AheadBy ?? 0, TryGetTrackingDetails(b)?.BehindBy ?? 0))
+					.Select(b =>
+					{
+						var trackingDetails = TryGetTrackingDetails(b);
+						return new BranchItem(b.FriendlyName, b.IsCurrentRepositoryHead, b.IsRemote, trackingDetails?.AheadBy ?? 0, trackingDetails?.BehindBy ?? 0);
+					})
 					.ToArray();
 			}
 			catch (Exception)
