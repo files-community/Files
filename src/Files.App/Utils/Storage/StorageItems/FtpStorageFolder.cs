@@ -29,6 +29,10 @@ namespace Files.App.Utils.Storage
 
 		public Func<IPasswordProtectedItem, Task<StorageCredential>>? PasswordRequestedCallback { get; set; }
 
+		private readonly FtpListItem? listedItem;
+
+		private IReadOnlyList<IStorageItem>? pagedItems;
+
 		public FtpStorageFolder(string path, string name, DateTimeOffset dateCreated)
 		{
 			Path = path;
@@ -38,6 +42,7 @@ namespace Files.App.Utils.Storage
 		}
 		public FtpStorageFolder(string folder, FtpListItem ftpItem)
 		{
+			listedItem = ftpItem;
 			Path = PathNormalization.Combine(folder, ftpItem.Name);
 			Name = ftpItem.Name;
 			FtpPath = FtpHelpers.GetFtpPath(Path);
@@ -68,6 +73,9 @@ namespace Files.App.Utils.Storage
 
 		public override IAsyncOperation<BaseBasicProperties> GetBasicPropertiesAsync()
 		{
+			if (listedItem is not null)
+				return Task.FromResult<BaseBasicProperties>(new FtpFolderBasicProperties(listedItem)).AsAsyncOperation();
+
 			return AsyncInfo.Run((cancellationToken) => SafetyExtensions.Wrap(async () =>
 			{
 				using var ftpClient = GetFtpClient();
@@ -157,9 +165,13 @@ namespace Files.App.Utils.Storage
 		public override IAsyncOperation<IReadOnlyList<IStorageItem>?> GetItemsAsync(uint startIndex, uint maxItemsToRetrieve)
 			=> AsyncInfo.Run<IReadOnlyList<IStorageItem>?>(async (cancellationToken) =>
 			{
-				var items = await GetItemsAsync().AsCancelableTask(cancellationToken)
+				// The server always sends the whole folder, so keep it until the last page is read
+				var items = startIndex > 0 ? pagedItems : null;
+				items ??= await GetItemsAsync().AsCancelableTask(cancellationToken)
 					?? throw new InvalidOperationException("The FTP folder could not be enumerated.");
-				return items.Skip((int)startIndex).Take((int)maxItemsToRetrieve).ToList();
+				var page = items.Skip((int)startIndex).Take((int)maxItemsToRetrieve).ToList();
+				pagedItems = page.Count > 0 ? items : null;
+				return page;
 			});
 
 		public override IAsyncOperation<BaseStorageFile?> GetFileAsync(string name)
