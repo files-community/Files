@@ -324,6 +324,10 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		// Reading SelectedItems sorts it, which isn't needed to tell if the selection has changed
+		protected bool IsCurrentSelection(List<ListedItem> items)
+			=> selectedItems is not null && selectedItems.SequenceEqual(items);
+
 		protected void FlushSelectionToToolbar()
 		{
 			if (ParentShellPageInstance is not null)
