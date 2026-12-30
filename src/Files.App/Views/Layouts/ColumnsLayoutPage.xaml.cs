@@ -106,6 +106,10 @@ namespace Files.App.Views.Layouts
 			var blade = activeBlades[index];
 			blade?.SetWidth(minimumTextWidth);
 
+			// A new column is shown once it has its width, so it doesn't appear wider first
+			if (blade is not null)
+				blade.Opacity = 1;
+
 			ColumnHost.ScrollToEnd();
 		}
 
@@ -218,6 +222,10 @@ namespace Files.App.Views.Layouts
 				if (frame?.Content is IDisposable disposable)
 					disposable.Dispose();
 			}
+
+			foreach (var timer in revealTimers)
+				timer.Stop();
+			revealTimers.Clear();
 
 			UnhookEvents();
 			CommandsViewModel?.Dispose();
@@ -627,14 +635,33 @@ namespace Files.App.Views.Layouts
 			return (lastCommonItemIndex, relativeIndex);
 		}
 
+		private const int RevealDelayMs = 500;
+
+		// Kept until they fire, so a column whose width is never fitted is still shown
+		private readonly HashSet<Microsoft.UI.Dispatching.DispatcherQueueTimer> revealTimers = [];
+
 		private (Frame, BladeItem) CreateAndAddNewBlade()
 		{
 			var frame = new Frame();
 			frame.Navigated += Frame_Navigated;
 			var newblade = new BladeItem()
 			{
-				Content = frame
+				Content = frame,
+
+				// Hidden until the column's width is fitted to its items, or shortly after if the folder is still loading
+				Opacity = 0
 			};
+
+			var revealTimer = DispatcherQueue.CreateTimer();
+			revealTimer.IsRepeating = false;
+			revealTimer.Tick += (timer, _) =>
+			{
+				revealTimers.Remove(timer);
+				newblade.Opacity = 1;
+			};
+			revealTimer.Interval = TimeSpan.FromMilliseconds(RevealDelayMs);
+			revealTimers.Add(revealTimer);
+			revealTimer.Start();
 
 			ColumnHost.Items.Add(newblade);
 			return (frame, newblade);
