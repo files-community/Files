@@ -206,16 +206,17 @@ namespace Files.App.ViewModels.UserControls
 					if (tempSelectedItem != contentPageContext.SelectedItem)
 						return;
 
+					// The pane's bindings can't be updated once the window is closed
+					if (App.AppModel.IsMainWindowClosed)
+						return;
+
 					SelectedItem = tempSelectedItem;
 
 					try
 					{
-						if (!App.AppModel.IsMainWindowClosed)
-						{
-							var shouldUpdatePreview = ((MainWindow.Instance.Content as Frame)?.Content as MainPage)?.ViewModel.ShouldPreviewPaneBeActive;
-							if (shouldUpdatePreview == true)
-								_ = UpdateSelectedItemPreviewAsync();
-						}
+						var shouldUpdatePreview = ((MainWindow.Instance.Content as Frame)?.Content as MainPage)?.ViewModel.ShouldPreviewPaneBeActive;
+						if (shouldUpdatePreview == true)
+							_ = UpdateSelectedItemPreviewAsync();
 					}
 					catch (Exception ex)
 					{
