@@ -44,6 +44,8 @@ namespace Files.App.Utils.Storage
 
 		public Func<IPasswordProtectedItem, Task<StorageCredential>>? PasswordRequestedCallback { get; set; }
 
+		private readonly FtpListItem? listedItem;
+
 		public FtpStorageFile(string path, string name, DateTimeOffset dateCreated)
 		{
 			Path = path;
@@ -53,6 +55,7 @@ namespace Files.App.Utils.Storage
 		}
 		public FtpStorageFile(string folder, FtpListItem ftpItem)
 		{
+			listedItem = ftpItem;
 			Path = PathNormalization.Combine(folder, ftpItem.Name);
 			Name = ftpItem.Name;
 			FtpPath = FtpHelpers.GetFtpPath(Path);
@@ -80,6 +83,10 @@ namespace Files.App.Utils.Storage
 
 		public override IAsyncOperation<BaseBasicProperties> GetBasicPropertiesAsync()
 		{
+			// The size is negative when the server didn't send it with the listing
+			if (listedItem is { Size: >= 0 })
+				return Task.FromResult<BaseBasicProperties>(new FtpFileBasicProperties(listedItem)).AsAsyncOperation();
+
 			return AsyncInfo.Run((cancellationToken) => SafetyExtensions.Wrap(async () =>
 			{
 				using var ftpClient = GetFtpClient();
