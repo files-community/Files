@@ -40,11 +40,13 @@ namespace Files.App.Utils.Storage
 	{
 		public string? OriginalPath { get; }
 		public DateTimeOffset DateDeleted { get; }
+		public BaseBasicProperties ListedProperties { get; }
 
 		public BinStorageFolder(ShellFileItem item) : base(item)
 		{
 			OriginalPath = item.FilePath;
 			DateDeleted = item.RecycleDate;
+			ListedProperties = new ShellFolderBasicProperties(item);
 		}
 	}
 
@@ -52,6 +54,9 @@ namespace Files.App.Utils.Storage
 	{
 		string? OriginalPath { get; }
 		DateTimeOffset DateDeleted { get; }
+
+		// Size and dates read when this item was created
+		BaseBasicProperties ListedProperties { get; }
 	}
 
 	public partial class ShellStorageFolder : BaseStorageFolder
@@ -312,7 +317,7 @@ namespace Files.App.Utils.Storage
 			});
 		}
 
-		private sealed partial class ShellFolderBasicProperties : BaseBasicProperties
+		private protected sealed partial class ShellFolderBasicProperties : BaseBasicProperties
 		{
 			private readonly ShellFileItem folder;
 
