@@ -193,6 +193,8 @@ namespace Files.App.Views.Layouts
 
 		protected override void ItemManipulationModel_ScrollToTopInvoked(object? sender, EventArgs e)
 		{
+			// Sorting keeps the first visible item in place, which is only applied with the layout
+			FileList.UpdateLayout();
 			if (FolderSettings?.LayoutMode is FolderLayoutModes.ListView)
 				ContentScroller?.ChangeView(0, null, null, true);
 			else
