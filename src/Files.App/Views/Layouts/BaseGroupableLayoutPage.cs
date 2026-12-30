@@ -189,6 +189,44 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+		protected async Task ReloadItemIconsAsync()
+		{
+			if (ParentShellPageInstance is not { } parentShellPage)
+				return;
+			var shellViewModel = parentShellPage.GetRequiredShellViewModel();
+
+			shellViewModel.CancelExtendedPropertiesLoading();
+			var filesAndFolders = shellViewModel.FilesAndFolders.ToList();
+
+			foreach (var listedItem in filesAndFolders)
+				listedItem.ItemPropertiesInitialized = false;
+
+			// Items that aren't realized load when they're realized
+			var realizedItems = new List<ListedItem>();
+			if (ListViewBase.ItemsPanelRoot is { } panel)
+			{
+				foreach (var child in panel.Children)
+				{
+					if (child is SelectorItem { Content: ListedItem item })
+						realizedItems.Add(item);
+				}
+			}
+
+			await Task.WhenAll(realizedItems.Select(shellViewModel.LoadExtendedItemPropertiesAsync));
+
+			if (shellViewModel.EnabledGitProperties is not GitProperties.None)
+			{
+				await Task.WhenAll(filesAndFolders.Select(item =>
+				{
+					if (item is IGitItem gitItem)
+						return shellViewModel.LoadGitPropertiesAsync(gitItem);
+
+					return Task.CompletedTask;
+				}));
+			}
+		}
+
 		// Makes the arrow keys start from the first item instead of the position focused in the previous folder
 		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
 		protected void ResetKeyboardFocusPosition()

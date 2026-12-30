@@ -350,32 +350,6 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
-		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
-		private async Task ReloadItemIconsAsync()
-		{
-			if (ParentShellPageInstance is not { } parentShellPage)
-				return;
-			var shellViewModel = parentShellPage.GetRequiredShellViewModel();
-
-			shellViewModel.CancelExtendedPropertiesLoading();
-			var filesAndFolders = shellViewModel.FilesAndFolders.ToList();
-			foreach (var listedItem in filesAndFolders)
-				listedItem.ItemPropertiesInitialized = false;
-
-			// Items that aren't realized load when they're realized
-			var realizedItems = new List<ListedItem>();
-			if (FileList.ItemsPanelRoot is { } panel)
-			{
-				foreach (var child in panel.Children)
-				{
-					if (child is ListViewItem { Content: ListedItem item })
-						realizedItems.Add(item);
-				}
-			}
-
-			await Task.WhenAll(realizedItems.Select(shellViewModel.LoadExtendedItemPropertiesAsync));
-		}
-
 		protected override bool IsRenameTextBoxCompact
 			=> UserSettingsService.LayoutSettingsService.ColumnsViewSize == ColumnsViewSizeKind.Compact;
 
