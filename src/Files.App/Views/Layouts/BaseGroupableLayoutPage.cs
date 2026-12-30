@@ -7,6 +7,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System.Runtime.InteropServices;
@@ -75,6 +76,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked += ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked += ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked += ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.AddSelectedItemsInvoked += ItemManipulationModel_AddSelectedItemsInvoked;
 			ItemManipulationModel.AddSelectedItemsCompleted += ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked += ItemManipulationModel_RemoveSelectedItemInvoked;
 			ItemManipulationModel.FocusSelectedItemsInvoked += ItemManipulationModel_FocusSelectedItemsInvoked;
@@ -95,6 +97,7 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked -= ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked -= ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked -= ItemManipulationModel_AddSelectedItemInvoked;
+			ItemManipulationModel.AddSelectedItemsInvoked -= ItemManipulationModel_AddSelectedItemsInvoked;
 			ItemManipulationModel.AddSelectedItemsCompleted -= ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked -= ItemManipulationModel_RemoveSelectedItemInvoked;
 			ItemManipulationModel.FocusSelectedItemsInvoked -= ItemManipulationModel_FocusSelectedItemsInvoked;
@@ -263,6 +266,31 @@ namespace Files.App.Views.Layouts
 		protected override void ZoomIn()
 		{
 			RootZoom.IsZoomedInViewActive = true;
+		}
+
+		private void ItemManipulationModel_AddSelectedItemsInvoked(object? sender, List<ListedItem> items)
+		{
+			if (items.Count <= 1 || NextRenameIndex != 0)
+			{
+				items.ForEach(ItemManipulationModel.AddSelectedItem);
+				return;
+			}
+
+			// The list rebuilds its whole selection on every change, so adjacent items are selected together
+			var itemsToSelect = items.ToHashSet<object>();
+			var ranges = new List<ItemIndexRange>();
+			var allItems = ListViewBase.Items.ToList();
+			for (int index = 0; index < allItems.Count; index++)
+			{
+				var firstIndex = index;
+				while (index < allItems.Count && itemsToSelect.Contains(allItems[index]))
+					index++;
+
+				if (index > firstIndex)
+					ranges.Add(new(firstIndex, (uint)(index - firstIndex)));
+			}
+
+			ranges.ForEach(ListViewBase.SelectRange);
 		}
 
 		private readonly List<SelectionChangedEventArgs> pendingSelectionChanges = [];

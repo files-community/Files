@@ -60,6 +60,8 @@ namespace Files.App.Data.Models
 
 		public bool IsAddingSelectedItems { get; private set; }
 
+		public event EventHandler<List<ListedItem>>? AddSelectedItemsInvoked;
+
 		public event EventHandler? AddSelectedItemsCompleted;
 
 		public void AddSelectedItems(List<ListedItem> items)
@@ -68,8 +70,7 @@ namespace Files.App.Data.Models
 
 			try
 			{
-				foreach (ListedItem item in items)
-					AddSelectedItem(item);
+				AddSelectedItemsInvoked?.Invoke(this, items);
 			}
 			finally
 			{
