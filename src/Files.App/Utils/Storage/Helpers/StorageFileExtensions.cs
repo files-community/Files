@@ -186,13 +186,23 @@ namespace Files.App.Utils.Storage
 			var displayNames = new string?[pathBoxItems.Count];
 			async Task LookUpDisplayNamesAsync()
 			{
+				SystemStorageFolder? parent = null;
 				for (var i = 0; i < pathBoxItems.Count; i++)
 				{
 					if (IsPageItem(pathBoxItems[i]))
 						continue;
 
 					var path = pathBoxItems[i].Path!;
-					BaseStorageFolder? folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
+					var name = Path.GetFileName(path);
+					BaseStorageFolder? folder = null;
+
+					// Open each folder from its parent folder, or by its full path for a root or when that fails
+					if (parent is { } parentFolder && Path.GetPathRoot(path) != path)
+						folder = await FilesystemTasks.WrapNullable(() => parentFolder.GetFolderAsync(name).AsTask());
+					if (folder?.Name.Equals(name, StringComparison.OrdinalIgnoreCase) is not true)
+						folder = await FilesystemTasks.WrapNullable(() => DangerousGetFolderFromPathAsync(path));
+
+					parent = folder as SystemStorageFolder;
 					displayNames[i] = folder?.DisplayName;
 				}
 			}
