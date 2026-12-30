@@ -18,13 +18,83 @@ namespace Files.App.Utils.FileTags
 
 		public static FileTagsDatabase GetDbInstance() => dbInstance.Value;
 
+		// Changes run one at a time so each starts from the tags the previous one saved
+		private static readonly SemaphoreSlim changeTagsLock = new(1, 1);
+
 		public static string[] ReadFileTag(string filePath)
 		{
 			var tagString = Win32Helper.ReadStringFromFile($"{filePath}:files");
 			return tagString?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
 		}
 
+		/// <summary>
+		/// Changes and saves the tags of the given items, including items whose tags haven't loaded yet.
+		/// </summary>
+		/// <param name="change">Returns the new tags for an item's current tags. It runs off the UI thread.</param>
+		public static async Task ChangeTagsAsync(IEnumerable<ListedItem> items, Func<string[], string[]> change)
+		{
+			var itemList = items.Where(item => item is not null).ToList();
+			var anyFailed = false;
+			await changeTagsLock.WaitAsync();
+			try
+			{
+				var entries = itemList.Select(item => (Item: item, Path: item.GetRequiredPath(), Frn: item.FileFRN, Tags: item.FileTags)).ToList();
+				var changed = await Task.Run(() =>
+				{
+					var result = new List<(ListedItem Item, string Path, ulong? Frn, string[] Tags)>();
+					foreach (var (item, path, frn, tags) in entries)
+					{
+						// Writing the tags of a file deleted meanwhile would create it again
+						if (!IO.Path.Exists(path))
+							continue;
+
+						var current = tags ?? ReadFileTag(path);
+						var updated = change(current);
+						if (updated.SequenceEqual(current))
+							continue;
+
+						if (WriteFileTag(path, updated))
+							result.Add((item, path, frn ?? GetFileFRN(path), updated));
+						else
+							anyFailed = true;
+					}
+
+					return result;
+				});
+
+				foreach (var (item, _, _, tags) in changed)
+					item.FileTags = tags;
+
+				// Saved after the items show the new tags, so this overwrites older tags that a row load saved meanwhile
+				await Task.Run(() =>
+				{
+					var db = GetDbInstance();
+					foreach (var (_, path, frn, tags) in changed)
+						db.SetTags(path, frn, tags);
+				});
+			}
+			finally
+			{
+				changeTagsLock.Release();
+			}
+
+			if (anyFailed)
+				await ShowWriteErrorDialogAsync();
+		}
+
 		public static async Task<bool> WriteFileTagAsync(string filePath, string[] tag, CancellationToken cancellationToken = default)
+		{
+			if (cancellationToken.IsCancellationRequested)
+				return false;
+
+			var succeeded = WriteFileTag(filePath, tag);
+			if (!succeeded)
+				await ShowWriteErrorDialogAsync();
+
+			return succeeded;
+		}
+
+		private static bool WriteFileTag(string filePath, string[] tag)
 		{
 			var isDateOk = false;
 			var isReadOnly = false;
@@ -32,7 +102,6 @@ namespace Files.App.Utils.FileTags
 
 			try
 			{
-				cancellationToken.ThrowIfCancellationRequested();
 				isDateOk = Win32Helper.GetFileDateModified(filePath, out dateModified); // Backup date modified
 				isReadOnly = Win32Helper.HasFileAttribute(filePath, IO.FileAttributes.ReadOnly);
 				if (isReadOnly) // Unset read-only attribute (#7534)
@@ -42,32 +111,9 @@ namespace Files.App.Utils.FileTags
 				if (tag.SequenceEqual(currentTags))
 					return true;
 
-				bool succeeded = tag.Length == 0
+				return tag.Length == 0
 					? PInvoke.DeleteFileFromApp($"{filePath}:files")
 					: Win32Helper.WriteStringToFile($"{filePath}:files", string.Join(',', tag));
-				if (!succeeded)
-				{
-					await SafetyExtensions.IgnoreExceptions(() => MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
-					{
-						ContentDialog dialog = new()
-						{
-							Title = Strings.ErrorApplyingTagTitle.GetLocalizedResource(),
-							Content = Strings.ErrorApplyingTagContent.GetLocalizedResource(),
-							PrimaryButtonText = "Ok".GetLocalizedResource()
-						};
-
-						if (ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 8))
-							dialog.XamlRoot = MainWindow.Instance.Content.XamlRoot;
-
-						await dialog.TryShowAsync();
-					}), App.Logger);
-				}
-
-				return succeeded;
-			}
-			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-			{
-				return false;
 			}
 			catch (Exception ex)
 			{
@@ -83,6 +129,23 @@ namespace Files.App.Utils.FileTags
 			}
 		}
 
+		private static Task ShowWriteErrorDialogAsync()
+		{
+			return SafetyExtensions.IgnoreExceptions(() => MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+			{
+				ContentDialog dialog = new()
+				{
+					Title = Strings.ErrorApplyingTagTitle.GetLocalizedResource(),
+					Content = Strings.ErrorApplyingTagContent.GetLocalizedResource(),
+					PrimaryButtonText = "Ok".GetLocalizedResource()
+				};
+
+				if (ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 8))
+					dialog.XamlRoot = MainWindow.Instance.Content.XamlRoot;
+
+				await dialog.TryShowAsync();
+			}), App.Logger);
+		}
 
 		/// <summary>
 		/// Prompts the user for confirmation, then removes all tags from the given items that have tags.
@@ -90,8 +153,8 @@ namespace Files.App.Utils.FileTags
 		/// <returns>True if the user confirmed and tags were removed; otherwise false.</returns>
 		public static async Task<bool> RemoveTagsAsync(IEnumerable<ListedItem> items)
 		{
-			var itemsWithTags = items.Where(item => item.FileTags is { Length: > 0 }).ToList();
-			if (itemsWithTags.Count == 0)
+			var itemList = items.ToList();
+			if (!itemList.Any(item => item.FileTags is { Length: > 0 }))
 				return false;
 
 			var confirmed = await DialogDisplayHelper.ShowDialogAsync(
@@ -103,9 +166,8 @@ namespace Files.App.Utils.FileTags
 			if (!confirmed)
 				return false;
 
-			foreach (var item in itemsWithTags)
-				item.FileTags = [];
-
+			// Every item, as those whose tags haven't loaded yet may have tags too
+			await ChangeTagsAsync(itemList, _ => []);
 			return true;
 		}
 

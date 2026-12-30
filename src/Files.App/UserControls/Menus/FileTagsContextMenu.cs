@@ -94,16 +94,16 @@ namespace Files.App.UserControls.Menus
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(ToggleMenuFlyoutItem))]
-		private void TagItem_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+		private async void TagItem_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
 		{
 			var tagItem = (ToggleMenuFlyoutItem)sender;
 			if (tagItem.IsChecked)
 			{
-				AddFileTag(SelectedItems, (TagViewModel)tagItem.Tag);
+				await AddFileTagAsync(SelectedItems, (TagViewModel)tagItem.Tag);
 			}
 			else
 			{
-				RemoveFileTag(SelectedItems, (TagViewModel)tagItem.Tag);
+				await RemoveFileTagAsync(SelectedItems, (TagViewModel)tagItem.Tag);
 			}
 		}
 
@@ -137,30 +137,17 @@ namespace Files.App.UserControls.Menus
 				removeItem.IsEnabled = SelectedItems.Any(item => item?.FileTags is { Length: > 0 });
 		}
 
-		private void RemoveFileTag(IEnumerable<ListedItem> selectedListedItems, TagViewModel removed)
+		private async Task RemoveFileTagAsync(IEnumerable<ListedItem> selectedListedItems, TagViewModel removed)
 		{
-			foreach (var selectedItem in selectedListedItems)
-			{
-				var existingTags = selectedItem.FileTags ?? [];
-				if (existingTags.Contains(removed.Uid))
-				{
-					var tagList = existingTags.Except(new[] { removed.Uid }).ToArray();
-					selectedItem.FileTags = tagList;
-				}
-			}
+			var uid = removed.Uid;
+			await FileTagsHelper.ChangeTagsAsync(selectedListedItems, tags => tags.Where(tag => tag != uid).ToArray());
 			TagsChanged?.Invoke(this, EventArgs.Empty);
 		}
 
-		private void AddFileTag(IEnumerable<ListedItem> selectedListedItems, TagViewModel added)
+		private async Task AddFileTagAsync(IEnumerable<ListedItem> selectedListedItems, TagViewModel added)
 		{
-			foreach (var selectedItem in selectedListedItems)
-			{
-				var existingTags = selectedItem.FileTags ?? [];
-				if (!existingTags.Contains(added.Uid))
-				{
-					selectedItem.FileTags = [.. existingTags, added.Uid];
-				}
-			}
+			var uid = added.Uid;
+			await FileTagsHelper.ChangeTagsAsync(selectedListedItems, tags => tags.Contains(uid) ? tags : [.. tags, uid]);
 			TagsChanged?.Invoke(this, EventArgs.Empty);
 		}
 

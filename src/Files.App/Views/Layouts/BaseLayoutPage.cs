@@ -834,14 +834,11 @@ namespace Files.App.Views.Layouts
 				toggle.Click += async (s, _) =>
 				{
 					var toggled = (ToggleMenuFlyoutItem)s;
-					var tv = (TagViewModel)toggled.Tag;
-					foreach (var it in selected.Where(i => i is not null))
-					{
-						var existing = it.FileTags ?? [];
-						it.FileTags = toggled.IsChecked
-							? (existing.Contains(tv.Uid) ? existing : [.. existing, tv.Uid])
-							: existing.Where(u => u != tv.Uid).ToArray();
-					}
+					var uid = ((TagViewModel)toggled.Tag).Uid;
+					var isChecked = toggled.IsChecked;
+					await FileTagsHelper.ChangeTagsAsync(selected, existing => isChecked
+						? (existing.Contains(uid) ? existing : [.. existing, uid])
+						: existing.Where(u => u != uid).ToArray());
 					if (ParentShellPageInstance is { } parentShellPage)
 						await parentShellPage.GetRequiredShellViewModel().RefreshTagGroups();
 				};

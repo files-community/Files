@@ -1931,6 +1931,7 @@ namespace Files.App.ViewModels
 							var syncStatus = CloudDriveSyncStatus.Unknown;
 							ulong? fileFRN = null;
 							string[] fileTag = [];
+							var fileTagsBefore = item.FileTags;
 							string imageDimensions = string.Empty, fileVersion = string.Empty, mediaDuration = string.Empty;
 							string? folderRelativeId = null;
 							await Task.Run(async () =>
@@ -1973,7 +1974,9 @@ namespace Files.App.ViewModels
 									item.FolderRelativeId = folderRelativeId;
 									item.SyncStatusUI = syncStatusUI;
 									item.FileFRN = fileFRN;
-									item.FileTags = fileTag;
+									// Skip tags changed while this load read them, as they are newer
+									if (ReferenceEquals(item.FileTags, fileTagsBefore))
+										item.FileTags = fileTag;
 									item.IsElevationRequired = isElevationRequired;
 									item.ImageDimensions = imageDimensions;
 									item.FileVersion = fileVersion;
@@ -2039,6 +2042,7 @@ namespace Files.App.ViewModels
 								var syncStatus = CloudDriveSyncStatus.Unknown;
 								ulong? fileFRN = null;
 								string[] fileTag = [];
+								var fileTagsBefore = item.FileTags;
 								FilesystemResult<IDictionary<string, object>>? extraProperties = null;
 								(ulong Capacity, ulong FreeSpace)? driveSpace = null;
 								await Task.Run(async () =>
@@ -2079,7 +2083,9 @@ namespace Files.App.ViewModels
 									item.FolderRelativeId = folderRelativeId;
 									item.SyncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(syncStatus);
 									item.FileFRN = fileFRN;
-									item.FileTags = fileTag;
+									// Skip tags changed while this load read them, as they are newer
+									if (ReferenceEquals(item.FileTags, fileTagsBefore))
+										item.FileTags = fileTag;
 
 									if (extraProperties is not null)
 									{
@@ -2124,6 +2130,7 @@ namespace Files.App.ViewModels
 						token.ThrowIfCancellationRequested();
 						await FilesystemTasks.Wrap(async () =>
 						{
+							var fileTagsBefore = item.FileTags;
 							var fileTag = await Task.Run(() => FileTagsHelper.ReadFileTag(item.GetRequiredPath()));
 
 							await dispatcherQueue.EnqueueOrInvokeAsync(() =>
@@ -2131,7 +2138,9 @@ namespace Files.App.ViewModels
 								// Reset cloud sync status icon
 								item.SyncStatusUI = new CloudDriveSyncStatusUI();
 
-								item.FileTags = fileTag;
+								// Skip tags changed while this load read them, as they are newer
+								if (ReferenceEquals(item.FileTags, fileTagsBefore))
+									item.FileTags = fileTag;
 							},
 							Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 
