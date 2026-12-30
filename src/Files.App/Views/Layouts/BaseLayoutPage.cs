@@ -889,9 +889,10 @@ namespace Files.App.Views.Layouts
 					if (ParentShellPageInstance?.ShellViewModel is not { } shellViewModel)
 						return;
 
+					var namesToSelect = itemsToSelect.ToHashSet<string?>();
 					List<ListedItem> listedItemsToSelect =
 					[
-						.. shellViewModel.FilesAndFolders.ToList().Where((li) => itemsToSelect.Contains(li.ItemNameRaw)),
+						.. shellViewModel.FilesAndFolders.ToList().Where((li) => namesToSelect.Contains(li.ItemNameRaw)),
 					];
 
 					ItemManipulationModel.SetSelectedItems(listedItemsToSelect);
