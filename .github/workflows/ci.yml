@@ -176,7 +176,7 @@ jobs:
       name: Measure MSIX package size
       shell: pwsh
       run: |
-        $packages = Get-ChildItem $env:APPX_PACKAGE_DIR -Recurse -Include *.msixbundle, *.msix |
+        $packages = Get-ChildItem $env:APPX_PACKAGE_DIR -Recurse -Include *.msixbundle |
           Where-Object { $_.DirectoryName -notmatch '\\Dependencies\\' }
 
         $totalBytes = 0
