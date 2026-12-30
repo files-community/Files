@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Windows.Foundation;
 using Windows.Storage;
@@ -43,6 +44,8 @@ namespace Files.App.ViewModels
 		private readonly ConcurrentQueue<(uint Action, string FileName)> operationQueue;
 		private readonly ConcurrentQueue<uint> gitChangesQueue;
 		private readonly ConcurrentDictionary<string, bool> itemLoadQueue;
+		// Rows whose properties loaded
+		private readonly ConditionalWeakTable<ListedItem, object?> loadedItems = new();
 		private readonly AsyncManualResetEvent operationEvent;
 		private readonly AsyncManualResetEvent gitChangedEvent;
 		private readonly DispatcherQueue dispatcherQueue;
@@ -1028,6 +1031,7 @@ namespace Files.App.ViewModels
 
 			loadPropsCTS.Cancel();
 			loadPropsCTS = new CancellationTokenSource();
+			loadedItems.Clear();
 
 			// Release parked loads so they can observe the cancellation
 			Interlocked.Exchange(ref scrollSettledTcs, null)?.TrySetResult();
@@ -1928,6 +1932,13 @@ namespace Files.App.ViewModels
 					token.ThrowIfCancellationRequested();
 					await Task.Run(() => LoadThumbnailAsync(item, token));
 
+					// Rows realized again reload only their thumbnail
+					if (!loadGroupHeaderInfo && loadedItems.TryGetValue(item, out _))
+					{
+						wasSyncStatusLoaded = true;
+						return;
+					}
+
 					var isItemNetwork = await DriveHelpers.IsNetworkStorageItemAsync(item.GetRequiredPath());
 
 					token.ThrowIfCancellationRequested();
@@ -2181,6 +2192,9 @@ namespace Files.App.ViewModels
 							}));
 					}
 				}
+
+				if (wasSyncStatusLoaded && !token.IsCancellationRequested)
+					loadedItems.AddOrUpdate(item, null);
 			}
 			catch (OperationCanceledException)
 			{
@@ -3627,6 +3641,7 @@ namespace Files.App.ViewModels
 											if (isExtensionChanged)
 											{
 												updateQueue.Enqueue(newPath);
+												loadedItems.Remove(renamed);
 												_ = LoadExtendedItemPropertiesAsync(renamed);
 											}
 										}
@@ -3864,6 +3879,8 @@ namespace Files.App.ViewModels
 			foreach (var path in paths)
 			{
 				var item = filesAndFolders.ToList().FirstOrDefault(x => x.GetRequiredPath().Equals(path, StringComparison.OrdinalIgnoreCase));
+				if (item is not null)
+					loadedItems.Remove(item);
 				if (item is not null && item.NeedsDelayedThumbnailLoad)
 				{
 					App.Logger.LogInformation("FILE_ACTION_MODIFIED thumbnail retry triggered [{Id}] '{Extension}'.", path.GetHashCode(), Path.GetExtension(path));
