@@ -35,11 +35,14 @@ namespace Files.App.Utils.Storage
 			IUserSettingsService userSettingsService = Ioc.Default.GetRequiredService<IUserSettingsService>();
 			bool calculateFolderSizes = userSettingsService.FoldersSettingsService.CalculateFolderSizes;
 
+			// These folders list from the start on every call
+			var batchesGrow = rootFolder is ShellStorageFolder or FtpStorageFolder;
+
 			while (true)
 			{
 				IReadOnlyList<IStorageItem>? items;
 
-				uint maxItemsToRetrieve = 300;
+				uint maxItemsToRetrieve = batchesGrow ? Math.Max(300, count) : 300;
 
 				if (intermediateAction is null)
 				{
@@ -53,6 +56,8 @@ namespace Files.App.Utils.Storage
 					firstRound = false;
 				}
 
+				uint advance;
+
 				try
 				{
 					items = await rootFolder.GetItemsAsync(count, maxItemsToRetrieve).AsCancelableTask(cancellationToken);
@@ -60,6 +65,8 @@ namespace Files.App.Utils.Storage
 					{
 						break;
 					}
+
+					advance = (uint)items.Count;
 				}
 				catch (NotImplementedException)
 				{
@@ -79,7 +86,8 @@ namespace Files.App.Utils.Storage
 					(uint)ex.HResult == 0x80070490) // ERROR_NOT_FOUND
 				{
 					// If some unexpected exception is thrown - enumerate this folder file by file - just to be sure
-					items = await EnumerateFileByFile(rootFolder, count, maxItemsToRetrieve);
+					advance = Math.Min(maxItemsToRetrieve, 300);
+					items = await EnumerateFileByFile(rootFolder, count, advance);
 				}
 				catch (Exception ex)
 				{
@@ -145,9 +153,15 @@ namespace Files.App.Utils.Storage
 
 					if (cancellationToken.IsCancellationRequested)
 						return tempList;
+
+					if (intermediateAction is not null && hasFlushedFirstBatch && tempList.Count > 0 && sampler.CheckNow())
+					{
+						await intermediateAction(tempList);
+						tempList.Clear();
+					}
 				}
 
-				count += maxItemsToRetrieve;
+				count += advance;
 
 				if (countLimit > -1 && count >= countLimit)
 					break;
