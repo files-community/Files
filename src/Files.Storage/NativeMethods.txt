@@ -304,6 +304,8 @@ IExecuteCommand
 IObjectWithSelection
 SHCreateShellItemArrayFromShellItem
 IDataObject
+IDropTarget
+IDataObjectAsyncCapability
 IShellExtInit
 IContextMenu2
 _EXPCMDSTATE

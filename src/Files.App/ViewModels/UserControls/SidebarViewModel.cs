@@ -1234,6 +1234,8 @@ namespace Files.App.ViewModels.UserControls
 
 		public async Task HandleItemDragOverAsync(ItemDragOverEventArgs args)
 		{
+			ShellDropMenu.TrackDragOver(args.RawEvent);
+
 			// Reject new reorder drags while a reorder is still persisting
 			if (isReordering && IsPinnedEdgeDrop(args.DropTarget, args.dropPosition))
 			{
@@ -1513,6 +1515,9 @@ namespace Files.App.ViewModels.UserControls
 					var filesystemHelpers = FilesystemHelpers
 						?? throw new InvalidOperationException("The sidebar does not have filesystem helpers.");
 					var path = locationItem.GetRequiredPath();
+					if (await ShellDropMenu.TryShowAsync(args.RawEvent, path))
+						return;
+
 					await filesystemHelpers.PerformOperationTypeAsync(args.RawEvent.AcceptedOperation, args.DroppedItem, path, false, true);
 				}
 			}
@@ -1634,12 +1639,15 @@ namespace Files.App.ViewModels.UserControls
 			});
 		}
 
-		private Task<ReturnResult> HandleDriveItemDroppedAsync(DriveItem driveItem, ItemDroppedEventArgs args)
+		private async Task HandleDriveItemDroppedAsync(DriveItem driveItem, ItemDroppedEventArgs args)
 		{
 			var drivePath = driveItem.GetRequiredPath();
 			var filesystemHelpers = FilesystemHelpers
 				?? throw new InvalidOperationException("The sidebar does not have filesystem helpers.");
-			return filesystemHelpers.PerformOperationTypeAsync(args.RawEvent.AcceptedOperation, args.RawEvent.DataView, drivePath, false, true);
+			if (await ShellDropMenu.TryShowAsync(args.RawEvent, drivePath))
+				return;
+
+			await filesystemHelpers.PerformOperationTypeAsync(args.RawEvent.AcceptedOperation, args.RawEvent.DataView, drivePath, false, true);
 		}
 
 		private async Task HandleTagItemDroppedAsync(FileTagItem fileTagItem, ItemDroppedEventArgs args)

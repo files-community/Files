@@ -781,7 +781,7 @@ namespace Files.App.Utils.Storage
 		public static async Task<IEnumerable<IStorageItemWithPath>> GetDraggedStorageItems(DataPackageView packageView)
 			=> (await GetDraggedStorageItemsAsync(packageView)).Items;
 
-		private static async Task<(IEnumerable<IStorageItemWithPath> Items, bool IsComplete)> GetDraggedStorageItemsAsync(DataPackageView packageView)
+		internal static async Task<(IEnumerable<IStorageItemWithPath> Items, bool IsComplete)> GetDraggedStorageItemsAsync(DataPackageView packageView)
 		{
 			var itemsList = new List<IStorageItemWithPath>();
 			var hasVirtualItems = false;

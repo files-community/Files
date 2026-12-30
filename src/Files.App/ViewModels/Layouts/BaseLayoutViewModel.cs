@@ -122,6 +122,8 @@ namespace Files.App.ViewModels.Layouts
 			if (e is null)
 				return;
 
+			ShellDropMenu.TrackDragOver(e);
+
 			var deferral = e.GetDeferral();
 
 			if (_associatedInstance.InstanceViewModel.IsPageTypeSearchResults)
@@ -273,6 +275,9 @@ namespace Files.App.ViewModels.Layouts
 					return;
 				var workingDirectoryPath = _associatedInstance.ShellViewModel.WorkingDirectory
 					?? throw new InvalidOperationException("The shell page does not have a working directory.");
+
+				if (await ShellDropMenu.TryShowAsync(e, workingDirectoryPath))
+					return;
 
 				if (e.DataView.Properties.TryGetValue("Files_ActionBinder", out var actionBinder) && actionBinder is "Files_ShelfBinder")
 				{

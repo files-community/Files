@@ -1159,6 +1159,8 @@ namespace Files.App.Views.Layouts
 			if (item is null)
 				return;
 
+			ShellDropMenu.TrackDragOver(e);
+
 			DragOperationDeferral? deferral = null;
 
 			try
@@ -1288,6 +1290,9 @@ namespace Files.App.Views.Layouts
 							?? throw new InvalidOperationException("The layout page does not have a parent shell page.");
 						var targetPath = (item as IShortcutItem)?.TargetPath;
 						var destination = !string.IsNullOrEmpty(targetPath) ? targetPath : item.GetRequiredPath();
+						if (await ShellDropMenu.TryShowAsync(e, destination))
+							return;
+
 						await parentShellPage.FilesystemHelpers.PerformOperationTypeAsync(e.AcceptedOperation, e.DataView, destination, false, true, item.IsExecutable, item.IsScriptFile);
 					},
 					App.Logger);

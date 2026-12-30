@@ -473,6 +473,13 @@ namespace Files.App.ViewModels.UserControls
 
 			var deferral = e.GetDeferral();
 
+			if (await ShellDropMenu.TryShowAsync(e, pathBoxItem.Path))
+			{
+				deferral.Complete();
+				_lockFlag = false;
+				return;
+			}
+
 			var signal = new AsyncManualResetEvent();
 
 			PathBoxItemDropped?.Invoke(this, new PathBoxItemDroppedEventArgs()
@@ -495,6 +502,8 @@ namespace Files.App.ViewModels.UserControls
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		public async Task PathBoxItem_DragOver(object sender, DragEventArgs e)
 		{
+			ShellDropMenu.TrackDragOver(e);
+
 			if (IsSingleItemOverride ||
 				((FrameworkElement)sender).DataContext is not PathBoxItem pathBoxItem ||
 				pathBoxItem.Path == "Home" ||
