@@ -1691,7 +1691,7 @@ namespace Files.App.ViewModels
 					await dispatcherQueue.EnqueueOrInvokeAsync(async () =>
 					{
 						var image = await iconCacheService.GetIconImageAsync(item.ItemPath, item.FileExtension, item.IsFolder, thumbnailSize);
-						if (image is not null)
+						if (image is not null && !cancellationToken.IsCancellationRequested)
 							item.FileImage = image;
 					}, Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 
@@ -1722,7 +1722,7 @@ namespace Files.App.ViewModels
 					if (result is not null)
 					{
 						var image = await result.ToBitmapAsync();
-						if (image is not null)
+						if (image is not null && !cancellationToken.IsCancellationRequested)
 							item.FileImage = image;
 					}
 
@@ -1804,9 +1804,9 @@ namespace Files.App.ViewModels
 					{
 						await dispatcherQueue.EnqueueOrInvokeAsync(async () =>
 						{
-							// Assign FileImage property
+							// Assign FileImage property, unless the size changed while the thumbnail was loading
 							var image = await result.ToBitmapAsync();
-							if (image is not null)
+							if (image is not null && !cancellationToken.IsCancellationRequested)
 								item.FileImage = image;
 						}, Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal);
 					}
