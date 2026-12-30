@@ -168,6 +168,8 @@ namespace Files.App.Data.Models
 				IncludeEmptyDirectories = true,
 				EncryptHeaders = true,
 				PreserveDirectoryRoot = sources.Length > 1,
+				// The events of every file would otherwise be handled on the UI thread
+				EventSynchronization = EventSynchronizationStrategy.AlwaysSynchronous,
 			};
 
 			compressor.CustomParameters.Add("mt", CPUThreads.ToString());
