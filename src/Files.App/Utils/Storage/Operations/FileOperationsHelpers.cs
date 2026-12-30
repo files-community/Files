@@ -221,7 +221,7 @@ namespace Files.App.Utils.Storage
 
 			return STATask.Run(async () =>
 			{
-				using var op = new ShellFileOperations2();
+				using var op = new ShellFileOperations2(inProcess: !asAdmin);
 
 				op.Options = FILEOPERATION_FLAGS.FOF_SILENT | FILEOPERATION_FLAGS.FOF_NOCONFIRMATION | FILEOPERATION_FLAGS.FOF_NOERRORUI;
 
@@ -428,7 +428,7 @@ namespace Files.App.Utils.Storage
 
 			return STATask.Run(async () =>
 			{
-				using var op = new ShellFileOperations2();
+				using var op = new ShellFileOperations2(inProcess: !asAdmin);
 				var shellOperationResult = new ShellOperationResult();
 
 				op.Options = FILEOPERATION_FLAGS.FOF_NOCONFIRMMKDIR | FILEOPERATION_FLAGS.FOF_SILENT | FILEOPERATION_FLAGS.FOF_NOERRORUI;
@@ -568,7 +568,7 @@ namespace Files.App.Utils.Storage
 
 			return STATask.Run(async () =>
 			{
-				using var op = new ShellFileOperations2();
+				using var op = new ShellFileOperations2(inProcess: !asAdmin);
 
 				var shellOperationResult = new ShellOperationResult();
 

@@ -25,10 +25,11 @@ namespace Files.App.Utils.Shell
 
 		/// <summary>Initializes a new instance of the <see cref="ShellFileOperations2"/> class.</summary>
 		/// <param name="owner">The window that owns the modal dialog. This value can be <see langword="null"/>.</param>
-		public ShellFileOperations2(HWND owner = default)
+		/// <param name="inProcess">Whether to create the engine in this process instead of a COM surrogate.</param>
+		public ShellFileOperations2(HWND owner = default, bool inProcess = false)
 		{
-			// Use CLSCTX_LOCAL_SERVER to prevent the elevation dialog from appearing behind the app window.
-			PInvoke.CoCreateInstance(typeof(FileOperation).GUID, null, CLSCTX.CLSCTX_LOCAL_SERVER, out IFileOperation? fileOperation).ThrowOnFailure();
+			// Out of process keeps the elevation prompt in front of the app window
+			PInvoke.CoCreateInstance(typeof(FileOperation).GUID, null, inProcess ? CLSCTX.CLSCTX_INPROC_SERVER : CLSCTX.CLSCTX_LOCAL_SERVER, out IFileOperation? fileOperation).ThrowOnFailure();
 			operation = fileOperation;
 			Operation.SetOperationFlags(options).ThrowOnFailure();
 			if (!owner.IsNull)
