@@ -485,73 +485,46 @@ namespace Files.App.Views.Layouts
 				next.FileList.Focus(FocusState.Programmatic);
 		}
 
-		private const int PendingFocusCheckMs = 16;
-		private const int PendingFocusTimeoutMs = 1000;
-
 		private Microsoft.UI.Dispatching.DispatcherQueueTimer? pendingFocusTimer;
 
 		/// <summary>
-		/// Moves the focus to the next column once its page is loaded, such as right after the column was opened.
+		/// Moves the focus to the next column once its items are shown, such as right after the column was opened.
 		/// </summary>
 		[WinRT.DynamicWindowsRuntimeCast(typeof(DependencyObject))]
 		public void MoveFocusToNextBladeWhenReady(int currentBladeIndex)
 		{
 			CancelPendingFocus();
-
-			// There's nothing to wait for when no column was opened
 			if (currentBladeIndex <= 0 || currentBladeIndex >= ColumnHost.ActiveBlades.Count)
 				return;
 
 			var sourceBlade = ColumnHost.ActiveBlades[currentBladeIndex - 1];
 			var targetBlade = ColumnHost.ActiveBlades[currentBladeIndex];
-			var waited = Stopwatch.StartNew();
+			var deadline = Environment.TickCount64 + 1000;
+			var timer = pendingFocusTimer ??= DispatcherQueue.CreateTimer();
+			TryMoveFocus();
 
-			// The column's page is set a few dispatcher turns after the column is added, and its items arrive after that, so it's checked for a short while.
-			// It gives up if the column is replaced or closed, or the focus leaves the column the key was pressed in.
-			pendingFocusTimer = DispatcherQueue.CreateTimer();
-			pendingFocusTimer.Interval = TimeSpan.FromMilliseconds(PendingFocusCheckMs);
-			pendingFocusTimer.IsRepeating = true;
-			pendingFocusTimer.Tick += (timer, _) =>
+			// The column's page is set a few dispatcher turns after it's opened and its items arrive after that, so it's checked until then
+			void TryMoveFocus()
 			{
-				if (timer != pendingFocusTimer)
-				{
-					timer.Stop();
-					return;
-				}
-
+				// Gives up if the column was replaced or closed, or the focus left the column the key was pressed in
 				if (XamlRoot is null ||
 					ColumnHost.ActiveBlades.ElementAtOrDefault(currentBladeIndex) != targetBlade ||
 					(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject)?.FindAscendant<BladeItem>() != sourceBlade)
-				{
-					CancelPendingFocus();
 					return;
-				}
 
 				var column = RetrieveBladeColumnViewBase(targetBlade);
-				if (column?.FileList is not { IsLoaded: true } fileList)
-				{
-					if (waited.ElapsedMilliseconds > PendingFocusTimeoutMs)
-						CancelPendingFocus();
-					return;
-				}
+				var isTimedOut = Environment.TickCount64 > deadline;
 
-				// Wait for the first items so that the first one can be selected, unless the folder is empty or slow to load
-				if (fileList.Items.Count > 0 ||
-					column.ParentShellPageInstance?.ShellViewModel?.LoadState is ItemLoadState.Completed ||
-					waited.ElapsedMilliseconds > PendingFocusTimeoutMs)
-				{
-					CancelPendingFocus();
+				// Waits for the first items so that the first one is selected, unless the folder is empty or slow to load
+				if (column?.FileList is { IsLoaded: true } fileList &&
+					(fileList.Items.Count > 0 || column.ParentShellPageInstance?.ShellViewModel?.LoadState is ItemLoadState.Completed || isTimedOut))
 					MoveFocusToNextBlade(currentBladeIndex);
-				}
-			};
-			pendingFocusTimer.Start();
+				else if (!isTimedOut)
+					timer.Debounce(TryMoveFocus, TimeSpan.FromMilliseconds(16));
+			}
 		}
 
-		public void CancelPendingFocus()
-		{
-			pendingFocusTimer?.Stop();
-			pendingFocusTimer = null;
-		}
+		public void CancelPendingFocus() => pendingFocusTimer?.Stop();
 
 		[WinRT.DynamicWindowsRuntimeCast(typeof(Frame))]
 		private ColumnLayoutPage? RetrieveBladeColumnViewBase(BladeItem blade)

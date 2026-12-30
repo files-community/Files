@@ -32,11 +32,6 @@ namespace Files.App.Views.Layouts
 		// True while the selection is being moved with the keyboard, until the next pointer press
 		private bool isSelectingWithKeyboard;
 
-		// True once the next column was closed for the keys that are following each other quickly
-		private bool isNextColumnClosedForKeys;
-
-		private const int KeyboardOpenDelayMs = 150;
-
 		private ColumnsLayoutPage? columnsOwner;
 
 		/// <summary>
@@ -122,10 +117,6 @@ namespace Files.App.Views.Layouts
 			SetRowStyle(openedFolderPresenter, null);
 			openedFolderPresenter = lvi;
 			SetRowStyle(openedFolderPresenter, this.Resources["PathTracedRowStyle"] as Style);
-
-			// A folder opened any other way needs closing again if the keys move on from it
-			if (lvi is not null)
-				isNextColumnClosedForKeys = false;
 
 			if (openedFolderItem is not null)
 				openedFolderItem.PropertyChanged -= OpenedFolderItem_PropertyChanged;
@@ -489,24 +480,14 @@ namespace Files.App.Views.Layouts
 			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
 			{
 				// A folder selected with the keyboard opens at once, but while the keys follow each other quickly,
-				// e.g. when Down is held, only the one the selection stops on is opened
-				if (isSelectingWithKeyboard && keyboardOpenTimer.IsRunning)
-				{
-					// Up and Down clear the opened folder before the selection moves, so the column is closed once here
-					if (!isNextColumnClosedForKeys)
-					{
-						CloseFolder();
-						isNextColumnClosedForKeys = true;
-					}
-				}
-				else
-				{
-					isNextColumnClosedForKeys = false;
+				// e.g. when Down is held, the folder opened before is closed and only the one the selection stops on is opened
+				if (!isSelectingWithKeyboard || !keyboardOpenTimer.IsRunning)
 					TryOpenSelectedFolder();
-				}
+				else if (openedFolderPresenter is not null)
+					CloseFolder();
 
 				if (isSelectingWithKeyboard)
-					keyboardOpenTimer.Debounce(OpenFolderSelectedWithKeyboard, TimeSpan.FromMilliseconds(KeyboardOpenDelayMs));
+					keyboardOpenTimer.Debounce(OpenFolderSelectedWithKeyboard, TimeSpan.FromMilliseconds(150));
 			}
 			else if (SelectedItems?.Count > 1
 				|| SelectedItem?.PrimaryItemAttribute is StorageItemTypes.File
@@ -521,7 +502,6 @@ namespace Files.App.Views.Layouts
 
 		private void OpenFolderSelectedWithKeyboard()
 		{
-			isNextColumnClosedForKeys = false;
 			if (SelectedItems?.Count == 1 && SelectedItem?.PrimaryItemAttribute is StorageItemTypes.Folder)
 				TryOpenSelectedFolder();
 		}
@@ -657,7 +637,9 @@ namespace Files.App.Views.Layouts
 			}
 			else if (e.Key == VirtualKey.Up || e.Key == VirtualKey.Down)
 			{
-				ClearOpenedFolderSelectionIndicator();
+				// While the keys follow each other quickly, the opened folder stays marked so that the next selection change closes its column
+				if (!keyboardOpenTimer.IsRunning)
+					ClearOpenedFolderSelectionIndicator();
 
 				// If list has only one item, select it on arrow down/up (#5681)
 				if (!IsItemSelected)
