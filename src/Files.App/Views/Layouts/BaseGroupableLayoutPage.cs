@@ -76,7 +76,6 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked += ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked += ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked += ItemManipulationModel_AddSelectedItemInvoked;
-			ItemManipulationModel.TryKeepSelection = TryKeepSelection;
 			ItemManipulationModel.AddSelectedItemsInvoked += ItemManipulationModel_AddSelectedItemsInvoked;
 			ItemManipulationModel.AddSelectedItemsCompleted += ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked += ItemManipulationModel_RemoveSelectedItemInvoked;
@@ -98,7 +97,6 @@ namespace Files.App.Views.Layouts
 			ItemManipulationModel.ClearSelectionInvoked -= ItemManipulationModel_ClearSelectionInvoked;
 			ItemManipulationModel.InvertSelectionInvoked -= ItemManipulationModel_InvertSelectionInvoked;
 			ItemManipulationModel.AddSelectedItemInvoked -= ItemManipulationModel_AddSelectedItemInvoked;
-			ItemManipulationModel.TryKeepSelection = null;
 			ItemManipulationModel.AddSelectedItemsInvoked -= ItemManipulationModel_AddSelectedItemsInvoked;
 			ItemManipulationModel.AddSelectedItemsCompleted -= ItemManipulationModel_AddSelectedItemsCompleted;
 			ItemManipulationModel.RemoveSelectedItemInvoked -= ItemManipulationModel_RemoveSelectedItemInvoked;
@@ -270,20 +268,6 @@ namespace Files.App.Views.Layouts
 			RootZoom.IsZoomedInViewActive = true;
 		}
 
-		// Cached pages still have their selection when switching back to their layout
-		private bool TryKeepSelection(List<ListedItem> items)
-		{
-			if (items.Count <= 1 || ListViewBase.SelectedItems.Count != items.Count)
-				return false;
-
-			var selectedItems = ListViewBase.SelectedItems.Cast<ListedItem>().ToList();
-			if (!selectedItems.ToHashSet().SetEquals(items))
-				return false;
-
-			SelectedItems = selectedItems;
-			return true;
-		}
-
 		private void ItemManipulationModel_AddSelectedItemsInvoked(object? sender, List<ListedItem> items)
 		{
 			if (items.Count <= 1 || NextRenameIndex != 0)
@@ -296,6 +280,15 @@ namespace Files.App.Views.Layouts
 			var itemsToSelect = items.ToHashSet<object>();
 			var ranges = new List<ItemIndexRange>();
 			var allItems = ListViewBase.Items.ToList();
+
+			// The focus depends on the first selected item, so it's still selected before the others
+			var firstItemIndex = allItems.IndexOf(items[0]);
+			if (firstItemIndex > allItems.FindIndex(itemsToSelect.Contains))
+			{
+				itemsToSelect.Remove(items[0]);
+				ranges.Add(new(firstItemIndex, 1));
+			}
+
 			for (int index = 0; index < allItems.Count; index++)
 			{
 				var firstIndex = index;

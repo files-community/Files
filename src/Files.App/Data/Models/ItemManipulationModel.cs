@@ -98,14 +98,8 @@ namespace Files.App.Data.Models
 			AddSelectedItem(item);
 		}
 
-		public Func<List<ListedItem>, bool>? TryKeepSelection { get; set; }
-
 		public void SetSelectedItems(List<ListedItem> items)
 		{
-			// Clearing a large selection is slow, so it's kept when the same items are already selected
-			if (TryKeepSelection?.Invoke(items) is true)
-				return;
-
 			ClearSelection();
 			AddSelectedItems(items);
 		}
