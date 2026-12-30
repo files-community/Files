@@ -537,7 +537,8 @@ namespace Files.App.Views
 
 		private void PreviewPane_Loaded(object sender, RoutedEventArgs e)
 		{
-			_updateDateDisplayTimer.Start();
+			if (App.AppModel.IsMainWindowVisible)
+				_updateDateDisplayTimer.Start();
 		}
 
 		private void PreviewPane_Unloaded(object sender, RoutedEventArgs e)
@@ -555,14 +556,18 @@ namespace Files.App.Views
 
 		private void AppModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName != nameof(AppModel.IsMainWindowClosed))
+			if (e.PropertyName is not (nameof(AppModel.IsMainWindowClosed) or nameof(AppModel.IsMainWindowVisible)))
 				return;
 
-			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging
-			if (App.AppModel.IsMainWindowClosed)
+			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging.
+			// While the window is minimized nothing shows the labels, so they're updated once it's shown again.
+			if (App.AppModel.IsMainWindowClosed || !App.AppModel.IsMainWindowVisible)
 				_updateDateDisplayTimer.Stop();
 			else if (InfoPane is not null && InfoPane.IsLoaded)
+			{
+				InfoPane.ViewModel.UpdateDateDisplay();
 				_updateDateDisplayTimer.Start();
+			}
 		}
 
 		private void Page_SizeChanged(object sender, SizeChangedEventArgs e)

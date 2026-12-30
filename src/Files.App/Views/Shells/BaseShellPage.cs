@@ -158,7 +158,8 @@ namespace Files.App.Views.Shells
 					if (value)
 					{
 						_IsCurrentInstanceTCS.TrySetResult();
-						_updateDateDisplayTimer?.Start();
+						if (App.AppModel.IsMainWindowVisible)
+							_updateDateDisplayTimer?.Start();
 						ShellViewModel?.UpdateDateDisplay();
 					}
 					else
@@ -232,14 +233,18 @@ namespace Files.App.Views.Shells
 
 		private void AppModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName != nameof(AppModel.IsMainWindowClosed))
+			if (e.PropertyName is not (nameof(AppModel.IsMainWindowClosed) or nameof(AppModel.IsMainWindowVisible)))
 				return;
 
-			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging
-			if (App.AppModel.IsMainWindowClosed)
+			// Ticks dispatched during dispatcher queue shutdown crash in CoreMessaging.
+			// While the window is minimized nothing shows the labels, so they're updated once it's shown again.
+			if (App.AppModel.IsMainWindowClosed || !App.AppModel.IsMainWindowVisible)
 				_updateDateDisplayTimer?.Stop();
 			else if (IsCurrentInstance)
+			{
+				UpdateDateDisplayIfNeeded();
 				_updateDateDisplayTimer?.Start();
+			}
 		}
 
 		protected void NotifyPropertyChanged([CallerMemberName] string propertyName = "")
@@ -931,6 +936,11 @@ namespace Files.App.Views.Shells
 			if (App.AppModel.IsMainWindowClosed)
 				return;
 
+			UpdateDateDisplayIfNeeded();
+		}
+
+		private void UpdateDateDisplayIfNeeded()
+		{
 			if (userSettingsService.GeneralSettingsService.DateTimeFormat != _lastDateTimeFormats)
 			{
 				_lastDateTimeFormats = userSettingsService.GeneralSettingsService.DateTimeFormat;
