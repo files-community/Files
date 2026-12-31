@@ -347,6 +347,29 @@ namespace Files.App.Views.Layouts
 			}
 		}
 
+		private static class SelectionCheckboxCache
+		{
+			// On the row's template root, so it survives managed wrapper recreation and is dropped when the row is re-templated
+			public static readonly DependencyProperty CheckboxProperty =
+				DependencyProperty.RegisterAttached("Checkbox", typeof(CheckBox), typeof(SelectionCheckboxCache), new PropertyMetadata(null));
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+		protected static CheckBox? LoadSelectionCheckbox(SelectorItem container)
+		{
+			var root = container.ContentTemplateRoot;
+			if ((root as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox checkbox)
+				return null;
+
+			root.SetValue(SelectionCheckboxCache.CheckboxProperty, checkbox);
+			return checkbox;
+		}
+
+		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
+		protected static CheckBox? GetSelectionCheckbox(SelectorItem container)
+			=> container.ContentTemplateRoot?.GetValue(SelectionCheckboxCache.CheckboxProperty) as CheckBox;
+
 		/// <summary>
 		/// Shrinks the selection checkbox to fit compact rows
 		/// </summary>

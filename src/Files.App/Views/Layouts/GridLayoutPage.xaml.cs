@@ -847,23 +847,6 @@ namespace Files.App.Views.Layouts
 			FileList.Focus(FocusState.Programmatic);
 		}
 
-		private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SelectorItem, Tuple<object?, CheckBox>> selectionCheckboxCache = new();
-
-		// The template-root identity check invalidates the cache when a container is re-templated
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		private CheckBox? GetSelectionCheckbox(SelectorItem container)
-		{
-			var root = container.ContentTemplateRoot;
-			if (selectionCheckboxCache.TryGetValue(container, out var cached) && ReferenceEquals(cached.Item1, root))
-				return cached.Item2;
-
-			if (container.FindDescendant("SelectionCheckbox") is not CheckBox checkbox)
-				return null;
-
-			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
-			return checkbox;
-		}
-
 		// A recycled container measures as an empty placeholder, and the panel takes the size of every cell from the first item
 		private void FileList_ChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
 		{
@@ -946,18 +929,6 @@ namespace Files.App.Views.Layouts
 			container.PointerEntered -= Container_PointerEntered_LoadSelectionCheckbox;
 			if (LoadSelectionCheckbox(container) is { } selectionCheckbox)
 				ApplyCheckboxSelectionState(container, selectionCheckbox, container.IsSelected);
-		}
-
-		[DynamicWindowsRuntimeCast(typeof(CheckBox))]
-		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-		private CheckBox? LoadSelectionCheckbox(SelectorItem container)
-		{
-			var root = container.ContentTemplateRoot;
-			if ((root as FrameworkElement)?.FindName("SelectionCheckbox") is not CheckBox checkbox)
-				return null;
-
-			selectionCheckboxCache.AddOrUpdate(container, new Tuple<object?, CheckBox>(root, checkbox));
-			return checkbox;
 		}
 
 		private void HookSelectionCheckbox(CheckBox selectionCheckbox)
