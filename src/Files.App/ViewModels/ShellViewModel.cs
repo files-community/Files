@@ -833,15 +833,17 @@ namespace Files.App.ViewModels
 
 		private async void App_ServerChanged(object? sender, string name)
 		{
+			// Search results list folders from other parents
 			if (isDisposed || !ServerChangeNames.TryGetFolderUpdatedPath(name, out var path) ||
-				!string.Equals(Path.GetDirectoryName(path)?.TrimEnd('\\'), WorkingDirectory?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+				(!IsSearchResults && !IsShownFolder(Path.GetDirectoryName(path) ?? string.Empty)))
 				return;
 
 			// The folder watcher doesn't see changes inside subfolders, such as a new custom icon
 			// Folders that aren't on screen load their icon when they're scrolled into view
 			var item = filesAndFolders.ToList().FirstOrDefault(x => x.IsFolder && x.ItemPropertiesInitialized && string.Equals(x.ItemPath, path, StringComparison.OrdinalIgnoreCase));
+			var cancellationToken = loadPropsCTS.Token;
 			if (item is not null)
-				await SafetyExtensions.IgnoreExceptions(() => Task.Run(() => LoadThumbnailAsync(item, loadPropsCTS.Token)), App.Logger);
+				await SafetyExtensions.IgnoreExceptions(() => Task.Run(() => LoadThumbnailAsync(item, cancellationToken)), App.Logger);
 		}
 
 		public async Task CalculateFolderSizeAsync(ListedItem item, CancellationToken cancellationToken = default)
