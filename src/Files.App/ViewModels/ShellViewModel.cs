@@ -188,6 +188,7 @@ namespace Files.App.ViewModels
 		private CancellationTokenSource semaphoreCTS;
 		private CancellationTokenSource loadPropsCTS;
 		private CancellationTokenSource watcherCTS;
+		private Task<IntPtr>? watchHandleTask;
 		private CancellationTokenSource? searchCTS;
 		private CancellationTokenSource? updateTagGroupCTS;
 		private CancellationTokenSource? filterDebounceCS;
@@ -2588,6 +2589,7 @@ namespace Files.App.ViewModels
 			{
 				// Make sure item count is updated
 				DirectoryInfoUpdated?.Invoke(this, EventArgs.Empty);
+				CloseUnusedWatchHandle();
 				enumFolderSemaphore.Release();
 			}
 
@@ -2637,8 +2639,8 @@ namespace Files.App.ViewModels
 						IsTypeGitRepository = IsValidGitDirectory
 					});
 
-					if (!HasNoWatcher)
-						WatchForDirectoryChanges(path, syncStatus);
+					if (!HasNoWatcher && watchHandleTask is not null)
+						WatchForDirectoryChanges(path, syncStatus, await watchHandleTask);
 					if (IsValidGitDirectory)
 						WatchForGitChanges();
 					break;
@@ -2715,6 +2717,7 @@ namespace Files.App.ViewModels
 			var workingDirectory = WorkingDirectory
 				?? throw new InvalidOperationException("The working directory has not been initialized.");
 			enumeratedCloudSyncStatus = null;
+			CloseUnusedWatchHandle();
 
 			// Flag to use FindFirstFileExFromApp or StorageFolder enumeration - Use storage folder for Box Drive (#4629)
 			var isBoxFolder = CloudDrivesManager.Drives.FirstOrDefault(x => x.Text == "Box")?.Path?.TrimEnd('\\') is string boxFolder && path.StartsWith(boxFolder);
@@ -2754,6 +2757,10 @@ namespace Files.App.ViewModels
 			int errorCode = 0;
 			if (!enumFromStorageFolder)
 			{
+				// Opened off the UI thread while the folder is listed
+				if (!isWslDistro && !isMtp && !isShellFolder)
+					watchHandleTask = Task.Run(() => OpenWatchHandle(path));
+
 				(hFile, findData, errorCode) = await Task.Run(() =>
 				{
 					var hFileTsk = FindFirstFileExFromAppSafe(
@@ -2937,6 +2944,10 @@ namespace Files.App.ViewModels
 						// The list now belongs to the folder that was opened next
 						if (cancellationToken.IsCancellationRequested)
 							return;
+
+						// Waits for the handle so the watcher starts right after the list is shown
+						if (watchHandleTask is not null)
+							await watchHandleTask.WaitAsync(cancellationToken);
 
 						filesAndFolders.AddRange(fileList);
 
@@ -3280,15 +3291,28 @@ namespace Files.App.ViewModels
 			});
 		}
 
-		private void WatchForDirectoryChanges(string path, CloudDriveSyncStatus syncStatus)
+		// Opens a folder to read its changes with DirectoryChangesReader
+		private static IntPtr OpenWatchHandle(string path)
+			=> Win32PInvoke.CreateFileFromApp(path, 1, 1 | 2 | 4,
+				IntPtr.Zero, 3, (uint)Win32PInvoke.File_Attributes.BackupSemantics | (uint)Win32PInvoke.File_Attributes.Overlapped, IntPtr.Zero);
+
+		// Closes the handle of a folder that isn't watched after all, without waiting for it to open
+		private void CloseUnusedWatchHandle()
+		{
+			Interlocked.Exchange(ref watchHandleTask, null)?.ContinueWith(t =>
+			{
+				if (t.Result.ToInt64() != -1)
+					Win32PInvoke.CloseHandle(t.Result);
+			}, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+		}
+
+		private void WatchForDirectoryChanges(string path, CloudDriveSyncStatus syncStatus, IntPtr hWatchDir)
 		{
 			// Enumeration is fire-and-forget; don't set up a watcher on a disposed view model.
 			if (isDisposed)
 				return;
 
 			Debug.WriteLine($"WatchForDirectoryChanges: {path}");
-			var hWatchDir = Win32PInvoke.CreateFileFromApp(path, 1, 1 | 2 | 4,
-				IntPtr.Zero, 3, (uint)Win32PInvoke.File_Attributes.BackupSemantics | (uint)Win32PInvoke.File_Attributes.Overlapped, IntPtr.Zero);
 			if (hWatchDir.ToInt64() == -1)
 				return;
 
@@ -3318,6 +3342,9 @@ namespace Files.App.ViewModels
 
 				operationEvent.Set();
 			});
+
+			// The reader closes the handle from here on
+			watchHandleTask = null;
 
 			watcherCTS.Token.Register(() =>
 			{
@@ -3428,15 +3455,7 @@ namespace Files.App.ViewModels
 			if (isDisposed)
 				return;
 
-			var hWatchDir = Win32PInvoke.CreateFileFromApp(
-				GitDirectory!,
-				1,
-				1 | 2 | 4,
-				IntPtr.Zero,
-				3,
-				(uint)Win32PInvoke.File_Attributes.BackupSemantics | (uint)Win32PInvoke.File_Attributes.Overlapped,
-				IntPtr.Zero);
-
+			var hWatchDir = OpenWatchHandle(GitDirectory!);
 			if (hWatchDir.ToInt64() == -1)
 				return;
 
