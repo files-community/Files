@@ -134,6 +134,11 @@ public static class ShellImage
 		if (string.IsNullOrWhiteSpace(path))
 			return null;
 
+		// On a share, opening the item costs server opens, so it isn't opened to ask for a thumbnail its type can't have.
+		// Local items are always asked, as a cloud provider can give thumbnails to any type in its folders
+		if (iconOptions.HasFlag(IconOptions.ReturnThumbnailOnly) && !isFolder && IsNetworkPath(path) && !CanHaveThumbnail(path))
+			return null;
+
 		byte[]? iconData = null;
 
 		// Attempt to get file icon/thumbnail using IShellItemImageFactory GetImage
@@ -224,6 +229,66 @@ public static class ShellImage
 
 			return iconData;
 		}
+	}
+
+	// The handler interfaces the shell asks a file type for a thumbnail: IThumbnailProvider, then IExtractImage
+	private static readonly string[] _thumbnailHandlerIids = ["{e357fccd-a995-4576-b01f-234630154e96}", "{BB2E617C-0920-11d1-9A0B-00C04FC2D6C1}"];
+
+	// A type with a handler is remembered, and one without is checked again after five minutes so a handler installed meanwhile is seen;
+	// past 512 types all are dropped
+	private static readonly ConcurrentDictionary<string, long> _thumbnailHandlerLookups = new(StringComparer.OrdinalIgnoreCase);
+	private const long NoThumbnailHandlerLifetimeMs = 5 * 60 * 1000;
+
+	/// <summary>
+	/// Returns whether a file can have a thumbnail: a shortcut shows its target's, and other files need a thumbnail handler registered for their type.
+	/// A file without an extension is always asked, as there is no type to check.
+	/// </summary>
+	private static bool CanHaveThumbnail(string path)
+	{
+		var extension = Path.GetExtension(path);
+		if (string.IsNullOrEmpty(extension) || FileExtensionHelpers.IsShortcutOrUrlFile(extension))
+			return true;
+
+		// The value is when the answer expires, which for a type with a handler is never
+		if (_thumbnailHandlerLookups.TryGetValue(extension, out var expiresAt) && Environment.TickCount64 < expiresAt)
+			return expiresAt is long.MaxValue;
+
+		// A lookup that failed for another reason than a missing handler isn't kept, and the item is asked
+		bool? found = false;
+		foreach (var iid in _thumbnailHandlerIids)
+		{
+			found = HasShellExtension(extension, iid);
+			if (found is not false)
+				break;
+		}
+
+		if (found is { } result)
+		{
+			if (_thumbnailHandlerLookups.Count > 512)
+				_thumbnailHandlerLookups.Clear();
+
+			_thumbnailHandlerLookups[extension] = result ? long.MaxValue : Environment.TickCount64 + NoThumbnailHandlerLifetimeMs;
+		}
+
+		return found ?? true;
+	}
+
+	/// <summary>Returns whether a shell extension is registered for the type, or null when the lookup failed.</summary>
+	private static unsafe bool? HasShellExtension(string extension, string handlerIid)
+	{
+		uint cchOutput = 0;
+		HRESULT result;
+		fixed (char* pszAssoc = extension, pszExtra = handlerIid)
+		{
+			// A registered handler is returned as its CLSID; only its length is asked for, as the CLSID itself isn't needed
+			result = PInvoke.AssocQueryString(ASSOCF.ASSOCF_INIT_DEFAULTTOSTAR, ASSOCSTR.ASSOCSTR_SHELLEXTENSION, new PWSTR(pszAssoc), new PWSTR(pszExtra), default, &cchOutput);
+		}
+
+		if (cchOutput > 1)
+			return true;
+
+		// Nothing registered gives HRESULT_FROM_WIN32 of ERROR_NO_ASSOCIATION, or of ERROR_FILE_NOT_FOUND for a missing key
+		return result.Value is unchecked((int)0x80070483) or unchecked((int)0x80070002) ? false : null;
 	}
 
 	/// <summary>Returns whether the path is on a network share; MTP device paths (\\?\) are not.</summary>
