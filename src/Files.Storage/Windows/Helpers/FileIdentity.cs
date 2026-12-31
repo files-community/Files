@@ -51,4 +51,45 @@ public static class FileIdentity
 		}
 		return null;
 	}
+
+	/// <summary>Gets a file's change time, write time and attributes, which together change whenever its content, metadata or name does.</summary>
+	/// <returns>The values, or null if they can't be read or the file system keeps no change time.</returns>
+	public static (long ChangeTime, long LastWriteTime, uint Attributes)? GetChangeStamp(string filePath)
+	{
+		using var handle = PInvoke.CreateFile(filePath, (uint)FILE_ACCESS_RIGHTS.FILE_READ_ATTRIBUTES, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS, null);
+		FILE_BASIC_INFO info = default;
+		if (handle.IsInvalid || !PInvoke.GetFileInformationByHandleEx(handle, FILE_INFO_BY_HANDLE_CLASS.FileBasicInfo, MemoryMarshal.AsBytes(new Span<FILE_BASIC_INFO>(ref info))) || info.ChangeTime == 0)
+			return null;
+
+		return (info.ChangeTime, info.LastWriteTime, info.FileAttributes);
+	}
+
+	/// <summary>Gets the change stamps of a folder's files by name, as <see cref="GetChangeStamp"/> does, from one directory query.</summary>
+	/// <returns>The stamps, or as many as were read before an error.</returns>
+	public static Dictionary<string, (long ChangeTime, long LastWriteTime, uint Attributes)> GetChildChangeStamps(string folderPath)
+	{
+		var stamps = new Dictionary<string, (long, long, uint)>(StringComparer.Ordinal);
+		var buffer = new byte[64 * 1024];
+		try
+		{
+			using var handle = PInvoke.CreateFile(folderPath, (uint)FILE_ACCESS_RIGHTS.FILE_LIST_DIRECTORY, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS, null);
+			while (!handle.IsInvalid && PInvoke.GetFileInformationByHandleEx(handle, FILE_INFO_BY_HANDLE_CLASS.FileFullDirectoryInfo, buffer))
+			{
+				// FILE_FULL_DIR_INFO entries: next offset at 0, LastWriteTime at 24, ChangeTime at 32, attributes at 56, name length at 60, name at 68
+				for (int offset = 0, next = 1; next > 0; offset += next)
+				{
+					next = BitConverter.ToInt32(buffer, offset);
+					var (changeTime, attributes) = (BitConverter.ToInt64(buffer, offset + 32), BitConverter.ToUInt32(buffer, offset + 56));
+					if (changeTime != 0 && (attributes & (uint)FileAttributes.Directory) == 0)
+						stamps[System.Text.Encoding.Unicode.GetString(buffer, offset + 68, BitConverter.ToInt32(buffer, offset + 60))] = (changeTime, BitConverter.ToInt64(buffer, offset + 24), attributes);
+				}
+			}
+		}
+		catch (Exception)
+		{
+			// A partial list only costs the missing files a full load next time
+		}
+
+		return stamps;
+	}
 }

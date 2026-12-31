@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Windows.Foundation;
 using Windows.Storage;
@@ -43,6 +44,9 @@ namespace Files.App.ViewModels
 		private readonly ConcurrentQueue<(uint Action, string FileName)> operationQueue;
 		private readonly ConcurrentQueue<uint> gitChangesQueue;
 		private readonly ConcurrentDictionary<string, bool> itemLoadQueue;
+		// Rows whose properties loaded
+		private readonly ConditionalWeakTable<ListedItem, object?> loadedItems = new();
+		private Tuple<string, Task<Dictionary<string, (long, long, uint)>>>? folderStamps;
 		private readonly AsyncManualResetEvent operationEvent;
 		private readonly AsyncManualResetEvent gitChangedEvent;
 		private readonly DispatcherQueue dispatcherQueue;
@@ -1002,6 +1006,7 @@ namespace Files.App.ViewModels
 				addFilesCTS = new CancellationTokenSource();
 			}
 			CancelExtendedPropertiesLoading();
+			folderStamps = null;
 			foreach (var key in thumbnailRetryDebounce.Keys)
 			{
 				// Only the thread that removes an entry may cancel/dispose it, otherwise
@@ -1028,6 +1033,7 @@ namespace Files.App.ViewModels
 
 			loadPropsCTS.Cancel();
 			loadPropsCTS = new CancellationTokenSource();
+			loadedItems.Clear();
 
 			// Release parked loads so they can observe the cancellation
 			Interlocked.Exchange(ref scrollSettledTcs, null)?.TrySetResult();
@@ -1834,7 +1840,7 @@ namespace Files.App.ViewModels
 		}
 
 		// Loads extended file properties off the critical path so a slow per-file read never blocks the row's essentials.
-		private async Task LoadExtendedFilePropertiesInBackgroundAsync(ListedItem item, BaseStorageFile file, CancellationToken token)
+		private async Task LoadExtendedFilePropertiesInBackgroundAsync(ListedItem item, BaseStorageFile file, (long, long, uint)? changeStamp, CancellationToken token)
 		{
 			try
 			{
@@ -1855,20 +1861,13 @@ namespace Files.App.ViewModels
 							? TimeSpan.FromTicks((long)duration).ToString(@"hh\:mm\:ss")
 							: string.Empty;
 
-					switch (true)
-					{
-						case var _ when !string.IsNullOrEmpty(item.ImageDimensions):
-							item.ContextualProperty = $"{Strings.PropertyDimensions.GetLocalizedResource()}: {item.ImageDimensions}";
-							break;
-						case var _ when !string.IsNullOrEmpty(item.MediaDuration):
-							item.ContextualProperty = $"{Strings.PropertyDuration.GetLocalizedResource()}: {item.MediaDuration}";
-							break;
-						case var _ when !string.IsNullOrEmpty(item.FileVersion):
-							item.ContextualProperty = $"{Strings.PropertyVersion.GetLocalizedResource()}: {item.FileVersion}";
-							break;
-					}
+					SetContextualProperty(item);
 				},
 				Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
+
+				// A row whose read failed loads in full again next time, to retry it
+				if (changeStamp is not null && !token.IsCancellationRequested)
+					loadedItems.AddOrUpdate(item, changeStamp);
 			}
 			catch (OperationCanceledException)
 			{
@@ -1878,6 +1877,25 @@ namespace Files.App.ViewModels
 			{
 				// Extended properties are best-effort; ignore failures reading them over the wire
 			}
+		}
+
+		// A first load takes the stamp from the query of the folder started with its Win32 enumeration, if it has finished, rather than opening the file; otherwise it takes none
+		private (long, long, uint)? GetFirstLoadChangeStamp(ListedItem item)
+		{
+			var cached = folderStamps;
+			return cached is not null && cached.Item2.IsCompletedSuccessfully && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(item.ItemPath) ?? string.Empty), cached.Item1, StringComparison.OrdinalIgnoreCase)
+				&& cached.Item2.Result.TryGetValue(Path.GetFileName(item.ItemPath)!, out var stamp) ? stamp : null;
+		}
+
+		private static void SetContextualProperty(ListedItem item)
+		{
+			item.ContextualProperty = true switch
+			{
+				_ when !string.IsNullOrEmpty(item.ImageDimensions) => $"{Strings.PropertyDimensions.GetLocalizedResource()}: {item.ImageDimensions}",
+				_ when !string.IsNullOrEmpty(item.MediaDuration) => $"{Strings.PropertyDuration.GetLocalizedResource()}: {item.MediaDuration}",
+				_ when !string.IsNullOrEmpty(item.FileVersion) => $"{Strings.PropertyVersion.GetLocalizedResource()}: {item.FileVersion}",
+				_ => $"{Strings.Modified.GetLocalizedResource()}: {item.ItemDateModified}",
+			};
 		}
 
 		// This works for recycle bin as well as GetFileFromPathAsync/GetFolderFromPathAsync work
@@ -1911,6 +1929,7 @@ namespace Files.App.ViewModels
 
 				item.ItemPropertiesInitialized = true;
 				var wasSyncStatusLoaded = false;
+				(long, long, uint)? changeStamp = null;
 				var loadGroupHeaderInfo = false;
 				ImageSource? groupImage = null;
 				GroupedCollection<ListedItem>? gp = null;
@@ -1927,6 +1946,19 @@ namespace Files.App.ViewModels
 
 					token.ThrowIfCancellationRequested();
 					await Task.Run(() => LoadThumbnailAsync(item, token));
+
+					// File rows realized again reload only their thumbnail and date label while the file is unchanged since its last load;
+					// folders reload in full for their desktop.ini name. The stamp is read before the load, so a change during it reloads too
+					var wasLoaded = loadedItems.TryGetValue(item, out var loadedStamp);
+					changeStamp = (item.IsFolder && !item.IsArchive) || item.IsShortcut || FtpHelpers.IsFtpPath(item.ItemPath) ? null
+						: wasLoaded ? await Task.Run(() => FileIdentity.GetChangeStamp(item.GetRequiredPath()))
+						: GetFirstLoadChangeStamp(item);
+					if (!loadGroupHeaderInfo && wasLoaded && changeStamp is not null && changeStamp.Equals(loadedStamp))
+					{
+						wasSyncStatusLoaded = true;
+						await dispatcherQueue.EnqueueOrInvokeAsync(() => SetContextualProperty(item), Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
+						return;
+					}
 
 					var isItemNetwork = await DriveHelpers.IsNetworkStorageItemAsync(item.GetRequiredPath());
 
@@ -1988,29 +2020,18 @@ namespace Files.App.ViewModels
 									item.ImageDimensions = imageDimensions;
 									item.FileVersion = fileVersion;
 									item.MediaDuration = mediaDuration;
-
-									switch (true)
-									{
-										case var _ when !string.IsNullOrEmpty(item.ImageDimensions):
-											item.ContextualProperty = $"{Strings.PropertyDimensions.GetLocalizedResource()}: {item.ImageDimensions}";
-											break;
-										case var _ when !string.IsNullOrEmpty(item.MediaDuration):
-											item.ContextualProperty = $"{Strings.PropertyDuration.GetLocalizedResource()}: {item.MediaDuration}";
-											break;
-										case var _ when !string.IsNullOrEmpty(item.FileVersion):
-											item.ContextualProperty = $"{Strings.PropertyVersion.GetLocalizedResource()}: {item.FileVersion}";
-											break;
-										default:
-											item.ContextualProperty = $"{Strings.Modified.GetLocalizedResource()}: {item.ItemDateModified}";
-											break;
-									}
+									SetContextualProperty(item);
 								},
 								Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 
 								await Task.Run(() => SetFileTag(item));
 
+								// On the network the background read caches the row once it loaded
 								if (isItemNetwork)
-									_ = LoadExtendedFilePropertiesInBackgroundAsync(item, matchingStorageFile, token);
+								{
+									_ = LoadExtendedFilePropertiesInBackgroundAsync(item, matchingStorageFile, changeStamp, token);
+									changeStamp = null;
+								}
 
 								wasSyncStatusLoaded = true;
 							}
@@ -2181,6 +2202,9 @@ namespace Files.App.ViewModels
 							}));
 					}
 				}
+
+				if (wasSyncStatusLoaded && changeStamp is not null && !token.IsCancellationRequested)
+					loadedItems.AddOrUpdate(item, changeStamp);
 			}
 			catch (OperationCanceledException)
 			{
@@ -2757,6 +2781,7 @@ namespace Files.App.ViewModels
 			{
 				// Enumerate with the handle opened above; rootFolder only used for Bitlocker
 				currentStorageFolder = null;
+				folderStamps = Tuple.Create(Path.TrimEndingDirectorySeparator(path), Task.Run(() => FileIdentity.GetChildChangeStamps(path)));
 			}
 			else if (workingRoot is not null)
 			{
@@ -3627,6 +3652,7 @@ namespace Files.App.ViewModels
 											if (isExtensionChanged)
 											{
 												updateQueue.Enqueue(newPath);
+												loadedItems.Remove(renamed);
 												_ = LoadExtendedItemPropertiesAsync(renamed);
 											}
 										}
@@ -3864,6 +3890,8 @@ namespace Files.App.ViewModels
 			foreach (var path in paths)
 			{
 				var item = filesAndFolders.ToList().FirstOrDefault(x => x.GetRequiredPath().Equals(path, StringComparison.OrdinalIgnoreCase));
+				if (item is not null)
+					loadedItems.Remove(item);
 				if (item is not null && item.NeedsDelayedThumbnailLoad)
 				{
 					App.Logger.LogInformation("FILE_ACTION_MODIFIED thumbnail retry triggered [{Id}] '{Extension}'.", path.GetHashCode(), Path.GetExtension(path));
