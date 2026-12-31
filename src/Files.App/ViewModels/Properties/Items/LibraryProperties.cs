@@ -45,8 +45,10 @@ namespace Files.App.ViewModels.Properties
 		{
 			var libraryPath = Library.GetRequiredPath();
 			var fileAttributes = Win32Helper.GetFileAttributes(libraryPath);
+			ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
 			ViewModel.IsReadOnly = fileAttributes.HasFlag(System.IO.FileAttributes.ReadOnly);
 			ViewModel.IsHidden = fileAttributes.HasFlag(System.IO.FileAttributes.Hidden);
+			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 			ViewModel.CanCompressContent = false;
 
 			var result = await FileThumbnailHelper.GetIconAsync(
