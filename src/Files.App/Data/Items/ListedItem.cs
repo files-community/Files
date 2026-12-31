@@ -33,8 +33,6 @@ namespace Files.App.Utils
 
 		public byte[]? PreloadedIconData { get; set; }
 
-		public bool NeedsDelayedThumbnailLoad { get; set; }
-
 		private IReadOnlyDictionary<string, ShellPropertyValue>? _ShellPropertyValues;
 		public IReadOnlyDictionary<string, ShellPropertyValue>? ShellPropertyValues
 		{

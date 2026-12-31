@@ -136,8 +136,13 @@ public static class ShellImage
 
 		// On a share, opening the item costs server opens, so it isn't opened to ask for a thumbnail its type can't have.
 		// Local items are always asked, as a cloud provider can give thumbnails to any type in its folders
-		if (iconOptions.HasFlag(IconOptions.ReturnThumbnailOnly) && !isFolder && IsNetworkPath(path) && !CanHaveThumbnail(path))
-			return null;
+		if (!isFolder && IsNetworkPath(path) && !CanHaveThumbnail(path))
+		{
+			if (iconOptions.HasFlag(IconOptions.ReturnThumbnailOnly))
+				return null;
+
+			iconOptions |= IconOptions.ReturnIconOnly;
+		}
 
 		byte[]? iconData = null;
 

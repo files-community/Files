@@ -834,17 +834,25 @@ namespace Files.App.ViewModels
 
 		private async void App_ServerChanged(object? sender, string name)
 		{
-			// Search results list folders from other parents
+			// Search results list items from other parents
 			if (isDisposed || !ServerChangeNames.TryGetFolderUpdatedPath(name, out var path) ||
 				(!IsSearchResults && !IsShownFolder(Path.GetDirectoryName(path) ?? string.Empty)))
 				return;
 
-			// The folder watcher doesn't see changes inside subfolders, such as a new custom icon
-			// Folders that aren't on screen load their icon when they're scrolled into view
-			var item = filesAndFolders.ToList().FirstOrDefault(x => x.IsFolder && x.ItemPropertiesInitialized && string.Equals(x.ItemPath, path, StringComparison.OrdinalIgnoreCase));
+			// The folder watcher doesn't see a folder's new custom icon or a cloud file's thumbnail arriving
+			// Items that aren't on screen load their icon when they're scrolled into view
+			var item = filesAndFolders.ToList().FirstOrDefault(x => x.ItemPropertiesInitialized && string.Equals(x.ItemPath, path, StringComparison.OrdinalIgnoreCase));
 			var cancellationToken = loadPropsCTS.Token;
 			if (item is not null)
+			{
+				if (thumbnailRetryDebounce.TryRemove(item.GetRequiredPath(), out var retryCts))
+				{
+					retryCts.Cancel();
+					retryCts.Dispose();
+				}
+
 				await SafetyExtensions.IgnoreExceptions(() => Task.Run(() => LoadThumbnailAsync(item, cancellationToken)), App.Logger);
+			}
 		}
 
 		public async Task CalculateFolderSizeAsync(ListedItem item, CancellationToken cancellationToken = default)
@@ -1667,16 +1675,20 @@ namespace Files.App.ViewModels
 		private uint GetPreloadIconSize()
 			=> LayoutSizeKindHelper.GetIconSize(folderSettings.LayoutMode);
 
-		private async Task LoadThumbnailAsync(ListedItem item, CancellationToken cancellationToken, bool scheduleTimerRetry = true)
+		private async Task LoadThumbnailAsync(ListedItem item, CancellationToken cancellationToken)
 		{
-			var loadNonCachedThumbnail = false;
+			IconOptions? backgroundOptions = null;
 			var thumbnailSize = LayoutSizeKindHelper.GetIconSize(folderSettings.LayoutMode);
 			var returnIconOnly = UserSettingsService.FoldersSettingsService.ShowThumbnails == false || thumbnailSize < 48;
 
 			byte[]? result = null;
 
-			// Non-cached thumbnails take longer to generate
-			if (item.IsFolder || !FileExtensionHelpers.IsExecutableFile(item.FileExtension))
+			if (!item.IsFolder && !returnIconOnly && !FileExtensionHelpers.IsExecutableFile(item.FileExtension))
+			{
+				// A cloud file returns its icon until the thumbnail arrives; the shell item update then reloads it
+				backgroundOptions = IconOptions.None;
+			}
+			else if (item.IsFolder || !FileExtensionHelpers.IsExecutableFile(item.FileExtension))
 			{
 				if (!returnIconOnly)
 				{
@@ -1689,14 +1701,12 @@ namespace Files.App.ViewModels
 
 					cancellationToken.ThrowIfCancellationRequested();
 
-					// A full-size cached image thumbnail is what the non-cached request returns; other types, such as videos, can be cached at lower quality
-					loadNonCachedThumbnail = result is null || !FileExtensionHelpers.IsImageFile(item.FileExtension) || !FileThumbnailHelper.IsFullSize(result, thumbnailSize);
+					backgroundOptions = IconOptions.ReturnThumbnailOnly;
 				}
 
 				// Skip the per-item icon fetch when the preloaded per-extension icon cannot differ from the final icon
 				var preloadedIconIsFinal = item.PreloadedIconData is not null && !item.IsFolder &&
-					(loadNonCachedThumbnail && FileExtensionHelpers.IsImageFile(item.FileExtension) ||
-					returnIconOnly && !item.IsShortcut && !HasPerFileIcon(item.FileExtension));
+					returnIconOnly && !item.IsShortcut && !HasPerFileIcon(item.FileExtension);
 
 				if (result is null && !preloadedIconIsFinal)
 				{
@@ -1760,9 +1770,9 @@ namespace Files.App.ViewModels
 				cancellationToken.ThrowIfCancellationRequested();
 			}
 
-			if (loadNonCachedThumbnail)
+			if (backgroundOptions is { } options)
 			{
-				// Get non-cached thumbnail asynchronously
+				// Get the thumbnail asynchronously
 				_ = Task.Run(async () =>
 				{
 					await loadThumbnailSemaphore.WaitAsync(cancellationToken);
@@ -1772,7 +1782,7 @@ namespace Files.App.ViewModels
 								item.ItemPath,
 								thumbnailSize,
 								item.IsFolder,
-								IconOptions.ReturnThumbnailOnly);
+								options);
 					}
 					finally
 					{
@@ -1781,50 +1791,7 @@ namespace Files.App.ViewModels
 
 					cancellationToken.ThrowIfCancellationRequested();
 
-					if (result is null)
-					{
-						item.NeedsDelayedThumbnailLoad = true;
-
-						// Some writers never emit a FILE_ACTION_MODIFIED event after finalizing the file, so the normal event-driven retry never fires.
-						// Schedule a 2s timer as a fallback; the FILE_ACTION_MODIFIED handler cancels it if the event arrives first.
-						if (scheduleTimerRetry)
-						{
-							var retryCts = new CancellationTokenSource();
-							// Capture the token before publishing the source to the debounce map,
-							// as another thread may remove and dispose it at any point afterwards
-							var retryToken = retryCts.Token;
-							if (thumbnailRetryDebounce.TryAdd(item.GetRequiredPath(), retryCts))
-							{
-								App.Logger.LogWarning("Thumbnail load failed [{Id}] '{Extension}'; scheduling 2s timer retry.", item.GetRequiredPath().GetHashCode(), Path.GetExtension(item.ItemPath));
-
-								_ = Task.Delay(2000, retryToken)
-									.ContinueWith(_ =>
-									{
-										// Skip if another thread already took ownership of the entry
-										if (!thumbnailRetryDebounce.TryRemove(new KeyValuePair<string, CancellationTokenSource>(item.GetRequiredPath(), retryCts)))
-											return Task.CompletedTask;
-
-										retryCts.Dispose();
-
-										App.Logger.LogInformation("Timer-based thumbnail retry firing [{Id}] '{Extension}'.", item.GetRequiredPath().GetHashCode(), Path.GetExtension(item.ItemPath));
-
-										item.NeedsDelayedThumbnailLoad = false;
-										return LoadThumbnailAsync(item, retryToken, scheduleTimerRetry: false);
-									}, retryToken, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default)
-									.Unwrap();
-							}
-							else
-							{
-								App.Logger.LogWarning("Thumbnail load failed [{Id}] '{Extension}'; mod-retry already pending, skipping timer.", item.GetRequiredPath().GetHashCode(), Path.GetExtension(item.ItemPath));
-								retryCts.Dispose();
-							}
-						}
-						else
-						{
-							App.Logger.LogWarning("Thumbnail load failed [{Id}] '{Extension}' on timer retry; awaiting next FILE_ACTION_MODIFIED.", item.GetRequiredPath().GetHashCode(), Path.GetExtension(item.ItemPath));
-						}
-					}
-					else
+					if (result is not null)
 					{
 						await dispatcherQueue.EnqueueOrInvokeAsync(async () =>
 						{
@@ -2173,8 +2140,8 @@ namespace Files.App.ViewModels
 					}
 					else
 					{
-						// Try loading thumbnail for cloud files in case they weren't cached the first time
-						if (item.SyncStatusUI.SyncStatus != CloudDriveSyncStatus.NotSynced && item.SyncStatusUI.SyncStatus != CloudDriveSyncStatus.Unknown)
+						// Try loading thumbnail for cloud folders in case they weren't cached the first time
+						if (item.IsFolder && item.SyncStatusUI.SyncStatus != CloudDriveSyncStatus.NotSynced && item.SyncStatusUI.SyncStatus != CloudDriveSyncStatus.Unknown)
 						{
 							_ = Task.Run(async () =>
 							{
@@ -3899,10 +3866,8 @@ namespace Files.App.ViewModels
 			foreach (var path in paths)
 			{
 				var item = filesAndFolders.ToList().FirstOrDefault(x => x.GetRequiredPath().Equals(path, StringComparison.OrdinalIgnoreCase));
-				if (item is not null && item.NeedsDelayedThumbnailLoad)
+				if (item is not null && !item.IsFolder && item.ItemPropertiesInitialized)
 				{
-					App.Logger.LogInformation("FILE_ACTION_MODIFIED thumbnail retry triggered [{Id}] '{Extension}'.", path.GetHashCode(), Path.GetExtension(path));
-
 					// Removing the entry takes ownership; a concurrent continuation that lost the
 					// race sees its entry gone and backs off without touching the disposed source
 					if (thumbnailRetryDebounce.TryRemove(path, out var existingCts))
@@ -3923,7 +3888,6 @@ namespace Files.App.ViewModels
 
 							debounceCts.Dispose();
 
-							item.NeedsDelayedThumbnailLoad = false;
 							return LoadThumbnailAsync(item, debounceToken);
 						}, debounceToken, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default)
 						.Unwrap();
