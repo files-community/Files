@@ -1488,23 +1488,43 @@ namespace Files.App.Views.Layouts
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-		private static void UpdateItemToolTip(SelectorItem container, string? tooltipText)
+		private static void UpdateItemToolTip(SelectorItem container, string? tooltipText, bool keepOpenOnUpdate = false)
 		{
 			// Apply the tooltip to both the container and the realized template root so every layout
 			// gets the same behavior, even when the DataTemplate is wrapped in a UserControl.
-			UpdateItemToolTip(container as FrameworkElement, tooltipText);
+			UpdateItemToolTip(container as FrameworkElement, tooltipText, keepOpenOnUpdate);
 
 			if (container.ContentTemplateRoot is FrameworkElement contentTemplateRoot)
-				UpdateItemToolTip(contentTemplateRoot, tooltipText);
+				UpdateItemToolTip(contentTemplateRoot, tooltipText, keepOpenOnUpdate);
 		}
 
-		private static void UpdateItemToolTip(FrameworkElement? target, string? tooltipText)
+		[DynamicWindowsRuntimeCast(typeof(ToolTip))]
+		private static void UpdateItemToolTip(FrameworkElement? target, string? tooltipText, bool keepOpenOnUpdate = false)
 		{
 			if (target is null)
 				return;
 
-			ToolTipService.SetToolTip(target, tooltipText);
+			// A tooltip whose text changes while it shows is a control taking the text in place, as setting it again would close it
+			if (tooltipText is not null && ToolTipService.GetToolTip(target) is ToolTip toolTip)
+				toolTip.Content = tooltipText;
+			else
+				ToolTipService.SetToolTip(target, keepOpenOnUpdate && tooltipText is not null ? new ToolTip { Content = tooltipText, Placement = PlacementMode.Mouse } : tooltipText);
 			target.SetValue(ToolTipService.PlacementProperty, PlacementMode.Mouse);
+		}
+
+		// A file on a share loads the properties that only its tooltip shows once the pointer rests on it
+		private async Task LoadToolTipPropertiesAsync(SelectorItem container, ListedItem item)
+		{
+			if (!ShellViewModel.NeedsExtendedFileProperties(item))
+				return;
+
+			await Task.Delay(200);
+			if (!ReferenceEquals(hoveredItem, item) || ParentShellPageInstance?.ShellViewModel is not { } shellViewModel ||
+				!await shellViewModel.LoadExtendedFilePropertiesAsync(item))
+				return;
+
+			if (ReferenceEquals(container.Content, item))
+				UpdateItemToolTip(container, item.ItemTooltipText);
 		}
 
 		[DynamicWindowsRuntimeCast(typeof(SelectorItem))]
@@ -1553,12 +1573,15 @@ namespace Files.App.Views.Layouts
 				MainWindow.Instance.SetCanWindowToFront(false);
 
 			if (sender is SelectorItem tooltipContainer && tooltipContainer.Content is ListedItem listedItem)
-				UpdateItemToolTip(tooltipContainer, listedItem.ItemTooltipText);
+			{
+				UpdateItemToolTip(tooltipContainer, listedItem.ItemTooltipText, ShellViewModel.NeedsExtendedFileProperties(listedItem));
+				_ = SafetyExtensions.IgnoreExceptions(() => LoadToolTipPropertiesAsync(tooltipContainer, listedItem), App.Logger);
+			}
+
+			hoveredItem = GetItemFromElement(sender);
 
 			if (!UserSettingsService.FoldersSettingsService.SelectFilesOnHover)
 				return;
-
-			hoveredItem = GetItemFromElement(sender);
 
 			HoverTimer.Stop();
 			HoverTimer.Debounce(() =>
@@ -1605,11 +1628,12 @@ namespace Files.App.Views.Layouts
 			if (!itemDragging)
 				MainWindow.Instance.SetCanWindowToFront(true);
 
+			hoveredItem = null;
+
 			if (!UserSettingsService.FoldersSettingsService.SelectFilesOnHover)
 				return;
 
 			hoverTimer?.Stop();
-			hoveredItem = null;
 		}
 
 		protected void FileListItem_Tapped(object sender, TappedRoutedEventArgs e)

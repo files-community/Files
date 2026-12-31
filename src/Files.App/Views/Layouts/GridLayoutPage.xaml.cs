@@ -681,6 +681,7 @@ namespace Files.App.Views.Layouts
 		protected override bool CanGetItemFromElement(object element)
 			=> element is GridViewItem;
 
+		[DynamicWindowsRuntimeCast(typeof(GridViewItem))]
 		private void FolderSettings_IconSizeChanged()
 		{
 			var folderSettings = FolderSettings
@@ -692,6 +693,16 @@ namespace Files.App.Views.Layouts
 			{
 				currentIconSize = newIconSize;
 				_ = ReloadItemIconsAsync();
+			}
+			// Cards above its small size shows properties that a share's rows skip otherwise, and no reload fills them here
+			else if (folderSettings.LayoutMode is FolderLayoutModes.CardsView && CardsViewShowContextualProperty &&
+				ParentShellPageInstance?.ShellViewModel is { } shellViewModel && FileList.ItemsPanelRoot is { } itemsPanel)
+			{
+				foreach (var container in itemsPanel.Children)
+				{
+					if (container is GridViewItem { Content: ListedItem item })
+						_ = shellViewModel.LoadExtendedFilePropertiesAsync(item);
+				}
 			}
 		}
 

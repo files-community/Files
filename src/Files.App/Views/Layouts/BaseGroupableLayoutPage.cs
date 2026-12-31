@@ -151,6 +151,8 @@ namespace Files.App.Views.Layouts
 
 			shellViewModel.CancelExtendedPropertiesLoading();
 			selectedItem.ItemPropertiesInitialized = false;
+			// The file loads its properties again, as a rotation changes its dimensions
+			selectedItem.ImageDimensions = null;
 
 			await shellViewModel.LoadExtendedItemPropertiesAsync(selectedItem);
 
@@ -174,6 +176,7 @@ namespace Files.App.Views.Layouts
 			foreach (var selectedItem in selectedItems)
 			{
 				selectedItem.ItemPropertiesInitialized = false;
+				selectedItem.ImageDimensions = null;
 				await shellViewModel.LoadExtendedItemPropertiesAsync(selectedItem);
 			}
 
