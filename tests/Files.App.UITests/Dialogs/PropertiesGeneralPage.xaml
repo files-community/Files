@@ -214,22 +214,16 @@
 			<controls:PropertiesViewExpander.HeaderIcon>
 				<SymbolIcon Symbol="Accept" />
 			</controls:PropertiesViewExpander.HeaderIcon>
-			<StackPanel Padding="0,0,0,8" HorizontalAlignment="Stretch">
-				<controls:PropertiesViewCard>
-					<CheckBox Content="Unchecked option" IsChecked="False" />
-				</controls:PropertiesViewCard>
+			<controls:PropertiesViewCheckBoxGroup Margin="0,0,0,8">
+				<controls:PropertiesViewCheckBox Content="Unchecked option" IsChecked="False" />
 				<controls:PropertiesViewItemSeparator />
-				<controls:PropertiesViewCard>
-					<CheckBox Content="Checked option" IsChecked="True" />
-				</controls:PropertiesViewCard>
+				<controls:PropertiesViewCheckBox Content="Checked option" IsChecked="True" />
 				<controls:PropertiesViewItemSeparator />
-				<controls:PropertiesViewCard>
-					<CheckBox
-						Content="Indeterminate option"
-						IsChecked="{x:Null}"
-						IsThreeState="True" />
-				</controls:PropertiesViewCard>
-			</StackPanel>
+				<controls:PropertiesViewCheckBox
+					Content="Indeterminate option"
+					IsChecked="{x:Null}"
+					IsThreeState="True" />
+			</controls:PropertiesViewCheckBoxGroup>
 		</controls:PropertiesViewExpander>
 	</controls:PropertiesView>
 
