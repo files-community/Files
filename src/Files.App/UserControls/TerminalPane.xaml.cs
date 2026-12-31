@@ -52,6 +52,7 @@ namespace Files.App.UserControls
 			viewModel.SetTerminalFolder = null;
 		}
 
+		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		private TerminalView? GetActiveTerminalView()
 		{
 			if (MainPageViewModel?.ActiveTerminal is { } session &&
