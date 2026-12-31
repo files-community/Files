@@ -589,6 +589,12 @@ namespace Files.App.ViewModels.UserControls
 			catch (Exception ex)
 			{
 				Debug.WriteLine(ex);
+
+				if (token.IsCancellationRequested)
+					return;
+
+				PreviewPaneContent = null;
+				PreviewPaneState = PreviewPaneStates.NoPreviewOrDetailsAvailable;
 			}
 		}
 

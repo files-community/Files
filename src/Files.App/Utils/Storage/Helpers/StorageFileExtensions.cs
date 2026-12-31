@@ -230,7 +230,7 @@ namespace Files.App.Utils.Storage
 		public async static Task<StorageFileWithPath> DangerousGetFileWithPathFromPathAsync
 			(string value, StorageFolderWithPath? rootFolder = null, StorageFolderWithPath? parentFolder = null)
 		{
-			if (rootFolder is not null)
+			async Task<StorageFileWithPath?> WalkFromRootAsync(StorageFolderWithPath rootFolder)
 			{
 				var rootItem = rootFolder.Item!;
 				var currComponents = GetDirectoryPathComponents(value);
@@ -262,13 +262,27 @@ namespace Files.App.Utils.Storage
 					path = PathNormalization.Combine(path, file.Name);
 					return new StorageFileWithPath(file, path);
 				}
+
+				return null;
+			}
+
+			// Open by path what the walk can't reach, such as hidden folders and archives on a share
+			Exception? walkException = null;
+			try
+			{
+				if (rootFolder is not null && await WalkFromRootAsync(rootFolder) is { } walked)
+					return walked;
+			}
+			catch (Exception ex) when (ex is UnauthorizedAccessException or ArgumentException)
+			{
+				walkException = ex;
 			}
 
 			var fullPath = (parentFolder is not null && !FtpHelpers.IsFtpPath(value) && !Path.IsPathRooted(value) && !ShellStorageFolder.IsShellPath(value)) // "::{" not a valid root
 				? Path.GetFullPath(Path.Combine(parentFolder.Path, value)) // Relative path
 				: value;
 			var item = await BaseStorageFile.GetFileFromPathAsync(fullPath)
-				?? throw new FileNotFoundException(null, fullPath);
+				?? throw walkException ?? new FileNotFoundException(null, fullPath);
 
 			if (parentFolder is not null && parentFolder.Item is IPasswordProtectedItem ppis && item is IPasswordProtectedItem ppid)
 				ppid.Credentials = ppis.Credentials;
