@@ -39,6 +39,7 @@ namespace Files.App.ViewModels
 		private readonly SemaphoreSlim loadThumbnailSemaphore;
 		private readonly SemaphoreSlim gitPropertiesSemaphore;
 		private readonly ConcurrentDictionary<IGitItem, byte> pendingGitLoads = new();
+		private readonly ConcurrentDictionary<ListedItem, CancellationToken> pendingExtendedPropertiesLoads = new();
 		private readonly ConcurrentDictionary<string, CancellationTokenSource> thumbnailRetryDebounce;
 		private readonly ConcurrentQueue<(uint Action, string FileName)> operationQueue;
 		private readonly ConcurrentQueue<uint> gitChangesQueue;
@@ -1850,51 +1851,90 @@ namespace Files.App.ViewModels
 			dbInstance.SetTags(item.GetRequiredPath(), item.FileFRN, item.FileTags ?? []);
 		}
 
-		// Loads extended file properties off the critical path so a slow per-file read never blocks the row's essentials.
-		private async Task LoadExtendedFilePropertiesInBackgroundAsync(ListedItem item, BaseStorageFile file, CancellationToken token)
+		// Sets the properties a file's tooltip and Cards row show; a share's row keeps the ones an on-demand load found
+		private static void SetExtendedFileProperties(ListedItem item, IDictionary<string, object>? properties, bool keepLoaded = false)
+		{
+			if (!keepLoaded)
+			{
+				item.ImageDimensions = properties?["System.Image.Dimensions"]?.ToString() ?? string.Empty;
+				item.FileVersion = properties?["System.FileVersion"]?.ToString() ?? string.Empty;
+				item.MediaDuration = ulong.TryParse(properties?["System.Media.Duration"]?.ToString(), out ulong duration)
+					? TimeSpan.FromTicks((long)duration).ToString(@"hh\:mm\:ss")
+					: string.Empty;
+			}
+
+			switch (true)
+			{
+				case var _ when !string.IsNullOrEmpty(item.ImageDimensions):
+					item.ContextualProperty = $"{Strings.PropertyDimensions.GetLocalizedResource()}: {item.ImageDimensions}";
+					break;
+				case var _ when !string.IsNullOrEmpty(item.MediaDuration):
+					item.ContextualProperty = $"{Strings.PropertyDuration.GetLocalizedResource()}: {item.MediaDuration}";
+					break;
+				case var _ when !string.IsNullOrEmpty(item.FileVersion):
+					item.ContextualProperty = $"{Strings.PropertyVersion.GetLocalizedResource()}: {item.FileVersion}";
+					break;
+				default:
+					item.ContextualProperty = $"{Strings.Modified.GetLocalizedResource()}: {item.ItemDateModified}";
+					break;
+			}
+		}
+
+		// A null ImageDimensions marks a file whose properties are still to load
+		public static bool NeedsExtendedFileProperties(ListedItem item)
+			=> item.ImageDimensions is null && item.PrimaryItemAttribute is StorageItemTypes.File && !item.IsShortcut;
+
+		// Loads a share file's extended properties when Cards or its tooltip shows them, as its row skips the storage file they need.
+		// Returns whether it stored them.
+		public async Task<bool> LoadExtendedFilePropertiesAsync(ListedItem item, CancellationToken? rowToken = null)
 		{
 			try
 			{
-				var extraProperties = await GetExtraProperties(file);
+				// Taken before the first await, so a navigation meanwhile discards this load
+				var token = rowToken ?? loadPropsCTS.Token;
+				var path = item.GetRequiredPath();
+				if (!NeedsExtendedFileProperties(item) || !await DriveHelpers.IsNetworkStorageItemAsync(path))
+					return false;
 
-				if (token.IsCancellationRequested)
-					return;
+				// One load runs per file, and a cancelled one gives way to its replacement
+				if (!pendingExtendedPropertiesLoads.TryAdd(item, token) &&
+					!(pendingExtendedPropertiesLoads.TryGetValue(item, out var pendingToken) && pendingToken.IsCancellationRequested &&
+					pendingExtendedPropertiesLoads.TryUpdate(item, token, pendingToken)))
+					return false;
 
-				var properties = extraProperties?.Result;
-				if (properties is null)
-					return;
-
-				await dispatcherQueue.EnqueueOrInvokeAsync(() =>
+				try
 				{
-					item.ImageDimensions = properties["System.Image.Dimensions"]?.ToString() ?? string.Empty;
-					item.FileVersion = properties["System.FileVersion"]?.ToString() ?? string.Empty;
-					item.MediaDuration = ulong.TryParse(properties["System.Media.Duration"]?.ToString(), out ulong duration)
-							? TimeSpan.FromTicks((long)duration).ToString(@"hh\:mm\:ss")
-							: string.Empty;
+					var properties = await Task.Run(async () =>
+						(await GetFileFromPathAsync(path, token)).Result is { } file ? (await GetExtraProperties(file))?.Result : null);
 
-					switch (true)
+					// A read that finds no properties stores empty values, so later hovers don't repeat its server opens;
+					// a rename, rotation or navigation meanwhile discards it
+					var stored = false;
+					await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 					{
-						case var _ when !string.IsNullOrEmpty(item.ImageDimensions):
-							item.ContextualProperty = $"{Strings.PropertyDimensions.GetLocalizedResource()}: {item.ImageDimensions}";
-							break;
-						case var _ when !string.IsNullOrEmpty(item.MediaDuration):
-							item.ContextualProperty = $"{Strings.PropertyDuration.GetLocalizedResource()}: {item.MediaDuration}";
-							break;
-						case var _ when !string.IsNullOrEmpty(item.FileVersion):
-							item.ContextualProperty = $"{Strings.PropertyVersion.GetLocalizedResource()}: {item.FileVersion}";
-							break;
-					}
-				},
-				Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
+						if (token.IsCancellationRequested || item.GetRequiredPath() != path)
+							return;
+
+						SetExtendedFileProperties(item, properties);
+						stored = true;
+					}, Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
+					return stored;
+				}
+				finally
+				{
+					pendingExtendedPropertiesLoads.TryRemove(new KeyValuePair<ListedItem, CancellationToken>(item, token));
+				}
 			}
 			catch (OperationCanceledException)
 			{
-				// Navigation or row recycling cancelled the deferred load
+				// Navigation or a reload cancelled the deferred load
 			}
 			catch (Exception)
 			{
 				// Extended properties are best-effort; ignore failures reading them over the wire
 			}
+
+			return false;
 		}
 
 		// This works for recycle bin as well as GetFileFromPathAsync/GetFolderFromPathAsync work
@@ -1956,20 +1996,26 @@ namespace Files.App.ViewModels
 							ulong? fileFRN = null;
 							string[] fileTag = [];
 							var fileTagsBefore = item.FileTags;
-							string imageDimensions = string.Empty, fileVersion = string.Empty, mediaDuration = string.Empty;
+							IDictionary<string, object>? properties = null;
 							string? folderRelativeId = null;
 							await Task.Run(async () =>
 							{
-								matchingStorageFile = await GetFileFromPathAsync(item.GetRequiredPath(), token);
-								if (matchingStorageFile is null)
-									return;
+								// A share's row skips the storage file, whose lookup costs three server opens, and reads the FRN by path in one
+								if (!isItemNetwork)
+								{
+									matchingStorageFile = await GetFileFromPathAsync(item.GetRequiredPath(), token);
+									if (matchingStorageFile is null)
+										return;
+								}
 
-								folderRelativeId = matchingStorageFile.FolderRelativeId;
+								folderRelativeId = matchingStorageFile?.FolderRelativeId ?? item.FolderRelativeId;
 								token.ThrowIfCancellationRequested();
 
-								// A network share is never a cloud placeholder root and its extended properties load in the background
-								IDictionary<string, object>? properties = null;
-								if (isItemNetwork || matchingStorageFile.Properties is null)
+								// A network share is never a cloud placeholder root and its extended properties load on demand
+								// A stream row has no FRN of its own, as its storage file had none
+								if (isItemNetwork)
+									fileFRN = item is AlternateStreamItem ? null : FileTagsHelper.GetFileFRN(item.GetRequiredPath());
+								else if (matchingStorageFile?.Properties is null)
 									fileFRN = await FileTagsHelper.GetFileFRN(matchingStorageFile);
 								else
 								{
@@ -1978,15 +2024,9 @@ namespace Files.App.ViewModels
 									fileFRN = (ulong?)properties["System.FileFRN"];
 								}
 								fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath(), isItemNetwork);
-
-								imageDimensions = properties?["System.Image.Dimensions"]?.ToString() ?? string.Empty;
-								fileVersion = properties?["System.FileVersion"]?.ToString() ?? string.Empty;
-								mediaDuration = ulong.TryParse(properties?["System.Media.Duration"]?.ToString(), out ulong duration)
-									? TimeSpan.FromTicks((long)duration).ToString(@"hh\:mm\:ss")
-									: string.Empty;
 							});
 
-							if (matchingStorageFile is not null)
+							if (matchingStorageFile is not null || isItemNetwork)
 							{
 								var syncStatusUI = CloudDriveSyncStatusUI.FromCloudDriveSyncStatus(syncStatus);
 								var isElevationRequired = !syncStatusUI.LoadSyncStatus && await Task.Run(() => CheckElevationRights(item));
@@ -2002,32 +2042,15 @@ namespace Files.App.ViewModels
 									if (ReferenceEquals(item.FileTags, fileTagsBefore))
 										item.FileTags = fileTag;
 									item.IsElevationRequired = isElevationRequired;
-									item.ImageDimensions = imageDimensions;
-									item.FileVersion = fileVersion;
-									item.MediaDuration = mediaDuration;
-
-									switch (true)
-									{
-										case var _ when !string.IsNullOrEmpty(item.ImageDimensions):
-											item.ContextualProperty = $"{Strings.PropertyDimensions.GetLocalizedResource()}: {item.ImageDimensions}";
-											break;
-										case var _ when !string.IsNullOrEmpty(item.MediaDuration):
-											item.ContextualProperty = $"{Strings.PropertyDuration.GetLocalizedResource()}: {item.MediaDuration}";
-											break;
-										case var _ when !string.IsNullOrEmpty(item.FileVersion):
-											item.ContextualProperty = $"{Strings.PropertyVersion.GetLocalizedResource()}: {item.FileVersion}";
-											break;
-										default:
-											item.ContextualProperty = $"{Strings.Modified.GetLocalizedResource()}: {item.ItemDateModified}";
-											break;
-									}
+									SetExtendedFileProperties(item, properties, isItemNetwork);
 								},
 								Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 
 								await Task.Run(() => SetFileTag(item));
 
-								if (isItemNetwork)
-									_ = LoadExtendedFilePropertiesInBackgroundAsync(item, matchingStorageFile, token);
+								// Only Cards above its small size shows them on the row; the tooltip loads them on hover
+								if (isItemNetwork && folderSettings.LayoutMode is FolderLayoutModes.CardsView && UserSettingsService.LayoutSettingsService.CardsViewSize is not CardsViewSizeKind.Small)
+									_ = LoadExtendedFilePropertiesAsync(item, token);
 
 								wasSyncStatusLoaded = true;
 							}
@@ -3652,7 +3675,11 @@ namespace Files.App.ViewModels
 													renamed.FileExtension = newExtension;
 
 												if (isExtensionChanged)
+												{
 													renamed.ItemType = string.IsNullOrEmpty(newTypeName) ? $"{newExtension.Trim('.')} {Strings.File.GetLocalizedResource()}".Trim() : newTypeName;
+													// The file loads the new type's properties again
+													renamed.ImageDimensions = renamed.FileVersion = renamed.MediaDuration = null;
+												}
 
 												foreach (var adsItem in filesAndFolders.OfType<AlternateStreamItem>().Where(x => x.MainStreamPath.Equals(oldPath, StringComparison.OrdinalIgnoreCase)))
 													adsItem.ItemPath = $"{newPath}:{adsItem.ItemNameRaw}";
@@ -3944,6 +3971,9 @@ namespace Files.App.ViewModels
 				var matchingItems = filesAndFolders.ToList().Where(x => paths.Any(p => p.Equals(x.ItemPath, StringComparison.OrdinalIgnoreCase))).ToList();
 				var results = await Task.WhenAll(matchingItems.Select(x => SafetyExtensions.IgnoreExceptions(() => GetFileOrFolderUpdateInfoAsync(x, hasSyncStatus), App.Logger)));
 				await Task.WhenAll(matchingItems.Select(ShellPropertyValueLoader.ReloadAsync));
+				// A modified file on a share loads its properties again when next shown, as the next row reload did before
+				var modifiedShareFiles = await Task.Run(() => results.Where(x => x is { } r && r.Item.ImageDimensions is not null &&
+					r.Item.ItemDateModifiedReal != r.Modified && DriveHelpers.IsNetworkStorageItem(r.Item.GetRequiredPath())).Select(x => x!.Value.Item).ToHashSet());
 
 				await dispatcherQueue.EnqueueOrInvokeAsync(() =>
 				{
@@ -3954,6 +3984,8 @@ namespace Files.App.ViewModels
 						if (result is not null)
 						{
 							var item = result.Value.Item;
+							if (modifiedShareFiles.Contains(item))
+								item.ImageDimensions = item.FileVersion = item.MediaDuration = null;
 							item.ItemDateModifiedReal = result.Value.Modified;
 							item.ItemDateCreatedReal = result.Value.Created;
 
