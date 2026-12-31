@@ -27,6 +27,8 @@ internal static class ServerHost
 	private static DispatcherQueueController controller = null!;
 	private static BackgroundSettingsMonitor settings = null!;
 
+	internal static bool UseSearchIndex => settings.UseSearchIndex;
+
 	internal static void Initialize()
 	{
 		controller = DispatcherQueueController.CreateOnDedicatedThread();
@@ -146,6 +148,9 @@ internal static class ServerHost
 
 	private static void OnSettingsChanged()
 	{
+		if (!settings.UseSearchIndex)
+			_ = Task.Run(() => SafetyExtensions.IgnoreExceptions(NameIndexCatalog.DeleteAll, Program.Logger));
+
 		if (!Program.ExitSignal.Task.IsCompleted)
 		{
 			controller.DispatcherQueue.TryEnqueue(() =>

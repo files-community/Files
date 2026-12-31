@@ -4,8 +4,8 @@
 using Files.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using System.Collections.Concurrent;
 using System.IO;
-using System.IO.Enumeration;
 using System.Text.RegularExpressions;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
@@ -25,9 +25,15 @@ namespace Files.App.Utils.Storage
 		private readonly IFileTagsSettingsService fileTagsSettingsService = Ioc.Default.GetRequiredService<IFileTagsSettingsService>();
 		private readonly ILogger logger = Ioc.Default.GetRequiredService<ILogger<FolderSearch>>();
 
+		private readonly bool showHiddenItems;
+		private readonly bool showProtectedSystemFiles;
+		private readonly bool showDotFiles;
+
 		private static readonly string folderTypeTextLocalized = Strings.Folder.GetLocalizedResource();
 
 		private const uint defaultStepSize = 500;
+
+		private const int folderReaderCount = 8;
 
 		public string? Query { get; set; }
 
@@ -44,11 +50,22 @@ namespace Files.App.Utils.Storage
 		/// </summary>
 		public event EventHandler<IReadOnlyList<ListedItem>>? SearchTick;
 
+		// Several folders are read at the same time
+		private readonly Lock resultsLock = new();
 		private readonly IntervalSampler tickSampler = new(500);
+
+		// The first results are shown together, instead of the first one alone
+		private readonly IntervalSampler firstTickSampler = new(100);
 		private readonly HashSet<string> indexedResultPaths = new(StringComparer.OrdinalIgnoreCase);
 		private readonly List<ShortcutItem> shortcutResults = [];
 		private List<ListedItem> pendingResults = [];
 		private bool hasRaisedTick;
+
+		public FolderSearch()
+		{
+			var settings = UserSettingsService.FoldersSettingsService;
+			(showHiddenItems, showProtectedSystemFiles, showDotFiles) = (settings.ShowHiddenItems, settings.ShowProtectedSystemFiles, settings.ShowDotFiles);
+		}
 
 		private bool IsAQSQuery => Query is not null && (Query.StartsWith('$') || Query.Contains(':', StringComparison.Ordinal));
 
@@ -177,22 +194,29 @@ namespace Files.App.Utils.Storage
 			if (token.IsCancellationRequested)
 				return;
 
-			results.Add(item);
-			pendingResults.Add(item);
-			if (item is ShortcutItem shortcutItem)
-				shortcutResults.Add(shortcutItem);
+			lock (resultsLock)
+			{
+				results.Add(item);
+				pendingResults.Add(item);
+				if (item is ShortcutItem shortcutItem)
+					shortcutResults.Add(shortcutItem);
+			}
 
 			RaiseSearchTickIfDue(token);
 		}
 
 		private void RaiseSearchTickIfDue(CancellationToken token)
 		{
-			if (pendingResults.Count == 0 || token.IsCancellationRequested || (hasRaisedTick && !tickSampler.CheckNow()))
-				return;
+			List<ListedItem> batch;
+			lock (resultsLock)
+			{
+				if (pendingResults.Count == 0 || token.IsCancellationRequested || !(hasRaisedTick ? tickSampler : firstTickSampler).CheckNow())
+					return;
 
-			var batch = pendingResults;
-			pendingResults = [];
-			hasRaisedTick = true;
+				batch = pendingResults;
+				pendingResults = [];
+				hasRaisedTick = true;
+			}
 
 			SearchTick?.Invoke(this, batch);
 		}
@@ -454,9 +478,6 @@ namespace Files.App.Utils.Storage
 		// Returns the paths that Win32 couldn't find, which are left to the StorageFile API
 		private List<string> AddTaggedItems(List<string> paths, IList<ListedItem> results, CancellationToken token)
 		{
-			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
-			var showProtectedSystemFiles = UserSettingsService.FoldersSettingsService.ShowProtectedSystemFiles;
-			var showDotFiles = UserSettingsService.FoldersSettingsService.ShowDotFiles;
 			var requiresFindTimeout = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 			var notFoundPaths = new List<string>();
 
@@ -512,10 +533,17 @@ namespace Files.App.Utils.Storage
 					return;
 				}
 
-				if (storageFolder is SystemStorageFolder && !DriveHelpers.IsMtpPath(folder) && !await IsFullyIndexedAsync(storageFolder))
+				if (storageFolder is SystemStorageFolder && !DriveHelpers.IsMtpPath(folder))
 				{
-					await SearchWithWin32Async(folder, false, results, token);
-					return;
+					var isFullyIndexed = await IsFullyIndexedAsync(storageFolder);
+					if (await SearchWithNameIndexAsync(folder, isFullyIndexed, results, token))
+						return;
+
+					if (!isFullyIndexed)
+					{
+						await SearchWithWin32Async(folder, false, results, token);
+						return;
+					}
 				}
 
 				var hiddenOnlyFromWin32 = false;
@@ -542,36 +570,136 @@ namespace Files.App.Utils.Storage
 			}
 		}
 
+		// The results of the index are missing the hidden items and the shortcuts
 		private Task SearchWithWin32Async(string folder, bool hiddenOnly, IList<ListedItem> results, CancellationToken token)
 		{
 			return Task.Factory.StartNew(
-				() => SearchWithWin32(folder, hiddenOnly, results, token),
+				() => SearchWithWin32([(folder, RequiresFindTimeout(folder), hiddenOnly)], CreateNameMatcher(false), true, results, token),
 				token,
 				TaskCreationOptions.LongRunning,
 				TaskScheduler.Default)
 				.WaitAsync(token);
 		}
 
-		private void SearchWithWin32(string root, bool hiddenOnly, IList<ListedItem> results, CancellationToken token)
+		/// <returns>False if there is no name index for the folder.</returns>
+		private async Task<bool> SearchWithNameIndexAsync(string folder, bool isFullyIndexed, IList<ListedItem> results, CancellationToken token)
 		{
-			var expression = FileSystemName.TranslateWin32Expression($"*{QueryWithWildcard}");
-			var showHiddenItems = UserSettingsService.FoldersSettingsService.ShowHiddenItems;
-			var showProtectedSystemFiles = UserSettingsService.FoldersSettingsService.ShowProtectedSystemFiles;
-			var showDotFiles = UserSettingsService.FoldersSettingsService.ShowDotFiles;
-
-			var pendingFolders = new Queue<(string Path, bool UseFindTimeout)>();
-			pendingFolders.Enqueue((root, RequiresFindTimeout(root)));
-
-			while (pendingFolders.TryDequeue(out var pendingFolder))
+			// The same items as with the index of Windows are found first: only the start of the words, and only the shortcuts in the hidden folders.
+			// Like with the index of Windows, everything is searched if there are no results.
+			var countBefore = results.Count;
+			for (var isLimited = isFullyIndexed; ; isLimited = false)
 			{
-				var (folder, useFindTimeout) = pendingFolder;
-				if (token.IsCancellationRequested || results.Count >= UsedMaxItemCount)
-					return;
+				var matcher = CreateNameMatcher(isLimited);
+				if (matcher.Literal.Length == 0 || await SearchIndexAsync(folder, isLimited, token) is not (var paths, var flags))
+					return false;
 
+				var items = paths.Zip(flags, (path, flag) => (path, (flag & NameSearchFlags.Cloud) != 0, isLimited && (flag & NameSearchFlags.Hidden) != 0)).ToArray();
+				await Task.Factory.StartNew(
+					() =>
+					{
+						if (MaxItemCount > 0)
+							AddItems(items, results, token);
+						else
+							SearchWithWin32(items, matcher, false, results, token);
+					},
+					token,
+					TaskCreationOptions.LongRunning,
+					TaskScheduler.Default)
+					.WaitAsync(token);
+
+				if (!isLimited || results.Count > countBefore)
+					return true;
+			}
+		}
+
+		/// <returns>The folders to read, or the best items for the suggestions. Null if there is no index, in which case the disk is read.</returns>
+		private async Task<(string[] Paths, byte[] Flags)?> SearchIndexAsync(string folder, bool isLimited, CancellationToken token)
+		{
+			if (!UserSettingsService.GeneralSettingsService.UseSearchIndex)
+				return null;
+
+			try
+			{
+				return await Task.Run<(string[], byte[])?>(async () =>
+				{
+					// More suggestions are asked for, since some of them can be left out
+					var operation = MaxItemCount > 0 ?
+						Server.SearchService.FindBestItemsAsync(folder, Query ?? string.Empty, NamePattern, isLimited, (int)MaxItemCount * 5) :
+						Server.SearchService.FindFoldersAsync(folder, Query ?? string.Empty, NamePattern, isLimited);
+
+					return await operation.AsTask(token) is { } result ? (result.Paths, result.Flags) : null;
+				}, token);
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				App.Logger.LogWarning(ex, "Failed to search in the name index");
+				return null;
+			}
+		}
+
+		/// <summary>
+		/// Loads the name index of the drive before the first search, or builds it if it's missing.
+		/// </summary>
+		public static Task PrepareIndexAsync(string folder)
+			=> Task.Run(() => SafetyExtensions.IgnoreExceptions(() => Server.SearchService.PrepareIndex(folder), App.Logger));
+
+		private void AddItems((string Path, bool UseFindTimeout, bool HiddenOnly)[] items, IList<ListedItem> results, CancellationToken token)
+		{
+			foreach (var (path, useFindTimeout, hiddenOnly) in items)
+			{
+				if (token.IsCancellationRequested || results.Count >= UsedMaxItemCount)
+					break;
+
+				using var findHandle = FindFirstFile(path, useFindTimeout, out var findData, token, matchAll: false);
+				if (findHandle is { IsInvalid: false })
+					AddWin32Result(path, findData, hiddenOnly, results, token);
+			}
+
+			RaiseSearchTickIfDue(token);
+		}
+
+		private string NamePattern => $"*{QueryWithWildcard}";
+
+		private FileNameMatcher CreateNameMatcher(bool matchWordStarts)
+			=> new(Query ?? string.Empty, NamePattern, matchWordStarts);
+
+		private void SearchWithWin32((string Path, bool UseFindTimeout, bool HiddenOnly)[] folders, FileNameMatcher matcher, bool includeSubfolders, IList<ListedItem> results, CancellationToken token)
+		{
+			using var pendingFolders = new BlockingCollection<(string Path, bool UseFindTimeout, bool HiddenOnly)>(new ConcurrentQueue<(string, bool, bool)>(folders));
+			var pendingFolderCount = pendingFolders.Count;
+			if (pendingFolderCount == 0)
+				return;
+
+			// Only the folders found by the name index are read at the same time, since there are few of them
+			var readers = new Task[includeSubfolders ? 1 : Math.Min(folderReaderCount, pendingFolderCount)];
+			for (var i = 0; i < readers.Length; i++)
+				readers[i] = Task.Factory.StartNew(SearchPendingFolders, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+			Task.WaitAll(readers);
+
+			void SearchPendingFolders()
+			{
+				foreach (var (folder, useFindTimeout, hiddenOnly) in pendingFolders.GetConsumingEnumerable())
+				{
+					try
+					{
+						if (!token.IsCancellationRequested && results.Count < UsedMaxItemCount)
+							SearchFolder(folder, useFindTimeout, hiddenOnly);
+					}
+					finally
+					{
+						if (Interlocked.Decrement(ref pendingFolderCount) == 0)
+							pendingFolders.CompleteAdding();
+					}
+				}
+			}
+
+			void SearchFolder(string folder, bool useFindTimeout, bool hiddenOnly)
+			{
 				using (var findHandle = FindFirstFile(folder, useFindTimeout, out var findData, token))
 				{
 					if (findHandle is null || findHandle.IsInvalid)
-						continue;
+						return;
 
 					do
 					{
@@ -583,40 +711,43 @@ namespace Files.App.Utils.Storage
 						var isDirectory = attributes.HasFlag(FileAttributes.Directory);
 						var reparseTag = attributes.HasFlag(FileAttributes.ReparsePoint) ? findData.dwReserved0 : 0;
 
-						if (isDirectory && !IsNameSurrogateReparseTag(reparseTag))
-							pendingFolders.Enqueue((Path.Combine(folder, fileName), useFindTimeout || IsCloudFilesReparseTag(reparseTag)));
-
-						if (!FileSystemName.MatchesWin32Expression(expression, fileName))
-							continue;
-
-						var isSystem = attributes.HasFlag(FileAttributes.System);
-						var isHidden = attributes.HasFlag(FileAttributes.Hidden);
-						var startWithDot = fileName.StartsWith('.');
-						var isShortcut = !isDirectory && FileExtensionHelpers.IsShortcutOrUrlFile(fileName);
-
-						bool shouldBeListed = (hiddenOnly ?
-							(!isHidden && isShortcut) || (isHidden && showHiddenItems && (!isSystem || showProtectedSystemFiles)) :
-							!isHidden || (showHiddenItems && (!isSystem || showProtectedSystemFiles))) &&
-							(!startWithDot || showDotFiles);
-
-						var itemPath = Path.Combine(folder, fileName);
-						if (!shouldBeListed || (hiddenOnly && indexedResultPaths.Contains(itemPath)))
-							continue;
-
-						try
+						if (includeSubfolders && isDirectory && !IsNameSurrogateReparseTag(reparseTag))
 						{
-							if ((isShortcut ? GetShortcutItem(itemPath, findData) : GetListedItemAsync(itemPath, findData)) is { } item)
-								AddResult(results, item, token);
+							Interlocked.Increment(ref pendingFolderCount);
+							pendingFolders.Add((Path.Combine(folder, fileName), useFindTimeout || IsCloudFilesReparseTag(reparseTag), hiddenOnly));
 						}
-						catch (Exception ex)
-						{
-							App.Logger.LogWarning(ex, "Error creating ListedItem from Win32 find data");
-						}
+
+						if (matcher.IsMatch(fileName))
+							AddWin32Result(Path.Combine(folder, fileName), findData, hiddenOnly, results, token);
 					}
 					while (!token.IsCancellationRequested && results.Count < UsedMaxItemCount && PInvoke.FindNextFile(findHandle, out findData));
 				}
 
 				RaiseSearchTickIfDue(token);
+			}
+		}
+
+		private void AddWin32Result(string itemPath, in WIN32_FIND_DATAW findData, bool hiddenOnly, IList<ListedItem> results, CancellationToken token)
+		{
+			var fileName = findData.cFileName.ToString();
+			var attributes = (FileAttributes)findData.dwFileAttributes;
+			var isHidden = attributes.HasFlag(FileAttributes.Hidden);
+			var isShortcut = !attributes.HasFlag(FileAttributes.Directory) && FileExtensionHelpers.IsShortcutOrUrlFile(fileName);
+
+			var shouldBeListed = isHidden ?
+				showHiddenItems && (!attributes.HasFlag(FileAttributes.System) || showProtectedSystemFiles) :
+				!hiddenOnly || isShortcut;
+			if (!shouldBeListed || (fileName.StartsWith('.') && !showDotFiles) || indexedResultPaths.Contains(itemPath))
+				return;
+
+			try
+			{
+				if ((isShortcut ? GetShortcutItem(itemPath, findData) : GetListedItemAsync(itemPath, findData)) is { } item)
+					AddResult(results, item, token);
+			}
+			catch (Exception ex)
+			{
+				App.Logger.LogWarning(ex, "Error creating ListedItem from Win32 find data");
 			}
 		}
 

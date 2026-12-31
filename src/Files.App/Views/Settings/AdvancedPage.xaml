@@ -187,6 +187,14 @@
 				</wctcontrols:SettingsExpander.Items>
 			</wctcontrols:SettingsExpander>
 
+			<!--  Search index  -->
+			<wctcontrols:SettingsCard Description="{helpers:ResourceString Name=UseSearchIndexDescription}" Header="{helpers:ResourceString Name=UseSearchIndex}">
+				<wctcontrols:SettingsCard.HeaderIcon>
+					<FontIcon Glyph="&#xE721;" />
+				</wctcontrols:SettingsCard.HeaderIcon>
+				<ToggleSwitch AutomationProperties.Name="{helpers:ResourceString Name=UseSearchIndex}" IsOn="{x:Bind ViewModel.UseSearchIndex, Mode=TwoWay}" />
+			</wctcontrols:SettingsCard>
+
 			<!--  Flatten options  -->
 			<wctcontrols:SettingsCard Description="{helpers:ResourceString Name=ShowFlattenOptionsDescription}" Header="{helpers:ResourceString Name=ShowFlattenOptions}">
 				<wctcontrols:SettingsCard.HeaderIcon>

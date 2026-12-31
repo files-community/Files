@@ -14,6 +14,8 @@ public static class BackgroundSettings
 	public static readonly bool CloseToBackgroundDefault = !IsDevEnvironment();
 	public const string ShowSystemTrayIconKey = "ShowSystemTrayIcon";
 	public const bool ShowSystemTrayIconDefault = true;
+	public const string UseSearchIndexKey = "UseSearchIndex";
+	public const bool UseSearchIndexDefault = true;
 
 	private static bool IsDevEnvironment()
 		=> AppEnvironmentName.StartsWith("cd_", StringComparison.Ordinal) ||

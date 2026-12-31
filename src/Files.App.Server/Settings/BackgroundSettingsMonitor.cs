@@ -14,6 +14,7 @@ internal sealed partial class BackgroundSettingsMonitor : IDisposable
 
 	internal bool KeepRunning { get; private set; } = BackgroundSettings.CloseToBackgroundDefault;
 	internal bool ShowTrayIcon { get; private set; } = BackgroundSettings.ShowSystemTrayIconDefault;
+	internal bool UseSearchIndex { get; private set; } = BackgroundSettings.UseSearchIndexDefault;
 	internal event Action? Changed;
 
 	internal BackgroundSettingsMonitor()
@@ -52,6 +53,7 @@ internal sealed partial class BackgroundSettingsMonitor : IDisposable
 				var settings = SettingsStore.Get("user_settings.json");
 				KeepRunning = settings.GetBoolean(BackgroundSettings.CloseToBackgroundKey, BackgroundSettings.CloseToBackgroundDefault);
 				ShowTrayIcon = settings.GetBoolean(BackgroundSettings.ShowSystemTrayIconKey, BackgroundSettings.ShowSystemTrayIconDefault);
+				UseSearchIndex = settings.GetBoolean(BackgroundSettings.UseSearchIndexKey, BackgroundSettings.UseSearchIndexDefault);
 				readFailures = 0;
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
