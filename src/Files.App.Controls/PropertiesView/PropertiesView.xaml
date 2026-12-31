@@ -97,7 +97,7 @@
 	<Style TargetType="local:PropertiesViewItemSeparator">
 		<Setter Property="Background" Value="Transparent" />
 		<Setter Property="Foreground" Value="{ThemeResource PropertiesItemSeparatorForeground}" />
-		<Setter Property="CornerRadius" Value="{StaticResource PropertiessItemSeparatorCornerRadius}" />
+		<Setter Property="CornerRadius" Value="{StaticResource PropertiesItemSeparatorCornerRadius}" />
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="local:PropertiesViewItemSeparator">

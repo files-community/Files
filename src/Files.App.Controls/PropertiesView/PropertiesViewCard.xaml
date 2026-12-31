@@ -9,7 +9,7 @@
 	<ResourceDictionary.ThemeDictionaries>
 		<ResourceDictionary x:Key="Default">
 			<StaticResource x:Key="PropertiesViewCardActionIconForeground" ResourceKey="AccentTextFillColorPrimaryBrush" />
-			<StaticResource x:Key="PropertiesViewCardActionIconForegroundPointerOver" ResourceKey="AccentTextillColorSecondaryBrush" />
+			<StaticResource x:Key="PropertiesViewCardActionIconForegroundPointerOver" ResourceKey="AccentTextFillColorSecondaryBrush" />
 			<StaticResource x:Key="PropertiesViewCardActionIconForegroundPressed" ResourceKey="AccentTextFillColorTertiaryBrush" />
 			<StaticResource x:Key="PropertiesViewCardActionIconForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
 
@@ -40,7 +40,7 @@
 		</ResourceDictionary>
 		<ResourceDictionary x:Key="Light">
 			<StaticResource x:Key="PropertiesViewCardActionIconForeground" ResourceKey="AccentTextFillColorPrimaryBrush" />
-			<StaticResource x:Key="PropertiesViewCardActionIconForegroundPointerOver" ResourceKey="AccentTextillColorSecondaryBrush" />
+			<StaticResource x:Key="PropertiesViewCardActionIconForegroundPointerOver" ResourceKey="AccentTextFillColorSecondaryBrush" />
 			<StaticResource x:Key="PropertiesViewCardActionIconForegroundPressed" ResourceKey="AccentTextFillColorTertiaryBrush" />
 			<StaticResource x:Key="PropertiesViewCardActionIconForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
 
@@ -121,7 +121,7 @@
 	<HorizontalAlignment x:Key="PropertiesViewCardLeftHorizontalAlignment">Left</HorizontalAlignment>
 	<HorizontalAlignment x:Key="PropertiesViewCardRightHorizontalAlignment">Right</HorizontalAlignment>
 	<HorizontalAlignment x:Key="PropertiesViewCardWrappedHorizontalAlignment">Stretch</HorizontalAlignment>
-	<VerticalAlignment x:Key="PropertiesViewCardLeftVerticallignment">Center</VerticalAlignment>
+	<VerticalAlignment x:Key="PropertiesViewCardLeftVerticalAlignment">Center</VerticalAlignment>
 	<VerticalAlignment x:Key="PropertiesViewCardRightVerticalAlignment">Center</VerticalAlignment>
 	<VerticalAlignment x:Key="PropertiesViewCardWrappedVerticalAlignment">Center</VerticalAlignment>
 
@@ -149,7 +149,7 @@
 		<Setter Property="LeftBreakpointHorizontalContentAlignment" Value="{StaticResource PropertiesViewCardLeftHorizontalAlignment}" />
 		<Setter Property="RightBreakpointHorizontalContentAlignment" Value="{StaticResource PropertiesViewCardRightHorizontalAlignment}" />
 		<Setter Property="WrappedBreakpointHorizontalContentAlignment" Value="{StaticResource PropertiesViewCardWrappedHorizontalAlignment}" />
-		<Setter Property="LeftBreakpointVerticalContentAlignment" Value="{StaticResource PropertiesViewCardLeftVerticallignment}" />
+		<Setter Property="LeftBreakpointVerticalContentAlignment" Value="{StaticResource PropertiesViewCardLeftVerticalAlignment}" />
 		<Setter Property="RightBreakpointVerticalContentAlignment" Value="{StaticResource PropertiesViewCardRightVerticalAlignment}" />
 		<Setter Property="WrappedBreakpointVerticalContentAlignment" Value="{StaticResource PropertiesViewCardWrappedVerticalAlignment}" />
 		<Setter Property="Template">

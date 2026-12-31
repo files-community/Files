@@ -195,7 +195,7 @@
 	<Thickness x:Key="PropertiesItemSeparatorVerticalMargin">-4,0,-4,0</Thickness>
 
 	<x:Double x:Key="PropertiesItemSeparatorStrokeThickness">1</x:Double>
-	<CornerRadius x:Key="PropertiessItemSeparatorCornerRadius">1</CornerRadius>
+	<CornerRadius x:Key="PropertiesItemSeparatorCornerRadius">1</CornerRadius>
 
 	<Thickness x:Key="PropertiesItemCheckBoxVerticalMargin">8</Thickness>
 	<Thickness x:Key="PropertiesItemCheckBoxHorizontalMargin">0,0,12,0</Thickness>
