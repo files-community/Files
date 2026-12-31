@@ -5,6 +5,7 @@ using Files.Shared.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -832,6 +833,55 @@ namespace Files.App.Helpers
 				catch { }
 			}
 			return null;
+		}
+
+		// Lists a folder's entries with their size and size on disk
+		public static IEnumerable<(string Name, FileAttributes Attributes, long Size, long SizeOnDisk)>? EnumerateFolderEntries(string folderPath)
+		{
+			var handle = PInvoke.CreateFile(Path.TrimEndingDirectorySeparator(folderPath) + Path.DirectorySeparatorChar, (uint)FILE_ACCESS_RIGHTS.FILE_LIST_DIRECTORY, FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE, null, FILE_CREATION_DISPOSITION.OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS, null);
+			if (handle.IsInvalid)
+			{
+				handle.Dispose();
+				return null;
+			}
+
+			return Enumerate(handle);
+
+			static IEnumerable<(string Name, FileAttributes Attributes, long Size, long SizeOnDisk)> Enumerate(SafeFileHandle handle)
+			{
+				using var handleScope = handle;
+				var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+				try
+				{
+					var entries = new List<(string Name, FileAttributes Attributes, long Size, long SizeOnDisk)>();
+					while (ReadFolderEntries(handle, buffer, entries))
+					{
+						foreach (var entry in entries)
+							yield return entry;
+						entries.Clear();
+					}
+				}
+				finally
+				{
+					ArrayPool<byte>.Shared.Return(buffer);
+				}
+			}
+
+			static unsafe bool ReadFolderEntries(SafeFileHandle handle, byte[] buffer, List<(string Name, FileAttributes Attributes, long Size, long SizeOnDisk)> entries)
+			{
+				if (!PInvoke.GetFileInformationByHandleEx(handle, FILE_INFO_BY_HANDLE_CLASS.FileFullDirectoryInfo, buffer))
+					return false;
+
+				fixed (byte* start = buffer)
+				{
+					for (var entry = (FILE_FULL_DIR_INFO*)start; ; entry = (FILE_FULL_DIR_INFO*)((byte*)entry + entry->NextEntryOffset))
+					{
+						entries.Add((new string(entry->FileName.AsSpan((int)entry->FileNameLength / sizeof(char))), (FileAttributes)entry->FileAttributes, entry->EndOfFile, entry->AllocationSize));
+						if (entry->NextEntryOffset is 0)
+							return true;
+					}
+				}
+			}
 		}
 
 		// https://github.com/rad1oactive/BetterExplorer/blob/master/Windows%20API%20Code%20Pack%201.1/source/WindowsAPICodePack/Shell/ReparsePoint.cs

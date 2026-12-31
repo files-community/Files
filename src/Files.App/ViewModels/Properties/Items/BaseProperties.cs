@@ -4,8 +4,6 @@
 using Microsoft.UI.Dispatching;
 using System.IO;
 using Windows.Storage.FileProperties;
-using Windows.Win32;
-using Windows.Win32.Storage.FileSystem;
 using FileAttributes = System.IO.FileAttributes;
 
 namespace Files.App.ViewModels.Properties
@@ -36,19 +34,6 @@ namespace Files.App.ViewModels.Properties
 
 		public abstract Task GetSpecialPropertiesAsync();
 
-		private static unsafe (FindCloseSafeHandle Handle, WIN32_FIND_DATAW Data) FindFirstFile(string path)
-		{
-			WIN32_FIND_DATAW findData = default;
-			FindCloseSafeHandle hFile = PInvoke.FindFirstFileEx(
-				path,
-				FINDEX_INFO_LEVELS.FindExInfoBasic,
-				&findData,
-				FINDEX_SEARCH_OPS.FindExSearchNameMatch,
-				FIND_FIRST_EX_FLAGS.FIND_FIRST_EX_LARGE_FETCH);
-
-			return (hFile, findData);
-		}
-
 		public async Task GetOtherPropertiesAsync(IStorageItemExtraProperties properties)
 		{
 			string dateAccessedProperty = "System.DateAccessed";
@@ -72,30 +57,27 @@ namespace Files.App.ViewModels.Properties
 			if (string.IsNullOrEmpty(path))
 			{
 				// In MTP devices calculating folder size would be too slow
-				// Also should use StorageFolder methods instead of FindFirstFileEx
 				return (0, 0);
 			}
 
 			long size = 0;
 			long sizeOnDisk = 0;
-			var (hFile, findData) = FindFirstFile(path + "\\*.*");
-			using FindCloseSafeHandle findHandleScope = hFile;
+			var entries = Win32Helper.EnumerateFolderEntries(path);
 
 			var count = 0;
-			if (!hFile.IsInvalid)
+			if (entries is not null)
 			{
-				do
+				foreach (var (fileName, attributes, fileSize, fileSizeOnDisk) in entries)
 				{
-					string fileName = findData.cFileName.ToString();
-					if (((FileAttributes)findData.dwFileAttributes & FileAttributes.ReparsePoint) == FileAttributes.ReparsePoint)
+					if ((attributes & FileAttributes.ReparsePoint) == FileAttributes.ReparsePoint)
 						// Skip symbolic links and junctions
 						continue;
 
-					if (((FileAttributes)findData.dwFileAttributes & FileAttributes.Directory) != FileAttributes.Directory)
+					if ((attributes & FileAttributes.Directory) != FileAttributes.Directory)
 					{
-						size += findData.GetSize();
-						var fileSizeOnDisk = Win32Helper.GetFileSizeOnDisk(Path.Combine(path, fileName));
-						sizeOnDisk += fileSizeOnDisk ?? 0;
+						size += fileSize;
+						// Rechecks files listed with no allocation, such as WOF-compressed ones
+						sizeOnDisk += fileSizeOnDisk is 0 && fileSize > 0 ? Win32Helper.GetFileSizeOnDisk(Path.Combine(path, fileName)) ?? 0 : fileSizeOnDisk;
 						++count;
 						ViewModel.FilesCount++;
 					}
@@ -126,7 +108,6 @@ namespace Files.App.ViewModels.Properties
 					if (token.IsCancellationRequested)
 						break;
 				}
-				while (PInvoke.FindNextFile(hFile, out findData));
 
 				return (size, sizeOnDisk);
 			}
