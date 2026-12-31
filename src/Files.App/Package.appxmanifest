@@ -145,8 +145,6 @@
                       DisplayName="Files" />
                 </uap5:Extension>
 
-                <Extension Category="windows.updateTask" EntryPoint="Files.App.BackgroundTasks.UpdateTask" />
-
                 <uap:Extension Category="windows.fileTypeAssociation">
                     <uap:FileTypeAssociation Name="archives">
                         <uap:SupportedFileTypes>
@@ -167,14 +165,7 @@
         </Application>
     </Applications>
 
-    <!-- To host The background task component, this activatable class entry must be added. -->
     <Extensions>
-        <Extension Category="windows.activatableClass.inProcessServer">
-            <InProcessServer>
-                <Path>WinRT.Host.dll</Path>
-                <ActivatableClass ActivatableClassId="Files.App.BackgroundTasks.UpdateTask" ThreadingModel="both" />
-            </InProcessServer>
-        </Extension>
         <!-- Register iterable interfaces for metadata-based cross-process marshalling. -->
         <Extension Category="windows.activatableClass.proxyStub">
             <ProxyStub ClassId="00000355-0000-0000-C000-000000000046">

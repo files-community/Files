@@ -24,8 +24,16 @@ internal static class JumpListCatalog
 		var folders = await InitializationCache.PinnedFolders.GetAsync();
 		await ModifyAsync(list =>
 		{
-			foreach (var item in list.Items.Where(item => item.GroupName == PinnedGroup).ToList())
-				list.Items.Remove(item);
+			// Recreate recent items to refresh localized resources after an app update.
+			for (var i = list.Items.Count - 1; i >= 0; i--)
+			{
+				var item = list.Items[i];
+				if (item.GroupName == PinnedGroup)
+					list.Items.RemoveAt(i);
+				else if (item.GroupName == RecentGroup && item.Kind == JumpListItemKind.Arguments && !item.RemovedByUser)
+					list.Items[i] = CreateItem(item.Arguments, item.DisplayName, RecentGroup);
+			}
+
 			foreach (var folder in folders.Where(folder => folder.IsPinned))
 				Add(list, folder.Path, folder.Name, PinnedGroup);
 		});
@@ -80,10 +88,7 @@ internal static class JumpListCatalog
 			if (library is "Documents" or "Pictures" or "Music" or "Videos")
 				name = $"ms-resource:///Resources/{library}";
 		}
-		var item = Windows.UI.StartScreen.JumpListItem.CreateWithArguments(path, name);
-		item.Description = path;
-		item.GroupName = group;
-		item.Logo = new Uri("ms-appx:///Assets/FolderIcon.png");
+		var item = CreateItem(path, name, group);
 		if (group == RecentGroup)
 		{
 			foreach (var duplicate in list.Items.Where(old => old.Arguments.Equals(path, StringComparison.OrdinalIgnoreCase)).ToList())
@@ -94,6 +99,15 @@ internal static class JumpListCatalog
 		}
 		else
 			list.Items.Insert(list.Items.Count(old => old.GroupName == PinnedGroup), item);
+	}
+
+	private static Windows.UI.StartScreen.JumpListItem CreateItem(string path, string name, string group)
+	{
+		var item = Windows.UI.StartScreen.JumpListItem.CreateWithArguments(path, name);
+		item.Description = path;
+		item.GroupName = group;
+		item.Logo = new Uri("ms-appx:///Assets/FolderIcon.png");
+		return item;
 	}
 
 	private static string? GetNameResource(string path)

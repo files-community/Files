@@ -164,7 +164,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Files.App.BackgroundTasks\Files.App.BackgroundTasks.csproj" />
         <ProjectReference Include="..\Files.App.Controls\Files.App.Controls.csproj" />
         <ProjectReference Include="..\Files.App.Server\Files.App.Server.csproj" MsixSubfolder="Files.App.Server" />
         <ProjectReference Include="..\Files.Storage\Files.Storage.csproj" />
