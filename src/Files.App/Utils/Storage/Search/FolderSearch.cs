@@ -49,6 +49,7 @@ namespace Files.App.Utils.Storage
 		private readonly List<ShortcutItem> shortcutResults = [];
 		private List<ListedItem> pendingResults = [];
 		private bool hasRaisedTick;
+		private bool isIndexIncomplete;
 
 		private bool IsAQSQuery => Query is not null && (Query.StartsWith('$') || Query.Contains(':', StringComparison.Ordinal));
 
@@ -202,6 +203,10 @@ namespace Files.App.Utils.Storage
 
 		private async Task SearchAsync(BaseStorageFolder folder, IList<ListedItem> results, CancellationToken token)
 		{
+			if (GetRemainingItemCount(results) > 0 && folder is SystemStorageFolder && !DriveHelpers.IsMtpPath(folder.Path) &&
+				await IsFullyIndexedAsync(folder) && await SearchIndexAsync(folder.Path, results, token))
+				return;
+
 			uint index = 0;
 			var stepSize = Math.Min(defaultStepSize, GetRemainingItemCount(results));
 			if (stepSize == 0)
@@ -220,6 +225,10 @@ namespace Files.App.Utils.Storage
 					{
 						return;
 					}
+
+					// Already added before the index failed
+					if (indexedResultPaths.Contains(item.Path))
+						continue;
 
 					try
 					{
@@ -244,6 +253,58 @@ namespace Files.App.Utils.Storage
 
 				items = await queryResult.GetItemsAsync(index, stepSize).AsTask(token);
 			}
+		}
+
+		// Returns false if the index can't be read directly, or if it fails after some results were added
+		private async Task<bool> SearchIndexAsync(string folder, IList<ListedItem> results, CancellationToken token)
+		{
+			var countBefore = results.Count;
+			try
+			{
+				await Task.Run(() => AddIndexedItems(folder, results, token), token).WaitAsync(token);
+				return true;
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				App.Logger.LogWarning(ex, "Failed to read the results from the index");
+				isIndexIncomplete |= results.Count != countBefore;
+				return false;
+			}
+		}
+
+		private void AddIndexedItems(string folder, IList<ListedItem> results, CancellationToken token)
+		{
+			var showDotFiles = UserSettingsService.FoldersSettingsService.ShowDotFiles;
+
+			// More suggestions are asked for, since some of them can be left out
+			using var reader = new WindowsSearchReader(folder, AQSQuery, (int)MaxItemCount * 2);
+			while (!token.IsCancellationRequested && results.Count < UsedMaxItemCount && reader.Read(out var path, out var findData))
+			{
+				var attributes = (FileAttributes)findData.dwFileAttributes;
+
+				// The index can have an old modified date for the folders, so their details are read on the disk
+				if (attributes is 0 || attributes.HasFlag(FileAttributes.Directory))
+				{
+					using var findHandle = FindFirstFile(path, useTimeout: false, out var folderData, token, matchAll: false);
+					if (findHandle is { IsInvalid: false })
+						(findData, attributes) = (folderData, (FileAttributes)folderData.dwFileAttributes);
+				}
+
+				var isShortcut = !attributes.HasFlag(FileAttributes.Directory) && FileExtensionHelpers.IsShortcutOrUrlFile(path);
+
+				// The hidden items and the shortcuts to files are added by the search on the disk
+				if (attributes.HasFlag(FileAttributes.Hidden) || (isShortcut && FileExtensionHelpers.IsShortcutFile(path)) ||
+					(!showDotFiles && Path.GetFileName(path.AsSpan()).StartsWith('.')))
+					continue;
+
+				if ((isShortcut ? GetShortcutItem(path, findData) : GetListedItemAsync(path, findData)) is not { } item)
+					continue;
+
+				indexedResultPaths.Add(path);
+				AddResult(results, item, token);
+			}
+
+			RaiseSearchTickIfDue(token);
 		}
 
 		// Awaited so the final sort treats folder shortcuts as folders
@@ -523,7 +584,8 @@ namespace Files.App.Utils.Storage
 				{
 					var countBefore = results.Count;
 					await SearchAsync(storageFolder, results, token);
-					hiddenOnlyFromWin32 = results.Count != countBefore;
+					// The results can come only from the part of the index that was read
+					hiddenOnlyFromWin32 = results.Count != countBefore && !isIndexIncomplete;
 				}
 
 				await SearchWithWin32Async(folder, hiddenOnlyFromWin32, results, token);
@@ -600,7 +662,7 @@ namespace Files.App.Utils.Storage
 							(!startWithDot || showDotFiles);
 
 						var itemPath = Path.Combine(folder, fileName);
-						if (!shouldBeListed || (hiddenOnly && indexedResultPaths.Contains(itemPath)))
+						if (!shouldBeListed || indexedResultPaths.Contains(itemPath))
 							continue;
 
 						try

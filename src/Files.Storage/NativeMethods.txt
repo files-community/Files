@@ -461,3 +461,16 @@ StrRetToBuf
 CoInternetCreateSecurityManager
 SetThreadPriority
 GetCurrentThread
+CSearchManager
+ISearchManager
+IDBInitialize
+IDBCreateSession
+IDBCreateCommand
+ICommandText
+IRowset
+IAccessor
+DBACCESSORFLAGSENUM
+DBPARTENUM
+DBSTATUSENUM
+DBTYPEENUM
+DBTYPEENUM20
