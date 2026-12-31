@@ -933,7 +933,7 @@ namespace Files.App.Views.Layouts
 
 			ApplyListRowSize(args.ItemContainer);
 			// Unselected rows realize their checkbox when the pointer first enters them, so realizing rows does no checkbox work
-			if (ApplyCheckboxSelectionState(args.ItemContainer, selectionCheckbox, FileList.SelectedItems.Contains(args.Item)) is null)
+			if (ApplyCheckboxSelectionState(args.ItemContainer, selectionCheckbox, args.ItemContainer.IsSelected) is null)
 				args.ItemContainer.PointerEntered += Container_PointerEntered_LoadSelectionCheckbox;
 		}
 
@@ -975,7 +975,7 @@ namespace Files.App.Views.Layouts
 		{
 			var container = lviContainer ?? FileList.ContainerFromItem(item) as GridViewItem;
 			if (container is not null)
-				ApplyCheckboxSelectionState(container, GetSelectionCheckbox(container), FileList.SelectedItems.Contains(item));
+				ApplyCheckboxSelectionState(container, GetSelectionCheckbox(container), container.IsSelected);
 		}
 
 		private CheckBox? ApplyCheckboxSelectionState(SelectorItem container, CheckBox? checkbox, bool isSelected)
