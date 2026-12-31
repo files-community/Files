@@ -8,6 +8,9 @@ namespace Files.App.Actions
 	[GeneratedRichCommand]
 	internal sealed partial class CalculateFolderSizeAction : ObservableObject, IAction
 	{
+		// Folders sized at once on a network share
+		private const int MaxFoldersAtOnce = 4;
+
 		private readonly IContentPageContext context = Ioc.Default.GetRequiredService<IContentPageContext>();
 
 		public string Label
@@ -44,8 +47,23 @@ namespace Files.App.Actions
 
 			try
 			{
-				foreach (var folder in folders.TakeWhile(_ => !cts.IsCancellationRequested))
-					await viewModel.CalculateFolderSizeAsync(folder, cts.Token);
+				var roots = folders.Select(x => SystemIO.Path.GetPathRoot(x.ItemPath) ?? string.Empty).Distinct();
+				var isNetwork = folders.Count > 1 && (await Task.WhenAll(roots.Select(DriveHelpers.IsNetworkStorageItemAsync))).All(x => x);
+				await folders.ParallelForEachAsync(async folder =>
+				{
+					if (cts.IsCancellationRequested)
+						return;
+
+					try
+					{
+						await viewModel.CalculateFolderSizeAsync(folder, cts.Token);
+					}
+					catch
+					{
+						cts.Cancel();
+						throw;
+					}
+				}, isNetwork ? MaxFoldersAtOnce : 1, scheduler: TaskScheduler.FromCurrentSynchronizationContext());
 			}
 			finally
 			{
