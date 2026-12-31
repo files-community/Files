@@ -47,6 +47,7 @@ public partial class PropertiesViewCard : Button
 	private ToggleSwitch? rightAlignedToggleSwitch;
 	private long toggleSwitchTemplateChangedToken;
 	private Storyboard? toggleSwitchTemplateOverride;
+	private Storyboard? toggleSwitchSpacingOverride;
 	private Storyboard? textBoxMarginOverride;
 
 	public PropertiesViewCard()
@@ -62,6 +63,7 @@ public partial class PropertiesViewCard : Button
 		DisableButtonInteraction();
 		IsEnabledChanged -= OnIsEnabledChanged;
 		DetachContentAlignmentStates();
+		StopToggleSwitchSpacingOverride();
 
 		if (contentPropertyChangedToken is long token)
 			UnregisterPropertyChangedCallback(ContentProperty, token);
@@ -186,11 +188,16 @@ public partial class PropertiesViewCard : Button
 		SetAccessibleContentName();
 	}
 
-	private void OnLoaded(object sender, RoutedEventArgs e) => AttachContentAlignmentStates();
+	private void OnLoaded(object sender, RoutedEventArgs e)
+	{
+		UpdateToggleSwitchSpacing();
+		AttachContentAlignmentStates();
+	}
 
 	private void OnUnloaded(object sender, RoutedEventArgs e)
 	{
 		DetachContentAlignmentStates();
+		StopToggleSwitchSpacingOverride();
 	}
 
 	[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
@@ -385,8 +392,49 @@ public partial class PropertiesViewCard : Button
 	{
 		if (GetTemplateChild(ContentPresenterName) is FrameworkElement presenter)
 			presenter.Visibility = IsNullOrEmptyString(Content) ? Visibility.Collapsed : Visibility.Visible;
+
+		UpdateToggleSwitchSpacing();
 	}
 
+	private void StopToggleSwitchSpacingOverride()
+	{
+		toggleSwitchSpacingOverride?.Stop();
+		toggleSwitchSpacingOverride = null;
+	}
+
+	[DynamicWindowsRuntimeCast(typeof(ToggleSwitch))]
+	[DynamicWindowsRuntimeCast(typeof(Border))]
+	[DynamicWindowsRuntimeCast(typeof(ContentPresenter))]
+	private void UpdateToggleSwitchSpacing()
+	{
+		StopToggleSwitchSpacingOverride();
+
+		if (Content is not ToggleSwitch ||
+			GetTemplateChild(RootBorderName) is not Border rootBorder ||
+			GetTemplateChild(ContentPresenterName) is not ContentPresenter presenter)
+		{
+			return;
+		}
+
+		// Match the 48px row height of PropertiesViewCheckBox without overwriting template bindings.
+		var padding = rootBorder.Padding;
+		var margin = presenter.Margin;
+		var paddingAnimation = new ObjectAnimationUsingKeyFrames { Duration = TimeSpan.Zero };
+		paddingAnimation.KeyFrames.Add(new DiscreteObjectKeyFrame { Value = new Thickness(padding.Left, 4, padding.Right, 4) });
+		Storyboard.SetTarget(paddingAnimation, rootBorder);
+		Storyboard.SetTargetProperty(paddingAnimation, nameof(Border.Padding));
+
+		var marginAnimation = new ObjectAnimationUsingKeyFrames { Duration = TimeSpan.Zero };
+		marginAnimation.KeyFrames.Add(new DiscreteObjectKeyFrame { Value = new Thickness(margin.Left, 0, margin.Right, 0) });
+		Storyboard.SetTarget(marginAnimation, presenter);
+		Storyboard.SetTargetProperty(marginAnimation, nameof(FrameworkElement.Margin));
+
+		var storyboard = new Storyboard();
+		storyboard.Children.Add(paddingAnimation);
+		storyboard.Children.Add(marginAnimation);
+		toggleSwitchSpacingOverride = storyboard;
+		storyboard.Begin();
+	}
 
 	[DynamicWindowsRuntimeCast(typeof(UIElement))]
 	[DynamicWindowsRuntimeCast(typeof(ButtonBase))]

@@ -26,11 +26,15 @@
 	<Style BasedOn="{StaticResource DefaultCheckBoxStyle}" TargetType="local:PropertiesViewCheckBox">
 		<Setter Property="HorizontalAlignment" Value="Stretch" />
 		<Setter Property="MinWidth" Value="0" />
+		<Setter Property="MinHeight" Value="48" />
+		<Setter Property="Padding" Value="8,0,0,0" />
+		<Setter Property="VerticalContentAlignment" Value="Center" />
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="local:PropertiesViewCheckBox">
 					<Grid
 						x:Name="RootGrid"
+						Padding="0,12"
 						Background="{TemplateBinding Background}"
 						BorderBrush="{TemplateBinding BorderBrush}"
 						BorderThickness="{TemplateBinding BorderThickness}"
