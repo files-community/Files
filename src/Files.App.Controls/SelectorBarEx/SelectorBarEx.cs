@@ -44,7 +44,10 @@ namespace Files.App.Controls
 				AttachHandlers();
 		}
 
-		private void OnLoaded(object sender, RoutedEventArgs e) => AttachHandlers();
+		private void OnLoaded(object sender, RoutedEventArgs e)
+		{
+			AttachHandlers();
+		}
 
 		private void OnUnloaded(object sender, RoutedEventArgs e)
 		{
@@ -85,7 +88,10 @@ namespace Files.App.Controls
 			DisconnectScrollView();
 		}
 
-		private void OnScrollViewChanged(DependencyObject sender, DependencyProperty property) => ConnectScrollView();
+		private void OnScrollViewChanged(DependencyObject sender, DependencyProperty property)
+		{
+			ConnectScrollView();
+		}
 
 		private void ConnectScrollView()
 		{
@@ -120,9 +126,15 @@ namespace Files.App.Controls
 				_itemsView.Clip = null;
 		}
 
-		private void OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateScrollButtons();
+		private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			UpdateScrollButtons();
+		}
 
-		private void OnScrollViewUpdated(ScrollView sender, object e) => UpdateScrollButtons();
+		private void OnScrollViewUpdated(ScrollView sender, object e)
+		{
+			UpdateScrollButtons();
+		}
 
 		private void UpdateScrollButtons()
 		{
@@ -165,9 +177,12 @@ namespace Files.App.Controls
 			};
 		}
 
-		private bool CanScroll(double delta) => _scrollView is not null && (delta < 0
+		private bool CanScroll(double delta)
+		{
+			return _scrollView is not null && (delta < 0
 			? _scrollView.HorizontalOffset > ScrollTolerance
 			: _scrollView.ScrollableWidth - _scrollView.HorizontalOffset > ScrollTolerance);
+		}
 
 		private bool ScrollHorizontally(double delta)
 		{
@@ -178,9 +193,15 @@ namespace Files.App.Controls
 			return _scrollView.ScrollTo(target, 0) >= 0;
 		}
 
-		private void OnScrollBackward(object sender, RoutedEventArgs e) => ScrollHorizontally(-ScrollStep);
+		private void OnScrollBackward(object sender, RoutedEventArgs e)
+		{
+			ScrollHorizontally(-ScrollStep);
+		}
 
-		private void OnScrollForward(object sender, RoutedEventArgs e) => ScrollHorizontally(ScrollStep);
+		private void OnScrollForward(object sender, RoutedEventArgs e)
+		{
+			ScrollHorizontally(ScrollStep);
+		}
 
 		private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
 		{
@@ -189,8 +210,10 @@ namespace Files.App.Controls
 			e.Handled = ScrollHorizontally(direction * properties.MouseWheelDelta / WheelDeltaPerNotch * ScrollStep);
 		}
 
-		private void OnSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs e) =>
+		private void OnSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
+		{
 			QueueBringSelectedItemIntoView();
+		}
 
 		private void QueueBringSelectedItemIntoView()
 		{
