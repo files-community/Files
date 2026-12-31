@@ -10,9 +10,6 @@ public partial class PropertiesViewCard
 	[GeneratedDependencyProperty]
 	public partial object? Header { get; set; }
 
-	//[GeneratedDependencyProperty]
-	//public partial IconElement? HeaderIcon { get; set; }
-
 	[GeneratedDependencyProperty]
 	public partial IconElement? ActionIcon { get; set; }
 
@@ -38,9 +35,6 @@ public partial class PropertiesViewCard
 			typeof(PropertiesViewCard),
 			new PropertyMetadata(new GridLength(80)));
 
-	//[GeneratedDependencyProperty(DefaultValue = PropertiesViewCardContentAlignment.Horizontal)]
-	//public partial PropertiesViewCardContentAlignment ContentAlignment { get; set; }
-
 	[GeneratedDependencyProperty(DefaultValue = Orientation.Horizontal)]
 	public partial Orientation Orientation { get; set; }
 
@@ -65,10 +59,4 @@ public partial class PropertiesViewCard
 	public partial VerticalAlignment WrappedBreakpointVerticalContentAlignment { get; set; }
 
 	#endregion
-}
-
-public enum PropertiesViewCardContentAlignment
-{
-	Horizontal,
-	Vertical
 }

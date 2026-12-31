@@ -10,7 +10,6 @@ using WinRT;
 namespace Files.App.Controls;
 
 [TemplatePart(Name = ActionIconPresenterHolderName, Type = typeof(Viewbox))]
-//[TemplatePart(Name = HeaderIconPresenterHolderName, Type = typeof(Viewbox))]
 [TemplatePart(Name = HeaderPresenterName, Type = typeof(ContentPresenter))]
 
 [TemplateVisualState(Name = NormalStateName, GroupName = CommonStatesName)]
@@ -21,9 +20,6 @@ namespace Files.App.Controls;
 [TemplateVisualState(Name = RightStateName, GroupName = ContentAlignmentStatesName)]
 [TemplateVisualState(Name = WrappedStateName, GroupName = ContentAlignmentStatesName)]
 [TemplateVisualState(Name = LeftStateName, GroupName = ContentAlignmentStatesName)]
-
-[TemplateVisualState( Name = HorizontalStateName , GroupName = OrientationStatesName )]
-[TemplateVisualState(Name = VerticalStateName, GroupName = OrientationStatesName )]
 public partial class PropertiesViewCard : Button
 {
 	private const string CommonStatesName = "CommonStates";
@@ -32,21 +28,12 @@ public partial class PropertiesViewCard : Button
 	private const string PressedStateName = "Pressed";
 	private const string DisabledStateName = "Disabled";
 	private const string ContentAlignmentStatesName = "ContentAlignmentStates";
-	private const string OrientationStatesName = "OrientationStates";
 	private const string RightStateName = "Right";
 	private const string WrappedStateName = "Wrapped";
 	private const string LeftStateName = "Left";
-	private const string HorizontalStateName = "Horizontal";
-	private const string VerticalStateName = "Vertical";
-	private const string ContentSpacingStateName = "ContentSpacing";
-	private const string NoContentSpacingStateName = "NoContentSpacing";
-	//private const string BitmapHeaderIconEnabledStateName = "BitmapHeaderIconEnabled";
-	//private const string BitmapHeaderIconDisabledStateName = "BitmapHeaderIconDisabled";
 	private const string ActionIconPresenterHolderName = "PART_ActionIconPresenterHolder";
-	//private const string HeaderIconPresenterHolderName = "PART_HeaderIconPresenterHolder";
 	private const string HeaderPresenterName = "PART_HeaderPresenter";
 
-	//private VisualStateGroup? contentAlignmentStates;
 	private long? contentPropertyChangedToken;
 
 	public PropertiesViewCard()
@@ -67,16 +54,12 @@ public partial class PropertiesViewCard : Button
 
 		UpdateActionIcon();
 		UpdateHeader();
-		//UpdateHeaderIcon();
 		UpdateClickInteraction();
 		UpdateCommonState(false);
-		//UpdateBitmapHeaderIconState(false);
 		SetAccessibleContentName();
-		UpdateOrientationState( Orientation );
 
 		contentPropertyChangedToken = RegisterPropertyChangedCallback(ContentProperty, OnContentChanged);
 		IsEnabledChanged += OnIsEnabledChanged;
-
 	}
 
 	protected override AutomationPeer OnCreateAutomationPeer()
@@ -155,28 +138,11 @@ public partial class PropertiesViewCard : Button
 		UpdateActionIcon();
 	}
 
-	//partial void OnContentAlignmentChanged(PropertiesViewCardContentAlignment newValue)
-	//{
-	//	UpdateContentSpacingState(orientationStates?.CurrentState, true);
-	//}
-
-	partial void OnOrientationChanged(Orientation newValue)
-	{
-		//UpdateContentSpacingState( newValue , true );
-		UpdateOrientationState( newValue );
-	}
-
 	partial void OnHeaderChanged(object? newValue)
 	{
 		UpdateHeader();
 		SetAccessibleContentName();
 	}
-
-	//partial void OnHeaderIconChanged(IconElement? newValue)
-	//{
-	//	UpdateHeaderIcon();
-	//	UpdateBitmapHeaderIconState(true);
-	//}
 
 	partial void OnIsActionIconVisibleChanged(bool newValue)
 	{
@@ -234,14 +200,11 @@ public partial class PropertiesViewCard : Button
 	private void OnContentChanged(DependencyObject sender, DependencyProperty property)
 	{
 		SetAccessibleContentName();
-		//
-		//UpdateContentSpacingState(this.Orientation, false);
 	}
 
 	private void OnIsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
 	{
 		UpdateCommonState(true);
-		//UpdateBitmapHeaderIconState(true);
 	}
 
 	private void UpdateCommonState(bool useTransitions)
@@ -265,53 +228,6 @@ public partial class PropertiesViewCard : Button
 			presenter.Visibility = IsNullOrEmptyString(Header) ? Visibility.Collapsed : Visibility.Visible;
 	}
 
-	//private void UpdateHeaderIcon()
-	//{
-	//	if (GetTemplateChild(HeaderIconPresenterHolderName) is FrameworkElement presenter)
-	//		presenter.Visibility = HeaderIcon is null ? Visibility.Collapsed : Visibility.Visible;
-	//}
-
-	//private void UpdateBitmapHeaderIconState(bool useTransitions)
-	//{
-	//	VisualStateManager.GoToState(
-	//		this,
-	//		HeaderIcon is BitmapIcon && !IsEnabled
-	//			? BitmapHeaderIconDisabledStateName
-	//			: BitmapHeaderIconEnabledStateName,
-	//		useTransitions);
-	//}
-
-	private void ContentAlignmentStates_CurrentStateChanged(object sender, VisualStateChangedEventArgs e)
-	{
-		//UpdateContentSpacingState(e.NewState, true);
-	}
-
-	private void UpdateOrientationState(Orientation newOrientation)
-	{
-		if ( newOrientation == Orientation.Vertical )
-		{
-			VisualStateManager.GoToState( this , VerticalStateName , true );
-		}
-		else
-		{
-			VisualStateManager.GoToState ( this , HorizontalStateName , true );
-		}
-	}
-
-	private void UpdateContentSpacingState(Orientation orientation, bool useTransitions)
-	{
-		bool isVertical = false;
-
-		if ( orientation == Orientation.Vertical )
-			isVertical = true;
-
-		bool hasHeader = !IsNullOrEmptyString(Header);
-		VisualStateManager.GoToState(
-			this,
-			isVertical && Content is not null && hasHeader ? ContentSpacingStateName : NoContentSpacingStateName,
-			useTransitions);
-	}
-
 	[DynamicWindowsRuntimeCast(typeof(UIElement))]
 	[DynamicWindowsRuntimeCast(typeof(ButtonBase))]
 	[DynamicWindowsRuntimeCast(typeof(TextBlock))]
@@ -332,37 +248,4 @@ public partial class PropertiesViewCard : Button
 	{
 		return value is null or "";
 	}
-
-	#region ContentAlignment for Breakpoint events
-
-	private void OnLeftBreakpointHorizontalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
-	{
-	}
-
-	private void OnRightBreakpointHorizontalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
-	{
-
-	}
-
-	private void OnWrappedBreakpointHorizontalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
-	{
-
-	}
-
-	private void OnLeftBreakpointVerticalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
-	{
-
-	}
-
-	private void OnRightBreakpointVerticalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
-	{
-
-	}
-
-	private void OnWrappedBreakpointVerticalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
-	{
-
-	}
-
-	#endregion
 }

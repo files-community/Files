@@ -1,8 +1,5 @@
 ﻿using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml.Input;
-using System;
-using System.Collections.Generic;
-using System.Text;
 using WinRT;
 
 namespace Files.App.Controls
@@ -108,16 +105,6 @@ namespace Files.App.Controls
 				VisualStateManager.GoToState( this , NormalStateName , true );
 			else
 				VisualStateManager.GoToState( this , DisabledStateName , true );
-		}
-
-		protected override void OnKeyDown(KeyRoutedEventArgs e)
-		{
-			base.OnKeyDown( e );
-		}
-
-		protected override void OnKeyUp(KeyRoutedEventArgs e)
-		{
-			base.OnKeyUp( e );
 		}
 
 		partial void OnInfoIconChanged(IconElement? newValue)
