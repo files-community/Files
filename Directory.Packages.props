@@ -45,6 +45,7 @@
     <PackageVersion Include="Microsoft.Windows.CppWinRT" Version="3.0.260818.1" />
     <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.371" />
     <PackageVersion Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
+    <PackageVersion Include="XamlToolkit.WinUI.Terminal" Version="0.3.0-alpha" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="System.Drawing.Common" Version="10.0.15" />

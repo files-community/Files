@@ -7,7 +7,7 @@ using Windows.Win32.UI.Shell;
 namespace Files.Storage
 {
 	[DebuggerDisplay("{" + nameof(ToString) + "()}")]
-	public class WindowsFile : WindowsStorable, IWindowsFile
+	public partial class WindowsFile : WindowsStorable, IWindowsFile
 	{
 		public WindowsFile(IShellItem ptr)
 		{

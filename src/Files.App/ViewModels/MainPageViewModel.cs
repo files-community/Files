@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.App.Utils.Terminal;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -186,9 +187,51 @@ namespace Files.App.ViewModels
 			NavigateToNumberedTabKeyboardAcceleratorCommand = new RelayCommand<KeyboardAcceleratorInvokedEventArgs>(ExecuteNavigateToNumberedTabKeyboardAcceleratorCommand);
 			ReviewAppCommand = new RelayCommand(ExecuteReviewAppCommand);
 			SponsorCommand = new RelayCommand(ExecuteSponsorCommand);
+			TerminalAddCommand = new RelayCommand<ShellProfile>((e) =>
+			{
+				if (Terminals.IsEmpty())
+					IsTerminalViewOpen = true;
+				var termId = Guid.NewGuid().ToString();
+				Terminals.Add(new TerminalModel(termId, e ?? TerminalSelectedProfile));
+				SelectedTerminal = Terminals.Count - 1;
+				UpdateActiveTerminal();
+			});
+			TerminalToggleCommand = new RelayCommand(() =>
+			{
+				IsTerminalViewOpen = !IsTerminalViewOpen;
+				if (IsTerminalViewOpen && Terminals.IsEmpty())
+					TerminalAddCommand.Execute(TerminalSelectedProfile);
+			});
+			TerminalSyncUpCommand = new AsyncRelayCommand(async () =>
+			{
+				var context = Ioc.Default.GetRequiredService<IContentPageContext>();
+				if (GetTerminalFolder is not null && await GetTerminalFolder() is string terminalFolder && context.ShellPage != null)
+					_ = NavigationHelpers.OpenPath(terminalFolder, context.ShellPage, FilesystemItemType.Directory);
+			});
+			TerminalSyncDownCommand = new RelayCommand(() =>
+			{
+				var context = Ioc.Default.GetRequiredService<IContentPageContext>();
+				if (context.Folder?.ItemPath is string currentFolder)
+					SetTerminalFolder?.Invoke(currentFolder);
+			});
+			TerminalCloseCommand = new RelayCommand<string>((name) =>
+			{
+				var terminal = Terminals.FirstOrDefault(x => x.Id == name);
+				if (terminal is null)
+					return;
+				var selected = ActiveTerminal;
+				var removedIndex = Terminals.IndexOf(terminal);
+				terminal.Close();
+				Terminals.Remove(terminal);
+				var selectedIndex = selected is null ? -1 : Terminals.IndexOf(selected);
+				SelectedTerminal = selectedIndex >= 0 ? selectedIndex : int.Min(removedIndex, Terminals.Count - 1);
+				if (Terminals.IsEmpty())
+					IsTerminalViewOpen = false;
+				UpdateActiveTerminal();
+			});
 			OpenNetworkSharingSettingsCommand = new AsyncRelayCommand(ExecuteOpenNetworkSharingSettingsCommand);
 
-			AppearanceSettingsService.PropertyChanged += (s, e) =>
+            AppearanceSettingsService.PropertyChanged += (s, e) =>
 			{
 				switch (e.PropertyName)
 				{
@@ -221,7 +264,7 @@ namespace Files.App.ViewModels
 						OnPropertyChanged(nameof(ShowToolbar));
 						break;
 				}
-			};
+            };
 
 			GeneralSettingsService.PropertyChanged += (s, e) =>
 			{
@@ -446,5 +489,49 @@ namespace Files.App.ViewModels
 			e.Handled = true;
 		}
 
+		// Terminal integration
+		public ICommand TerminalToggleCommand { get; init; }
+		public ICommand TerminalSyncUpCommand { get; init; }
+		public ICommand TerminalSyncDownCommand { get; init; }
+		public IRelayCommand<string> TerminalCloseCommand { get; init; }
+		public IRelayCommand<ShellProfile> TerminalAddCommand { get; init; }
+
+		public Func<Task<string?>>? GetTerminalFolder { get; set; }
+		public Action<string>? SetTerminalFolder { get; set; }
+
+		private static readonly List<ShellProfile> _terminalProfiles = TerminalDefaults.GetPreinstalledShellProfiles().ToList();
+		public List<ShellProfile> TerminalProfiles => _terminalProfiles;
+
+		public ShellProfile TerminalSelectedProfile => TerminalProfiles[0];
+
+		private bool _isTerminalViewOpen;
+		public bool IsTerminalViewOpen
+		{
+			get => _isTerminalViewOpen;
+			set => SetProperty(ref _isTerminalViewOpen, value);
+		}
+
+		public ObservableCollection<TerminalModel> Terminals { get; } = new();
+
+		private int _selectedTerminal = -1;
+		public int SelectedTerminal
+		{
+			get => _selectedTerminal;
+			set
+			{
+				if (SetProperty(ref _selectedTerminal, value))
+					UpdateActiveTerminal();
+			}
+		}
+
+		public TerminalModel? ActiveTerminal => SelectedTerminal >= 0 && SelectedTerminal < Terminals.Count ? Terminals[SelectedTerminal] : null;
+
+		private void UpdateActiveTerminal()
+		{
+			var active = ActiveTerminal;
+			foreach (var terminal in Terminals)
+				terminal.IsActive = terminal == active;
+			OnPropertyChanged(nameof(ActiveTerminal));
+		}
 	}
 }

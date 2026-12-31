@@ -53,7 +53,7 @@
 			<x:Boolean x:Key="False">False</x:Boolean>
 
 			<wctconverters:BoolNegationConverter x:Key="BoolNegationConverter" />
-
+			<converters:TerminalHeightConverter x:Key="TerminalHeightConverter" />
 
 			<MenuFlyout x:Key="SidebarContextMenu">
 				<ToggleMenuFlyoutItem IsChecked="{x:Bind SidebarAdaptiveViewModel.ShowPinnedFoldersSection, Mode=TwoWay}" Text="{helpers:ResourceString Name=Pinned}" />
@@ -180,6 +180,7 @@
 							MinHeight="100" />
 						<RowDefinition Height="Auto" />
 						<RowDefinition x:Name="InfoPaneRowDefinition" Height="Auto" />
+						<RowDefinition x:Name="TerminalRow" Height="{x:Bind ViewModel.IsTerminalViewOpen, Converter={StaticResource TerminalHeightConverter}, Mode=OneWay}" />
 					</Grid.RowDefinitions>
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition
@@ -260,6 +261,15 @@
 						x:Load="{x:Bind ViewModel.ShouldPreviewPaneBeActive, Mode=OneWay}"
 						Loaded="PreviewPane_Loaded"
 						Unloaded="PreviewPane_Unloaded" />
+
+					<!--  Terminal  -->
+					<uc:TerminalPane
+						x:Name="TerminalControl"
+						Grid.Row="5"
+						Grid.ColumnSpan="3"
+						Margin="0,0,0,4"
+						MainPageViewModel="{x:Bind ViewModel}"
+						Visibility="{x:Bind ViewModel.IsTerminalViewOpen, Mode=OneWay}" />
 
 					<!--  Shelf Pane  -->
 					<uc:ShelfPane

@@ -143,6 +143,7 @@
         <PackageReference Include="TagLibSharp" />
         <PackageReference Include="UTF.Unknown" />
         <PackageReference Include="Microsoft.Windows.CsWinRT" />
+        <PackageReference Include="XamlToolkit.WinUI.Terminal" />
     </ItemGroup>
 
     <ItemGroup>

@@ -311,15 +311,23 @@ jobs:
         [xml]$pkgProps = Get-Content "$env:WORKING_DIR\Directory.Packages.props"
         $sdkVer = ($pkgProps.Project.ItemGroup.PackageVersion | Where-Object Include -eq 'Microsoft.WindowsAppSDK').Version
         $majorMinor = ($sdkVer -split '\.')[0..1] -join '.'
-        $installer = Join-Path $env:TEMP "windowsappruntimeinstall-x64.exe"
-        Invoke-WebRequest -Uri "https://aka.ms/windowsappsdk/$majorMinor/$sdkVer/windowsappruntimeinstall-x64.exe" -OutFile $installer
+        $runtimeArchitecture = $env:AUTOMATED_TESTS_ARCHITECTURE.ToLowerInvariant()
+        $installer = Join-Path $env:TEMP "windowsappruntimeinstall-$runtimeArchitecture.exe"
+        Invoke-WebRequest -Uri "https://aka.ms/windowsappsdk/$majorMinor/$sdkVer/windowsappruntimeinstall-$runtimeArchitecture.exe" -OutFile $installer
         Start-Process $installer -ArgumentList "--quiet","--force" -Wait -NoNewWindow
 
         # Install the app package (with any sideload dependencies)
         $pkg = Get-ChildItem $env:APPX_PACKAGE_DIR -Recurse -Include *.msixbundle, *.msix |
           Where-Object { $_.DirectoryName -notmatch '\\Dependencies\\' } | Select-Object -First 1
+        if ($null -eq $pkg) {
+          throw "No app package found in $env:APPX_PACKAGE_DIR"
+        }
+        $dependencyArchitecture = [regex]::Escape($env:AUTOMATED_TESTS_ARCHITECTURE.ToLowerInvariant())
         $deps = @(Get-ChildItem $env:APPX_PACKAGE_DIR -Recurse -Filter *.appx |
-          Where-Object { $_.DirectoryName -match '\\Dependencies\\' } | ForEach-Object { $_.FullName })
+          Where-Object {
+            $_.DirectoryName -match "\\Dependencies\\$dependencyArchitecture(?:\\|$)" -or
+            $_.DirectoryName -match "\\Dependencies\\neutral(?:\\|$)"
+          } | ForEach-Object { $_.FullName })
         if ($deps.Count -gt 0) {
           Add-AppxPackage -Path $pkg.FullName -DependencyPath $deps
         } else {

@@ -6,7 +6,7 @@ using Windows.Win32.UI.Shell;
 
 namespace Files.Storage
 {
-	public unsafe sealed class WindowsDriveManager : IDisposable
+	public unsafe sealed partial class WindowsDriveManager : IDisposable
 	{
 		private readonly WindowsFolderChangeWatcher _folderChangeWatcher;
 		private bool _isDisposed;
