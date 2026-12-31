@@ -19,8 +19,6 @@ namespace Files.App.ViewModels.Previews
 
 		public BitmapImage? Thumbnail { get; set; } = new();
 
-		private BaseStorageFolder? Folder { get; set; }
-
 		public FolderPreviewViewModel(ListedItem item)
 			=> Item = item;
 
@@ -48,32 +46,22 @@ namespace Files.App.ViewModels.Previews
 		private async Task LoadPreviewAndDetailsAsync()
 		{
 			var itemPath = Item.ItemPath!;
-			var rootItem = await FilesystemTasks.WrapNullable(() => DriveHelpers.GetRootFromPathAsync(itemPath));
-			var folder = await StorageFileExtensions.DangerousGetFolderFromPathAsync(itemPath, rootItem.Result)
-				?? throw new InvalidOperationException("The preview folder could not be opened.");
 
-			Folder = folder;
+			// Drive roots and cloud drives only show the thumbnail, their properties come from the DrivesViewModel service
+			var loadsDetails = !Item.IsDriveRoot && infoPaneViewModel?.SelectedDriveItem is null;
 
-			var result = await FileThumbnailHelper.GetIconAsync(
-				Item.ItemPath,
+			var thumbnailTask = FileThumbnailHelper.GetIconAsync(
+				itemPath,
 				Constants.ShellIconSizes.Jumbo,
 				true,
 				IconOptions.None);
 
-			if (result is not null)
-				Thumbnail = await result.ToBitmapAsync();
+			var datesTask = loadsDetails ? GetFolderDatesAsync(itemPath) : Task.FromResult(default((DateTimeOffset, DateTimeOffset)));
 
-			// If the selected item is the root of a drive (e.g. "C:\") or a cloud drive,
-			// we do not need to load the properties below, since they will not be shown.
-			// Drive properties will be obtained through the DrivesViewModel service.
-			if (Item.IsDriveRoot || infoPaneViewModel?.SelectedDriveItem is not null)
-				return;
-
-			var info = await folder.GetBasicPropertiesAsync();
+			var settings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
 
 			// Counted with the rule the file list uses, locations that can't be enumerated keep the count of the current folder
-			var settings = Ioc.Default.GetRequiredService<IUserSettingsService>().FoldersSettingsService;
-			var itemCount = await Task.Run(() => SafetyExtensions.IgnoreExceptions(() =>
+			var itemCountTask = !loadsDetails ? Task.FromResult<string?>(null) : Task.Run(() => SafetyExtensions.IgnoreExceptions(() =>
 			{
 				var count = new DirectoryInfo(itemPath).EnumerateFileSystemInfos("*", new EnumerationOptions() { AttributesToSkip = 0, IgnoreInaccessible = false }).Count(x =>
 					(!x.Attributes.HasFlag(FileAttributes.Hidden) || (settings.ShowHiddenItems && (!x.Attributes.HasFlag(FileAttributes.System) || settings.ShowProtectedSystemFiles))) &&
@@ -81,33 +69,57 @@ namespace Files.App.ViewModels.Previews
 				return $"{count} {Strings.Items.GetLocalizedFormatResource(count)}";
 			}));
 
+			var gitDirectoryTask = !loadsDetails ? Task.FromResult<string?>(null) : Task.Run(() => GitHelpers.IsRepositoryEx(itemPath, out var repoPath) ? repoPath : null);
+
+			await Task.WhenAll(thumbnailTask, datesTask);
+			var (dateModified, dateCreated) = datesTask.Result;
+
+			if (thumbnailTask.Result is { } result)
+				Thumbnail = await result.ToBitmapAsync();
+
+			if (!loadsDetails)
+				return;
+
+			var itemCount = await itemCountTask;
 			isCountedOnDisk = itemCount is not null;
 			if (!isCountedOnDisk && Item == contentPageContext.Folder)
 				itemCount = infoPaneViewModel?.DirectoryItemCount;
 
 			Item.FileDetails =
 			[
-				GetFileProperty("PropertyDateModified", info.DateModified),
-				GetFileProperty("PropertyDateCreated", info.DateCreated),
-				GetFileProperty("PropertyParsingPath", folder.Path),
+				GetFileProperty("PropertyDateModified", dateModified),
+				GetFileProperty("PropertyDateCreated", dateCreated),
+				GetFileProperty("PropertyParsingPath", itemPath),
 			];
 
 			if (itemCount is not null)
 				Item.FileDetails.Insert(0, itemCountProperty = GetFileProperty("PropertyItemCount", itemCount));
 
-			if (GitHelpers.IsRepositoryEx(Item.ItemPath, out var repoPath) &&
-				!string.IsNullOrEmpty(repoPath))
+			if (await gitDirectoryTask is { Length: > 0 } gitDirectory)
 			{
-				var gitDirectory = GitHelpers.GetGitRepositoryPath(folder.Path, Path.GetPathRoot(folder.Path));
-				var headName = (await GitHelpers.GetRepositoryHead(gitDirectory))?.Name ?? string.Empty;
-				var repositoryName = GitHelpers.GetOriginRepositoryName(gitDirectory);
+				var headNameTask = GitHelpers.GetRepositoryHeadName(gitDirectory);
+				var repositoryNameTask = Task.Run<string?>(() => GitHelpers.GetOriginRepositoryName(gitDirectory));
+				await Task.WhenAll(headNameTask, repositoryNameTask);
 
-				if (!string.IsNullOrEmpty(gitDirectory))
-					Item.FileDetails.Add(GetFileProperty("GitOriginRepositoryName", repositoryName));
+				Item.FileDetails.Add(GetFileProperty("GitOriginRepositoryName", repositoryNameTask.Result));
 
-				if (!string.IsNullOrWhiteSpace(headName))
+				if (headNameTask.Result is { } headName && !string.IsNullOrWhiteSpace(headName))
 					Item.FileDetails.Add(GetFileProperty("GitCurrentBranch", headName));
 			}
+		}
+
+		private static async Task<(DateTimeOffset Modified, DateTimeOffset Created)> GetFolderDatesAsync(string path)
+		{
+			if (await Task.Run(() => SafetyExtensions.IgnoreExceptions(() => new DirectoryInfo(path) is { Exists: true } info ? info : null)) is { } directory)
+				return (directory.LastWriteTime, directory.CreationTime);
+
+			// Archives, FTP and other locations that aren't file system folders
+			var rootItem = await FilesystemTasks.WrapNullable(() => DriveHelpers.GetRootFromPathAsync(path));
+			var folder = await StorageFileExtensions.DangerousGetFolderFromPathAsync(path, rootItem.Result)
+				?? throw new InvalidOperationException("The preview folder could not be opened.");
+
+			var properties = await folder.GetBasicPropertiesAsync();
+			return (properties.DateModified, properties.DateCreated);
 		}
 
 		private static FileProperty GetFileProperty(string nameResource, object? value)
