@@ -3,8 +3,7 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:local="using:Files.App.Controls"
-	xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
-	xmlns:toolkit="using:CommunityToolkit.WinUI">
+	xmlns:muxc="using:Microsoft.UI.Xaml.Controls">
 
 	<ResourceDictionary.MergedDictionaries>
 		<ResourceDictionary Source="ms-appx:///Files.App.Controls/PropertiesView/PropertiesViewToggleSwitch.xaml" />
@@ -168,6 +167,8 @@
 						BorderThickness="{TemplateBinding BorderThickness}"
 						CornerRadius="{TemplateBinding CornerRadius}">
 						<Border.Resources>
+							<StaticResource x:Key="WrapThreshold" ResourceKey="PropertiesViewCardWrapThreshold" />
+							<StaticResource x:Key="RightThreshold" ResourceKey="PropertiesViewCardRightThreshold" />
 							<StaticResource x:Key="RightAlignedToggleSwitchTemplate" ResourceKey="PropertiesViewToggleSwitchRightAlignedTemplate" />
 						</Border.Resources>
 						<Grid
@@ -187,7 +188,7 @@
 							</Grid.RowDefinitions>
 							<Grid.ColumnDefinitions>
 								<ColumnDefinition x:Name="Col_ActionIcon" Width="Auto" />
-								<ColumnDefinition x:Name="Col_Label" Width="{Binding LabelWidth, RelativeSource={RelativeSource TemplatedParent}}" />
+								<ColumnDefinition x:Name="Col_Label" Width="{TemplateBinding LabelWidth}" />
 								<ColumnDefinition x:Name="Col_Content" Width="*" />
 							</Grid.ColumnDefinitions>
 
@@ -219,8 +220,6 @@
 								Grid.Column="2"
 								Grid.ColumnSpan="1"
 								Margin="{StaticResource PropertiesViewCardContentMargin}"
-								HorizontalContentAlignment="{Binding LeftBreakpointHorizontalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}"
-								VerticalContentAlignment="{Binding LeftBreakpointVerticalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}"
 								Content="{TemplateBinding Content}"
 								Foreground="{TemplateBinding Foreground}"
 								TextWrapping="WrapWholeWords" />
@@ -315,15 +314,6 @@
 									|          |            |                        |
 								-->
 								<VisualState x:Name="Wrapped">
-									<VisualState.StateTriggers>
-										<toolkit:IsEqualStateTrigger Value="{Binding Orientation, RelativeSource={RelativeSource TemplatedParent}}" To="Vertical" />
-
-										<!--  Wrap at narrow widths.  -->
-										<toolkit:ControlSizeTrigger
-											MinWidth="0"
-											MaxWidth="{StaticResource PropertiesViewCardWrapThreshold}"
-											TargetElement="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
-									</VisualState.StateTriggers>
 									<VisualState.Setters>
 
 										<Setter Target="Col_Label.Width">
@@ -343,38 +333,16 @@
 										<Setter Target="PART_ContentPresenter.(Grid.ColumnSpan)" Value="2" />
 
 										<Setter Target="PART_ContentPresenter.HorizontalAlignment" Value="Stretch" />
-										<Setter Target="PART_ContentPresenter.HorizontalContentAlignment" Value="{Binding WrappedBreakpointHorizontalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}" />
-										<Setter Target="PART_ContentPresenter.VerticalContentAlignment" Value="{Binding WrappedBreakpointVerticalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}" />
 									</VisualState.Setters>
-
 								</VisualState>
 
 								<VisualState x:Name="Right">
-									<VisualState.StateTriggers>
-
-										<!--  Right-align the content at intermediate widths.  -->
-										<toolkit:ControlSizeTrigger
-											MinWidth="{StaticResource PropertiesViewCardWrapThreshold}"
-											MaxWidth="{StaticResource PropertiesViewCardRightThreshold}"
-											TargetElement="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
-									</VisualState.StateTriggers>
 									<VisualState.Setters>
 										<Setter Target="PART_ContentPresenter.HorizontalAlignment" Value="Stretch" />
-										<Setter Target="PART_ContentPresenter.HorizontalContentAlignment" Value="{Binding RightBreakpointHorizontalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}" />
-										<Setter Target="PART_ContentPresenter.VerticalContentAlignment" Value="{Binding RightBreakpointVerticalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}" />
 									</VisualState.Setters>
-
 								</VisualState>
 
-								<VisualState x:Name="Left">
-									<VisualState.StateTriggers>
-
-										<!--  Use the default left alignment at wide widths.  -->
-										<toolkit:ControlSizeTrigger MinWidth="{StaticResource PropertiesViewCardRightThreshold}" TargetElement="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
-									</VisualState.StateTriggers>
-									<VisualState.Setters />
-
-								</VisualState>
+								<VisualState x:Name="Left" />
 
 							</VisualStateGroup>
 						</VisualStateManager.VisualStateGroups>

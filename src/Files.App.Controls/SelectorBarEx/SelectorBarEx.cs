@@ -19,6 +19,8 @@ namespace Files.App.Controls
 		private ScrollView? _scrollView;
 		private RepeatButton? _scrollBackwardButton;
 		private RepeatButton? _scrollForwardButton;
+		private Border? _scrollBackwardDivider;
+		private Border? _scrollForwardDivider;
 		private long? _scrollViewChangedToken;
 		private bool _bringIntoViewQueued;
 
@@ -31,6 +33,7 @@ namespace Files.App.Controls
 
 		[DynamicWindowsRuntimeCast(typeof(ItemsView))]
 		[DynamicWindowsRuntimeCast(typeof(RepeatButton))]
+		[DynamicWindowsRuntimeCast(typeof(Border))]
 		protected override void OnApplyTemplate()
 		{
 			DetachHandlers();
@@ -39,6 +42,8 @@ namespace Files.App.Controls
 			_itemsView = GetTemplateChild("PART_ItemsView") as ItemsView;
 			_scrollBackwardButton = GetTemplateChild("ScrollBackwardButton") as RepeatButton;
 			_scrollForwardButton = GetTemplateChild("ScrollForwardButton") as RepeatButton;
+			_scrollBackwardDivider = GetTemplateChild("ScrollBackwardDivider") as Border;
+			_scrollForwardDivider = GetTemplateChild("ScrollForwardDivider") as Border;
 
 			if (IsLoaded)
 				AttachHandlers();
@@ -142,12 +147,18 @@ namespace Files.App.Controls
 			bool showBackward = overflows && CanScroll(-1);
 			bool showForward = overflows && CanScroll(1);
 
-			if (_scrollBackwardButton is not null)
-				_scrollBackwardButton.Visibility = showBackward ? Visibility.Visible : Visibility.Collapsed;
-			if (_scrollForwardButton is not null)
-				_scrollForwardButton.Visibility = showForward ? Visibility.Visible : Visibility.Collapsed;
-
+			UpdateScrollButton(_scrollBackwardButton, _scrollBackwardDivider, showBackward);
+			UpdateScrollButton(_scrollForwardButton, _scrollForwardDivider, showForward);
 			UpdateItemsViewClip(showBackward, showForward);
+		}
+
+		private static void UpdateScrollButton(RepeatButton? button, Border? divider, bool visible)
+		{
+			var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+			if (button is not null)
+				button.Visibility = visibility;
+			if (divider is not null)
+				divider.Visibility = visibility;
 		}
 
 		private void UpdateItemsViewClip(bool showBackward, bool showForward)

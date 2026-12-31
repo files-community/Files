@@ -116,13 +116,14 @@
 								MirroredWhenRightToLeft="True" />
 						</RepeatButton>
 						<Border
+							x:Name="ScrollBackwardDivider"
 							Grid.Column="0"
 							Width="1"
 							Margin="0,8"
 							HorizontalAlignment="Right"
 							Background="{ThemeResource DividerStrokeColorDefaultBrush}"
 							IsHitTestVisible="False"
-							Visibility="{Binding Visibility, ElementName=ScrollBackwardButton}" />
+							Visibility="Collapsed" />
 
 						<RepeatButton
 							x:Name="ScrollForwardButton"
@@ -142,13 +143,14 @@
 								MirroredWhenRightToLeft="True" />
 						</RepeatButton>
 						<Border
+							x:Name="ScrollForwardDivider"
 							Grid.Column="2"
 							Width="1"
 							Margin="0,8"
 							HorizontalAlignment="Left"
 							Background="{ThemeResource DividerStrokeColorDefaultBrush}"
 							IsHitTestVisible="False"
-							Visibility="{Binding Visibility, ElementName=ScrollForwardButton}" />
+							Visibility="Collapsed" />
 					</Grid>
 				</ControlTemplate>
 			</Setter.Value>

@@ -3,8 +3,7 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-	xmlns:local="using:Files.App.Controls"
-	xmlns:toolkit="using:CommunityToolkit.WinUI">
+	xmlns:local="using:Files.App.Controls">
 
 	<Style BasedOn="{StaticResource DefaultPropertiesViewExpanderStyle}" TargetType="local:PropertiesViewExpander" />
 
@@ -43,8 +42,6 @@
 							BackgroundSizing="{TemplateBinding BackgroundSizing}"
 							BorderBrush="{ThemeResource PropertiesExpanderHeaderBorderBrush}"
 							BorderThickness="0"
-							CornerRadius="{TemplateBinding CornerRadius}"
-							IsChecked="{Binding Path=IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
 							IsEnabled="{TemplateBinding IsEnabled}"
 							Style="{StaticResource PropertiesExpanderHeaderDownStyle}">
 							<Grid>
@@ -84,7 +81,6 @@
 								BackgroundSizing="{TemplateBinding BackgroundSizing}"
 								BorderBrush="{TemplateBinding BorderBrush}"
 								BorderThickness="{StaticResource PropertiesExpanderContentDownBorderThickness}"
-								CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}"
 								Visibility="Collapsed">
 								<ContentPresenter
 									HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -106,13 +102,12 @@
 							<VisualStateGroup x:Name="ExpandStates">
 								<VisualState x:Name="ExpandUp">
 									<VisualState.Setters>
-										<Setter Target="ExpanderHeader.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}" />
 										<Setter Target="ExpanderContent.Visibility" Value="Visible" />
 									</VisualState.Setters>
 									<VisualState.Storyboard>
 										<Storyboard>
 											<DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
-												<DiscreteDoubleKeyFrame KeyTime="0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContentHeight}" />
+												<DiscreteDoubleKeyFrame x:Name="ExpandUpOffset" KeyTime="0" />
 												<SplineDoubleKeyFrame
 													KeySpline="0.0, 0.0, 0.0, 1.0"
 													KeyTime="0:0:0.333"
@@ -130,22 +125,21 @@
 											<DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
 												<DiscreteDoubleKeyFrame KeyTime="0" Value="0" />
 												<SplineDoubleKeyFrame
+													x:Name="CollapseDownOffset"
 													KeySpline="1.0, 1.0, 0.0, 1.0"
-													KeyTime="0:0:0.167"
-													Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ContentHeight}" />
+													KeyTime="0:0:0.167" />
 											</DoubleAnimationUsingKeyFrames>
 										</Storyboard>
 									</VisualState.Storyboard>
 								</VisualState>
 								<VisualState x:Name="ExpandDown">
 									<VisualState.Setters>
-										<Setter Target="ExpanderHeader.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}" />
 										<Setter Target="ExpanderContent.Visibility" Value="Visible" />
 									</VisualState.Setters>
 									<VisualState.Storyboard>
 										<Storyboard>
 											<DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
-												<DiscreteDoubleKeyFrame KeyTime="0" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.NegativeContentHeight}" />
+												<DiscreteDoubleKeyFrame x:Name="ExpandDownOffset" KeyTime="0" />
 												<SplineDoubleKeyFrame
 													KeySpline="0.0, 0.0, 0.0, 1.0"
 													KeyTime="0:0:0.333"
@@ -163,9 +157,9 @@
 											<DoubleAnimationUsingKeyFrames Storyboard.TargetName="ExpanderContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)">
 												<DiscreteDoubleKeyFrame KeyTime="0" Value="0" />
 												<SplineDoubleKeyFrame
+													x:Name="CollapseUpOffset"
 													KeySpline="1.0, 1.0, 0.0, 1.0"
-													KeyTime="0:0:0.167"
-													Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.NegativeContentHeight}" />
+													KeyTime="0:0:0.167" />
 											</DoubleAnimationUsingKeyFrames>
 										</Storyboard>
 									</VisualState.Storyboard>
@@ -177,7 +171,6 @@
 									<VisualState.Setters>
 										<Setter Target="ExpanderHeader.Style" Value="{StaticResource PropertiesExpanderHeaderUpStyle}" />
 										<Setter Target="ExpanderContent.BorderThickness" Value="{StaticResource PropertiesExpanderContentUpBorderThickness}" />
-										<Setter Target="ExpanderContent.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}" />
 										<Setter Target="ExpanderHeader.(Grid.Row)" Value="2" />
 										<Setter Target="ExpanderContentClip.(Grid.Row)" Value="1" />
 										<Setter Target="ExpanderSeparator.(Grid.Row)" Value="0" />
@@ -190,9 +183,6 @@
 							<VisualStateGroup x:Name="HeaderIconStates">
 								<VisualState x:Name="HeaderIconVisible" />
 								<VisualState x:Name="HeaderIconCollapsed">
-									<VisualState.StateTriggers>
-										<toolkit:IsNullOrEmptyStateTrigger Value="{Binding HeaderIcon, RelativeSource={RelativeSource TemplatedParent}}" />
-									</VisualState.StateTriggers>
 									<VisualState.Setters>
 										<Setter Target="ExpanderHeaderIcon.Visibility" Value="Collapsed" />
 									</VisualState.Setters>

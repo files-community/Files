@@ -41,6 +41,8 @@ public partial class PropertiesViewCard : Button
 
 	private long? contentPropertyChangedToken;
 	private VisualStateGroup? contentAlignmentStates;
+	private double wrapThreshold;
+	private double rightThreshold;
 	private ControlTemplate? rightAlignedToggleSwitchTemplate;
 	private ToggleSwitch? rightAlignedToggleSwitch;
 	private long toggleSwitchTemplateChangedToken;
@@ -184,7 +186,10 @@ public partial class PropertiesViewCard : Button
 
 	private void OnLoaded(object sender, RoutedEventArgs e) => AttachContentAlignmentStates();
 
-	private void OnUnloaded(object sender, RoutedEventArgs e) => DetachContentAlignmentStates();
+	private void OnUnloaded(object sender, RoutedEventArgs e)
+	{
+		DetachContentAlignmentStates();
+	}
 
 	[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 	[DynamicWindowsRuntimeCast(typeof(ControlTemplate))]
@@ -192,8 +197,8 @@ public partial class PropertiesViewCard : Button
 	{
 		if (contentAlignmentStates is not null ||
 			GetTemplateChild(RootBorderName) is not FrameworkElement root ||
-			!root.Resources.TryGetValue(RightAlignedToggleSwitchTemplateKey, out var resource) ||
-			resource is not ControlTemplate template)
+			!root.Resources.TryGetValue("WrapThreshold", out var wrap) || wrap is not double wrapWidth ||
+			!root.Resources.TryGetValue("RightThreshold", out var right) || right is not double rightWidth)
 		{
 			return;
 		}
@@ -204,15 +209,22 @@ public partial class PropertiesViewCard : Button
 				continue;
 
 			contentAlignmentStates = group;
-			rightAlignedToggleSwitchTemplate = template;
+			wrapThreshold = wrapWidth;
+			rightThreshold = rightWidth;
+			if (root.Resources.TryGetValue(RightAlignedToggleSwitchTemplateKey, out var resource))
+				rightAlignedToggleSwitchTemplate = resource as ControlTemplate;
+
+			SizeChanged += OnSizeChanged;
+			UpdateContentAlignmentState();
 			group.CurrentStateChanged += OnContentAlignmentStateChanged;
-			UpdateToggleSwitchTemplate();
+			OnContentAlignmentChanged();
 			break;
 		}
 	}
 
 	private void DetachContentAlignmentStates()
 	{
+		SizeChanged -= OnSizeChanged;
 		if (contentAlignmentStates is not null)
 			contentAlignmentStates.CurrentStateChanged -= OnContentAlignmentStateChanged;
 
@@ -221,7 +233,55 @@ public partial class PropertiesViewCard : Button
 		UpdateToggleSwitchTemplate();
 	}
 
-	private void OnContentAlignmentStateChanged(object sender, VisualStateChangedEventArgs e) => UpdateToggleSwitchTemplate();
+	partial void OnOrientationPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignmentState();
+
+	private void OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateContentAlignmentState();
+
+	private void UpdateContentAlignmentState()
+	{
+		if (contentAlignmentStates is null)
+			return;
+
+		var state = Orientation == Orientation.Vertical || ActualWidth < wrapThreshold
+			? WrappedStateName
+			: ActualWidth < rightThreshold ? RightStateName : LeftStateName;
+
+		VisualStateManager.GoToState(this, state, false);
+	}
+
+	private void OnContentAlignmentStateChanged(object sender, VisualStateChangedEventArgs e) => OnContentAlignmentChanged();
+
+	private void OnContentAlignmentChanged()
+	{
+		UpdateContentAlignment();
+		UpdateToggleSwitchTemplate();
+	}
+
+	partial void OnLeftBreakpointHorizontalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
+
+	partial void OnLeftBreakpointVerticalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
+
+	partial void OnRightBreakpointHorizontalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
+
+	partial void OnRightBreakpointVerticalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
+
+	partial void OnWrappedBreakpointHorizontalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
+
+	partial void OnWrappedBreakpointVerticalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
+
+	[DynamicWindowsRuntimeCast(typeof(ContentPresenter))]
+	private void UpdateContentAlignment()
+	{
+		if (contentAlignmentStates is null || GetTemplateChild(ContentPresenterName) is not ContentPresenter presenter)
+			return;
+
+		(presenter.HorizontalContentAlignment, presenter.VerticalContentAlignment) = contentAlignmentStates.CurrentState?.Name switch
+		{
+			WrappedStateName => (WrappedBreakpointHorizontalContentAlignment, WrappedBreakpointVerticalContentAlignment),
+			RightStateName => (RightBreakpointHorizontalContentAlignment, RightBreakpointVerticalContentAlignment),
+			_ => (LeftBreakpointHorizontalContentAlignment, LeftBreakpointVerticalContentAlignment),
+		};
+	}
 
 	[DynamicWindowsRuntimeCast(typeof(ToggleSwitch))]
 	private void UpdateToggleSwitchTemplate()
@@ -264,6 +324,7 @@ public partial class PropertiesViewCard : Button
 		});
 	}
 
+
 	private void OnIsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
 	{
 		UpdateCommonState(true);
@@ -296,6 +357,7 @@ public partial class PropertiesViewCard : Button
 		if (GetTemplateChild(ContentPresenterName) is FrameworkElement presenter)
 			presenter.Visibility = IsNullOrEmptyString(Content) ? Visibility.Collapsed : Visibility.Visible;
 	}
+
 
 	[DynamicWindowsRuntimeCast(typeof(UIElement))]
 	[DynamicWindowsRuntimeCast(typeof(ButtonBase))]

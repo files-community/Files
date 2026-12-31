@@ -4,8 +4,7 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
 	xmlns:local="using:Files.App.Controls"
-	xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
-	xmlns:toolkit="using:CommunityToolkit.WinUI">
+	xmlns:muxc="using:Microsoft.UI.Xaml.Controls">
 
 	<Style TargetType="local:PropertiesViewCheckBoxGroup">
 		<Setter Property="ItemsPanel">
@@ -175,9 +174,6 @@
 							<VisualStateGroup x:Name="LayoutStates">
 								<VisualState x:Name="VerticalLeft" />
 								<VisualState x:Name="VerticalRight">
-									<VisualState.StateTriggers>
-										<toolkit:IsEqualStateTrigger Value="{Binding Layout, RelativeSource={RelativeSource TemplatedParent}}" To="VerticalRight" />
-									</VisualState.StateTriggers>
 									<VisualState.Setters>
 										<Setter Target="LeadingColumn.Width">
 											<Setter.Value>
@@ -196,9 +192,6 @@
 									</VisualState.Setters>
 								</VisualState>
 								<VisualState x:Name="Horizontal">
-									<VisualState.StateTriggers>
-										<toolkit:IsEqualStateTrigger Value="{Binding Layout, RelativeSource={RelativeSource TemplatedParent}}" To="Horizontal" />
-									</VisualState.StateTriggers>
 									<VisualState.Setters>
 										<Setter Target="GlyphContainer.(Grid.ColumnSpan)" Value="2" />
 										<Setter Target="ContentPresenter.(Grid.Row)" Value="1" />
@@ -230,8 +223,6 @@
 								Width="{StaticResource CheckBoxSize}"
 								Height="{StaticResource CheckBoxSize}"
 								Fill="{ThemeResource CheckBoxCheckBackgroundFillUnchecked}"
-								RadiusX="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopLeftCornerRadiusDoubleValueConverter}}"
-								RadiusY="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomRightCornerRadiusDoubleValueConverter}}"
 								Stroke="{ThemeResource CheckBoxCheckBackgroundStrokeUnchecked}"
 								StrokeThickness="{StaticResource CheckBoxBorderThickness}"
 								UseLayoutRounding="False" />
