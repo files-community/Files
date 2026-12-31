@@ -2154,19 +2154,6 @@ namespace Files.App.ViewModels
 							await Task.Run(() => SetFileTag(item));
 						});
 					}
-					else
-					{
-						// Try loading thumbnail for cloud files in case they weren't cached the first time
-						if (item.SyncStatusUI.SyncStatus != CloudDriveSyncStatus.NotSynced && item.SyncStatusUI.SyncStatus != CloudDriveSyncStatus.Unknown)
-						{
-							_ = Task.Run(async () =>
-							{
-								await Task.Delay(500);
-								token.ThrowIfCancellationRequested();
-								await LoadThumbnailAsync(item, token);
-							});
-						}
-					}
 
 					if (loadGroupHeaderInfo)
 					{
