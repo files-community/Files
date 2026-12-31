@@ -245,7 +245,7 @@ namespace Files.App.Server
 				return new ShellItem(path);
 
 			if (!parents.TryGetValue(parentPath, out var parent))
-				parents[parentPath] = parent = path.StartsWith(@"\\", StringComparison.Ordinal) || SafetyExtensions.IgnoreExceptions(() => new DriveInfo(path).DriveType is System.IO.DriveType.Network) ? SafetyExtensions.IgnoreExceptions(() => new ShellItem(parentPath)) : null;
+				parents[parentPath] = parent = ShellImage.IsNetworkPath(path) ? SafetyExtensions.IgnoreExceptions(() => new ShellItem(parentPath)) : null;
 
 			return parent is not null && SafetyExtensions.IgnoreExceptions(() => new ShellItem(parent, Path.GetFileName(path))) is { } item ? item : new ShellItem(path);
 		}

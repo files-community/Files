@@ -123,9 +123,9 @@ namespace Files.Storage
 			shellItem = item;
 		}
 
-		public ShellItem(ShellItem parent, string name)
+		public ShellItem(ShellItem parent, string name, string? fileSystemPath = null)
 		{
-			HRESULT result = PInvoke.SHCreateItemFromRelativeName(parent.IShellItem, name, null, out IShellItem item);
+			HRESULT result = PInvoke.SHCreateItemFromRelativeName(parent.IShellItem, name, FileSystemBindData.CreateContext(fileSystemPath), out IShellItem item);
 			result.ThrowOnFailure();
 			shellItem = item;
 		}
@@ -343,6 +343,50 @@ namespace Files.Storage
 
 		IEnumerator IEnumerable.GetEnumerator()
 			=> GetEnumerator();
+	}
+
+	// Supplies the shell with an item's file attributes when parsing its name
+	[GeneratedComClass]
+	internal sealed unsafe partial class FileSystemBindData(WIN32_FIND_DATAW data) : IFileSystemBindData
+	{
+		public HRESULT SetFindData(WIN32_FIND_DATAW* pfd)
+		{
+			data = *pfd;
+			return HRESULT.S_OK;
+		}
+
+		public HRESULT GetFindData(WIN32_FIND_DATAW* pfd)
+		{
+			*pfd = data;
+			return HRESULT.S_OK;
+		}
+
+		internal static IBindCtx? CreateContext(string? path)
+		{
+			WIN32_FILE_ATTRIBUTE_DATA info;
+			if (path is null || !PInvoke.GetFileAttributesExFromApp(path, GET_FILEEX_INFO_LEVELS.GetFileExInfoStandard, &info))
+				return null;
+
+			// Reparse points use the shell's own lookup
+			if ((info.dwFileAttributes & (uint)FILE_FLAGS_AND_ATTRIBUTES.FILE_ATTRIBUTE_REPARSE_POINT) is not 0)
+				return null;
+
+			if (PInvoke.CreateBindCtx(0, out var context).Failed)
+				return null;
+
+			WIN32_FIND_DATAW findData = new()
+			{
+				dwFileAttributes = info.dwFileAttributes,
+				ftCreationTime = info.ftCreationTime,
+				ftLastAccessTime = info.ftLastAccessTime,
+				ftLastWriteTime = info.ftLastWriteTime,
+				nFileSizeHigh = info.nFileSizeHigh,
+				nFileSizeLow = info.nFileSizeLow,
+			};
+
+			fixed (char* key = PInvoke.STR_FILE_SYS_BIND_DATA)
+				return context.RegisterObjectParam(key, new FileSystemBindData(findData)).Succeeded ? context : null;
+		}
 	}
 
 	public sealed partial class ShellLink : ShellItem
