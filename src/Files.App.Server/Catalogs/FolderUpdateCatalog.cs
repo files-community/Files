@@ -22,10 +22,10 @@ internal static class FolderUpdateCatalog
 
 	internal static Task StartAsync() => initialization.Value;
 
-	// Lets every Files window reload a folder's icon, e.g. after its custom icon was changed in File Explorer
+	// Lets every Files window reload an item's icon, e.g. after a folder's custom icon was changed in File Explorer
 	private static void OnItemUpdated(object? sender, string path)
 	{
-		// The shell reports every change inside a folder, so wait until each folder settles
+		// The shell reports every change inside a folder, so wait until each item settles
 		lock (gate)
 		{
 			pending[path] = Environment.TickCount64;
@@ -50,12 +50,12 @@ internal static class FolderUpdateCatalog
 		if (settled.Length is 0)
 			return;
 
-		// Files are updated too, and a drive can be slow to answer
+		// A drive can be slow to answer
 		_ = Task.Run(() =>
 		{
 			foreach (var path in settled)
 			{
-				if (Directory.Exists(path))
+				if (Path.Exists(path))
 					ServerEvents.Notify(ServerChangeNames.FolderUpdated(path));
 			}
 		});

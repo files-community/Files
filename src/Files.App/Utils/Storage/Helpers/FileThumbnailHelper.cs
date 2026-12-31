@@ -3,7 +3,6 @@
 
 using Files.Shared.Helpers;
 using Microsoft.Extensions.Logging;
-using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -15,7 +14,6 @@ namespace Files.App.Utils.Storage
 	{
 		// The shell serves these from hand-tuned icon frames and cache buckets; in-between sizes can yield padded or regenerated results
 		private static readonly uint[] _standardSizes = [16, 24, 32, 48, 64, 96, 128, 256];
-		private static readonly byte[] _pngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
 		/// <summary>
 		/// Returns icon or thumbnail for given file or folder
@@ -48,20 +46,6 @@ namespace Files.App.Utils.Storage
 			}
 
 			return await GetServerIconAsync(path, (int)size, isFolder, (uint)iconOptions, false);
-		}
-
-		/// <summary>
-		/// Gets whether a thumbnail returned by <see cref="GetIconAsync"/> is already as large as a request of this size returns.
-		/// </summary>
-		public static bool IsFullSize(byte[] thumbnail, uint requestedSize)
-		{
-			// The server returns PNGs, whose IHDR chunk holds the big-endian width and height at offset 16
-			if (thumbnail.Length < 24 || !thumbnail.AsSpan(0, 8).SequenceEqual(_pngSignature))
-				return false;
-
-			var width = BinaryPrimitives.ReadUInt32BigEndian(thumbnail.AsSpan(16));
-			var height = BinaryPrimitives.ReadUInt32BigEndian(thumbnail.AsSpan(20));
-			return Math.Max(width, height) >= GetSnappedSize(requestedSize);
 		}
 
 		// Snap up to the next standard size; the result is never below the displayed size, so it only ever downscales
