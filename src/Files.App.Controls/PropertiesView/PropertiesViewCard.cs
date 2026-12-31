@@ -47,6 +47,7 @@ public partial class PropertiesViewCard : Button
 	private ToggleSwitch? rightAlignedToggleSwitch;
 	private long toggleSwitchTemplateChangedToken;
 	private Storyboard? toggleSwitchTemplateOverride;
+	private Storyboard? textBoxMarginOverride;
 
 	public PropertiesViewCard()
 	{
@@ -181,6 +182,7 @@ public partial class PropertiesViewCard : Button
 	{
 		UpdateContent();
 		UpdateToggleSwitchTemplate();
+		UpdateTextBoxMargin();
 		SetAccessibleContentName();
 	}
 
@@ -231,6 +233,7 @@ public partial class PropertiesViewCard : Button
 		contentAlignmentStates = null;
 		rightAlignedToggleSwitchTemplate = null;
 		UpdateToggleSwitchTemplate();
+		UpdateTextBoxMargin();
 	}
 
 	partial void OnOrientationPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignmentState();
@@ -255,6 +258,7 @@ public partial class PropertiesViewCard : Button
 	{
 		UpdateContentAlignment();
 		UpdateToggleSwitchTemplate();
+		UpdateTextBoxMargin();
 	}
 
 	partial void OnLeftBreakpointHorizontalContentAlignmentPropertyChanged(DependencyPropertyChangedEventArgs e) => UpdateContentAlignment();
@@ -324,6 +328,31 @@ public partial class PropertiesViewCard : Button
 		});
 	}
 
+	[DynamicWindowsRuntimeCast(typeof(TextBox))]
+	private void UpdateTextBoxMargin()
+	{
+		textBoxMarginOverride?.Stop();
+		textBoxMarginOverride = null;
+
+		if (contentAlignmentStates?.CurrentState?.Name != WrappedStateName ||
+			Content is not TextBox textBox ||
+			textBox.Margin.Left >= 0)
+		{
+			return;
+		}
+
+		// Animation precedence avoids overwriting the TextBox's ThemeResource Margin binding.
+		var margin = textBox.Margin;
+		var animation = new ObjectAnimationUsingKeyFrames { Duration = TimeSpan.Zero };
+		animation.KeyFrames.Add(new DiscreteObjectKeyFrame { Value = new Thickness(0, margin.Top, margin.Right, margin.Bottom) });
+		Storyboard.SetTarget(animation, textBox);
+		Storyboard.SetTargetProperty(animation, nameof(Margin));
+
+		var storyboard = new Storyboard();
+		storyboard.Children.Add(animation);
+		textBoxMarginOverride = storyboard;
+		storyboard.Begin();
+	}
 
 	private void OnIsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
 	{
