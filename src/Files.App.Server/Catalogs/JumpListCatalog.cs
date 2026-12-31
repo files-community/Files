@@ -30,7 +30,7 @@ internal static class JumpListCatalog
 				var item = list.Items[i];
 				if (item.GroupName == PinnedGroup)
 					list.Items.RemoveAt(i);
-				else if (item.GroupName == RecentGroup && item.Kind == JumpListItemKind.Arguments)
+				else if (item.GroupName == RecentGroup && item.Kind == JumpListItemKind.Arguments && !item.RemovedByUser)
 					list.Items[i] = CreateItem(item.Arguments, item.DisplayName, RecentGroup);
 			}
 
