@@ -19,9 +19,12 @@
 
 	<controls:PropertiesView>
 		<controls:PropertiesView.Header>
-			<Grid Padding="24,20">
+			<Grid
+				x:Name="HeaderGrid"
+				Padding="24,20"
+				SizeChanged="HeaderGrid_SizeChanged">
 				<Grid.ColumnDefinitions>
-					<ColumnDefinition Width="{StaticResource PropertiesGeneralLabelWidth}" />
+					<ColumnDefinition x:Name="HeaderIconColumn" Width="{StaticResource PropertiesGeneralLabelWidth}" />
 					<ColumnDefinition Width="*" />
 				</Grid.ColumnDefinitions>
 
@@ -41,7 +44,10 @@
 					Grid.Column="1"
 					VerticalAlignment="Center"
 					Spacing="8">
-					<TextBox Margin="-12,0,0,0" Text="Filename here" />
+					<TextBox
+						x:Name="HeaderNameTextBox"
+						Margin="-12,0,0,0"
+						Text="Filename here" />
 					<TextBlock Text="Sticky header area with scrolling below" />
 				</StackPanel>
 			</Grid>
