@@ -333,6 +333,12 @@ namespace Files.App.Helpers
 			=> _folderTypeOptions.Values.SelectMany(options => options.Sort).Distinct();
 
 		/// <summary>
+		/// Gets whether the specified column is offered as a property option, instead of a built-in option such as path.
+		/// </summary>
+		public static bool IsPropertyOption(string id)
+			=> GetBuiltInSortCommand(id) is null;
+
+		/// <summary>
 		/// Gets the labels of the day, month and year group options of the specified date, when it has its own.
 		/// </summary>
 		public static (string Day, string Month, string Year)? GetDateUnitLabels(string id)
