@@ -18,6 +18,8 @@ namespace Files.App.Data.Models
 
 		private readonly SemaphoreSlim addSyncSemaphore = new(1, 1);
 
+		private int isWatchingRecycleBin;
+
 		public List<string> PinnedFolders { get; set; } = [];
 
 		private int _syncSuspendCount;
@@ -202,7 +204,10 @@ namespace Files.App.Data.Models
 			LocationItem locationItem;
 
 			if (string.Equals(path, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase))
+			{
 				locationItem = LocationItem.Create<RecycleBinLocationItem>();
+				WatchRecycleBinState();
+			}
 			else
 			{
 				locationItem = LocationItem.Create<LocationItem>();
@@ -257,6 +262,45 @@ namespace Files.App.Data.Models
 
 			var displayName = storable.GetDisplayName(SIGDN.SIGDN_NORMALDISPLAY);
 			return string.IsNullOrEmpty(displayName) ? null : displayName;
+		}
+
+		/// <summary>
+		/// Reloads the pinned Recycle Bin icon when the bin becomes empty or full, since the shell shows a different icon for each state.
+		/// </summary>
+		private void WatchRecycleBinState()
+		{
+			// Pinned items are recreated on every reload, so subscribe here once rather than in each item
+			if (Interlocked.Exchange(ref isWatchingRecycleBin, 1) == 1)
+				return;
+
+			Ioc.Default.GetRequiredService<IStorageTrashBinService>().HasItemsChanged += StorageTrashBinService_HasItemsChanged;
+		}
+
+		private async void StorageTrashBinService_HasItemsChanged(object? sender, EventArgs e)
+		{
+			RecycleBinLocationItem? recycleBinItem;
+			lock (_PinnedFolderItems)
+				recycleBinItem = _PinnedFolderItems.OfType<RecycleBinLocationItem>().FirstOrDefault();
+
+			if (recycleBinItem?.Path is { } path)
+				await LoadIconForLocationItemAsync(recycleBinItem, path);
+		}
+
+		/// <summary>
+		/// Reloads the icon of a pinned folder, e.g. after its custom icon was changed.
+		/// </summary>
+		public async Task ReloadIconAsync(string path)
+		{
+			LocationItem[] items;
+			lock (_PinnedFolderItems)
+			{
+				items = _PinnedFolderItems.OfType<LocationItem>()
+					.Where(item => item is not RecycleBinLocationItem && string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase))
+					.ToArray();
+			}
+
+			foreach (var item in items)
+				await LoadIconForLocationItemAsync(item, path);
 		}
 
 		private async Task LoadIconForLocationItemAsync(LocationItem locationItem, string path, bool isFolder = true)

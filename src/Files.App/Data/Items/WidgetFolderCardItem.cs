@@ -2,10 +2,6 @@
 // Licensed under the MIT License.
 
 using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Win32;
-using Windows.Win32.System.Com;
-using Windows.Win32.System.WinRT;
-using Windows.Win32.UI.Shell;
 
 namespace Files.App.Data.Items
 {
@@ -38,33 +34,28 @@ namespace Files.App.Data.Items
 
 		// Methods
 
+		/// <summary>
+		/// Loads the icon by path like the sidebar does, so it reflects the current state even when another app changed it.
+		/// </summary>
 		public async Task LoadCardThumbnailAsync()
 		{
-			if (_isDisposed || string.IsNullOrEmpty(Path))
+			if (_isDisposed || Path is not { Length: > 0 } path)
 				return;
 
-			var thumbnailSize = (int)(Constants.ShellIconSizes.Large * App.AppModel.AppWindowDPI);
-			// Ensure thumbnail size is at least 1 to prevent layout errors
-			thumbnailSize = Math.Max(1, thumbnailSize);
-			var hr = PInvoke.RoGetAgileReference(AgileReferenceOptions.AGILEREFERENCE_DEFAULT, typeof(IShellItem).GUID, Item.ThisPtr, out IAgileReference shellItemReference);
-			if (hr.ThrowIfFailedOnDebug().Failed)
-				return;
-
-			var rawThumbnailData = await STATask.RunPooled(() =>
+			await SafetyExtensions.IgnoreExceptions(async () =>
 			{
-				if (shellItemReference.Resolve(out IShellItem shellItem).ThrowIfFailedOnDebug().Failed)
-					return null;
+				var iconData = await FileThumbnailHelper.GetIconAsync(path, Constants.ShellIconSizes.Large, true, IconOptions.ReturnIconOnly | IconOptions.SkipSizeSnapping);
+				if (iconData is null)
+					return;
 
-				using var folder = new WindowsFolder(shellItem);
-				folder.TryGetThumbnail(thumbnailSize, SIIGBF.SIIGBF_ICONONLY, out var data);
-				return data;
+				// The icon request can complete off the UI thread, and the image must be created on it
+				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+				{
+					var thumbnail = await iconData.ToBitmapAsync();
+					if (thumbnail is not null && !_isDisposed)
+						Thumbnail = thumbnail;
+				});
 			}, App.Logger);
-			if (_isDisposed || rawThumbnailData is null)
-				return;
-
-			var thumbnail = await rawThumbnailData.ToBitmapAsync();
-			if (!_isDisposed)
-				Thumbnail = thumbnail;
 		}
 
 		public void Dispose()

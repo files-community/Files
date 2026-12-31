@@ -16,6 +16,11 @@ namespace Files.App.Data.Contracts
 		event EventHandler? StateChanged;
 
 		/// <summary>
+		/// Occurs when Recycle Bin becomes empty or stops being empty.
+		/// </summary>
+		event EventHandler? HasItemsChanged;
+
+		/// <summary>
 		/// Gets all Recycle Bin shell folders.
 		/// </summary>
 		/// <returns>A collection of Recycle Bin shell folders.</returns>
