@@ -293,7 +293,7 @@ public partial class PropertiesViewCard : Button
 			VisualStateManager.GoToState( this , VerticalStateName , true );
 		}
 		else
-		{ 
+		{
 			VisualStateManager.GoToState ( this , HorizontalStateName , true );
 		}
 	}
@@ -333,9 +333,6 @@ public partial class PropertiesViewCard : Button
 		return value is null or "";
 	}
 
-
-
-
 	#region ContentAlignment for Breakpoint events
 
 	private void OnLeftBreakpointHorizontalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
@@ -351,8 +348,6 @@ public partial class PropertiesViewCard : Button
 	{
 
 	}
-
-
 
 	private void OnLeftBreakpointVerticalContentAlignmentChanged(object sender , DependencyPropertyChangedEventArgs e)
 	{

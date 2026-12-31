@@ -125,7 +125,6 @@
 	<VerticalAlignment x:Key="PropertiesViewCardRightVerticalAlignment">Center</VerticalAlignment>
 	<VerticalAlignment x:Key="PropertiesViewCardWrappedVerticalAlignment">Center</VerticalAlignment>
 
-
 	<HorizontalAlignment x:Key="PropertiesViewCardLabelHorizontalAlignment">Stretch</HorizontalAlignment>
 	<VerticalAlignment x:Key="PropertiesViewCardLabelVerticalAlignment">Center</VerticalAlignment>
 
@@ -221,7 +220,7 @@
 								Foreground="{TemplateBinding Foreground}"
 								TextWrapping="WrapWholeWords" />
 
-							<Border
+					<Border
 								x:Name="testText"
 								Grid.Row="0"
 								Grid.RowSpan="2"
@@ -234,7 +233,6 @@
 								Background="Yellow"
 								Canvas.ZIndex="9999"
 								Visibility="Collapsed" />
-
 
 							<Viewbox
 								x:Name="PART_ActionIconPresenterHolder"
@@ -297,27 +295,25 @@
 								<!--
 									This took a lot of working to get right, because of quirks with
 									how the Visual State Triggers failover during evaluation.
-									
+
 									Wrapped HAS to be first, with the EqualStateTrigger to catch the
 									non default Vertical orientation, so we force that one to always
 									use the Wrapped control layout.
-									
+
 									|		   | [ header ]							 |
 									| [ icon ] | =================================== |
 									|		   | [ content ]                         |
-									
-									
+
 									Then if the first trigger fails, it moves to the next so we
 									are now working with the Horizontal orientation, and we use
 									the ControlSizeTrigger to handle how we lay out the
 									elements based on breakpoints
-									
+
 									Left is the default state so we do that after Wrapped
 									|				|								 |
 									| [ header ]	|	[ content ]					 |
 									|				|								 |
-									
-									
+
 									Right is the middle ground between narrow and wide
 									|		   |			|						 |
 									| [ icon ] | [ header ]	|		     [ content ] |
@@ -390,7 +386,6 @@
 
 							</VisualStateGroup>
 
-
 							<VisualStateGroup x:Name="OrientationStates">
 								<VisualState x:Name="Horizontal">
 									<VisualState.Setters>
@@ -423,7 +418,5 @@
 			</Setter.Value>
 		</Setter>
 	</Style>
-
-
 
 </ResourceDictionary>

@@ -91,9 +91,6 @@
 		</Setter>
 	</Style>
 
-
-
-
 	<!--  PROPERTIES VIEW ITEM SEPARATOR  -->
 	<Style BasedOn="{StaticResource DefaultPropertiesViewStyle}" TargetType="local:PropertiesView" />
 

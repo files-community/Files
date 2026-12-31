@@ -41,12 +41,8 @@ public partial class PropertiesViewCard
 	//[GeneratedDependencyProperty(DefaultValue = PropertiesViewCardContentAlignment.Horizontal)]
 	//public partial PropertiesViewCardContentAlignment ContentAlignment { get; set; }
 
-
 	[GeneratedDependencyProperty(DefaultValue = Orientation.Horizontal)]
 	public partial Orientation Orientation { get; set; }
-
-
-
 
 	#region ContentAlignment for Breakpoints
 
@@ -58,8 +54,6 @@ public partial class PropertiesViewCard
 
 	[GeneratedDependencyProperty( DefaultValue = HorizontalAlignment.Stretch )]
 	public partial HorizontalAlignment WrappedBreakpointHorizontalContentAlignment { get; set; }
-
-
 
 	[GeneratedDependencyProperty( DefaultValue = VerticalAlignment.Center )]
 	public partial VerticalAlignment LeftBreakpointVerticalContentAlignment { get; set; }

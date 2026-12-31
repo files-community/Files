@@ -60,7 +60,6 @@
 			<!--#endregion-->
 		</ResourceDictionary>
 
-
 		<ResourceDictionary x:Key="Dark">
 			<!--#region Dark PropertiesExpander-->
 			<Thickness x:Key="PropertiesExpanderHeaderPadding">8,8,8,7</Thickness>
@@ -113,7 +112,6 @@
 			<!--#endregion-->
 
 		</ResourceDictionary>
-
 
 		<ResourceDictionary x:Key="HighContrast">
 			<!--#region HighContrastPropertiesExpander-->
@@ -192,7 +190,6 @@
 	<x:Double x:Key="PropertiesExpanderSeparatorHeight">1</x:Double>
 	<!--#endregion-->
 
-
 	<!--#region PropertiesViewItem-->
 	<Thickness x:Key="PropertiesItemSeparatorHorizontalMargin">0,-4,0,-4</Thickness>
 	<Thickness x:Key="PropertiesItemSeparatorVerticalMargin">-4,0,-4,0</Thickness>
@@ -205,7 +202,6 @@
 
 	<Thickness x:Key="PropertiesViewItemCheckPadding">0</Thickness>
 	<!--#endregion-->
-
 
 	<!--#region PropertiesViewInfo-->
 	<x:Double x:Key="PropertiesViewInfoSize">32</x:Double>

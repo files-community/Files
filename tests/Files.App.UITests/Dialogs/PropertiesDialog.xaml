@@ -10,7 +10,6 @@
 	Title="Properties"
 	mc:Ignorable="d">
 
-
 	<controls:WindowedDialog.Header>
 		<controls:SelectorBarEx Padding="12,4" SelectionChanged="SelectorBar_SelectionChanged">
 			<SelectorBarItem
