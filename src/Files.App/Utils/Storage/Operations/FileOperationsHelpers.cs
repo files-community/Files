@@ -1159,8 +1159,8 @@ namespace Files.App.Utils.Storage
 			return Path.GetFileName(genFilePath(index));
 		}
 
-		// Folders opened while queueing one operation
-		private sealed partial class OperationFolders : IDisposable
+		// Folders opened while getting the shell items of one operation or drag
+		internal sealed partial class OperationFolders : IDisposable
 		{
 			private readonly Dictionary<string, ShellFolder> folders = new(StringComparer.Ordinal);
 

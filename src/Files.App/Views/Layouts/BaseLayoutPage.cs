@@ -1094,9 +1094,10 @@ namespace Files.App.Views.Layouts
 				var sortedItems = SortingHelper.OrderFileList(itemList, folderSettings.DirectorySortOption, folderSettings.DirectorySortDirection, folderSettings.SortDirectoriesAlongsideFiles, folderSettings.SortFilesFirst, folderSettings.DirectorySortPropertyId).ToList();
 				var orderedItems = sortedItems.SkipWhile(x => x != firstItem).Concat(sortedItems.TakeWhile(x => x != firstItem)).ToList();
 
-				var shellItemList = SafetyExtensions.IgnoreExceptions(() => orderedItems.Select(item => new ShellItem(item.IsRecycleBinItem
-					? ShellPath.GetRecycleBinParsingName(item.GetRequiredPath())
-					: item.GetRequiredPath())).ToArray());
+				using var folders = new FileOperationsHelpers.OperationFolders();
+				var shellItemList = SafetyExtensions.IgnoreExceptions(() => orderedItems.Select(item => item.IsRecycleBinItem
+					? new ShellItem(ShellPath.GetRecycleBinParsingName(item.GetRequiredPath()))
+					: folders.GetItem(item.GetRequiredPath())).ToArray());
 				try
 				{
 					if (shellItemList?[0].FileSystemPath is not null && !instanceViewModel.IsPageTypeSearchResults)
