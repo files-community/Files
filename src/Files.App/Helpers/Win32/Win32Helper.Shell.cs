@@ -2,10 +2,7 @@
 // Licensed under the MIT License. See the LICENSE.
 
 using System.IO;
-using System.Runtime.InteropServices;
 using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.UI.Shell;
 
 namespace Files.App.Helpers
 {
@@ -82,13 +79,6 @@ namespace Files.App.Helpers
 
 				return (folder, flc);
 			}, App.Logger);
-		}
-
-		public static unsafe string GetFolderFromKnownFolderGUID(Guid guid)
-		{
-			PInvoke.SHGetKnownFolderPath(in guid, (KNOWN_FOLDER_FLAG)0, null, out var path);
-			using (path)
-				return path.DangerousValue.ToString();
 		}
 	}
 }
