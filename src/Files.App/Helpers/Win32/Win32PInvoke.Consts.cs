@@ -47,9 +47,6 @@ namespace Files.App.Helpers
 		public const uint IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003;
 		public const uint IO_REPARSE_TAG_SYMLINK = 0xA000000C;
 
-		public const int FIND_FIRST_EX_CASE_SENSITIVE = 1;
-		public const int FIND_FIRST_EX_LARGE_FETCH = 2;
-
 		public const int NORM_IGNORECASE = 0x00000001;
 		public const int NORM_IGNORENONSPACE = 0x00000002;
 		public const int NORM_IGNORESYMBOLS = 0x00000004;

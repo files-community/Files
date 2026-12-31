@@ -4,7 +4,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using Microsoft.Win32.SafeHandles;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Com;
 
@@ -12,16 +11,6 @@ namespace Files.App.Helpers
 {
 	public static partial class Win32PInvoke
 	{
-		public sealed partial class SafeFindHandle : SafeHandleZeroOrMinusOneIsInvalid
-		{
-			internal SafeFindHandle(IntPtr handle) : base(true)
-			{
-				SetHandle(handle);
-			}
-
-			protected override bool ReleaseHandle() => FindClose(handle);
-		}
-
 		public delegate void LpoverlappedCompletionRoutine(
 			uint dwErrorCode,
 			uint dwNumberOfBytesTransfered,
@@ -105,17 +94,6 @@ namespace Files.App.Helpers
 			uint nOutBufferSize,
 			out uint lpBytesReturned,
 			IntPtr lpOverlapped);
-
-		[DllImport("api-ms-win-core-file-fromapp-l1-1-0.dll", CharSet = CharSet.Auto, CallingConvention = CallingConvention.StdCall, SetLastError = true)]
-		public static extern IntPtr CreateFileFromApp(
-			string? lpFileName,
-			uint dwDesiredAccess,
-			uint dwShareMode,
-			IntPtr SecurityAttributes,
-			uint dwCreationDisposition,
-			uint dwFlagsAndAttributes,
-			IntPtr hTemplateFile
-		);
 
 		[DllImport("api-ms-win-core-file-fromapp-l1-1-0.dll", SetLastError = true, CharSet = CharSet.Auto)]
 		[return: MarshalAs(UnmanagedType.Bool)]
@@ -202,52 +180,11 @@ namespace Files.App.Helpers
 			out ushort nativeMachine
 		);
 
-		[DllImport("api-ms-win-core-file-l1-1-0.dll", CharSet = CharSet.Unicode)]
-		public static extern bool FindNextFile(
-			IntPtr hFindFile,
-			out WIN32_FIND_DATA lpFindFileData
-		);
-
-		[DllImport("api-ms-win-core-file-l1-1-0.dll")]
-		public static extern bool FindClose(
-			IntPtr hFindFile
-		);
-
 		[DllImport("api-ms-win-core-timezone-l1-1-0.dll", SetLastError = true)]
 		public static extern bool FileTimeToSystemTime(
 			in System.Runtime.InteropServices.ComTypes.FILETIME lpFileTime,
 			out SYSTEMTIME lpSystemTime
 		);
-
-		[DllImport("api-ms-win-core-file-fromapp-l1-1-0.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-		public static extern IntPtr FindFirstFileExFromApp(
-			string lpFileName,
-			FINDEX_INFO_LEVELS fInfoLevelId,
-			out WIN32_FIND_DATA lpFindFileData,
-			FINDEX_SEARCH_OPS fSearchOp,
-			IntPtr lpSearchFilter,
-			int dwAdditionalFlags
-		);
-
-		public static SafeFindHandle FindFirstFileExFromAppSafe(
-			string lpFileName,
-			FINDEX_INFO_LEVELS fInfoLevelId,
-			out WIN32_FIND_DATA lpFindFileData,
-			FINDEX_SEARCH_OPS fSearchOp,
-			IntPtr lpSearchFilter,
-			int dwAdditionalFlags
-		)
-		{
-			var handle = FindFirstFileExFromApp(
-				lpFileName,
-				fInfoLevelId,
-				out lpFindFileData,
-				fSearchOp,
-				lpSearchFilter,
-				dwAdditionalFlags);
-
-			return new(handle);
-		}
 
 		[LibraryImport("shell32.dll", EntryPoint = "#865", SetLastError = true)]
 		[return: MarshalAs(UnmanagedType.Bool)]

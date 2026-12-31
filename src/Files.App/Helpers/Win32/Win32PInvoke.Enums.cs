@@ -70,19 +70,6 @@ namespace Files.App.Helpers
 			FindStreamInfoStandard = 0
 		}
 
-		public enum FINDEX_INFO_LEVELS
-		{
-			FindExInfoStandard = 0,
-			FindExInfoBasic = 1
-		}
-
-		public enum FINDEX_SEARCH_OPS
-		{
-			FindExSearchNameMatch = 0,
-			FindExSearchLimitToDirectories = 1,
-			FindExSearchLimitToDevices = 2
-		}
-
 		[Flags]
 		public enum ClassContext : uint
 		{
