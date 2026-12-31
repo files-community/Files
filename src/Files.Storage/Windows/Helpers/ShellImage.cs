@@ -80,7 +80,7 @@ public static class ShellImage
 		try
 		{
 			nuint result = 0;
-			if (folderPidl is not null && SafetyExtensions.IgnoreExceptions(() => OpenRelative(folderPidl, path, item => item.PIDL.GetBytes())) is { } pidl)
+			if (folderPidl is not null && SafetyExtensions.IgnoreExceptions(() => OpenRelative(folderPidl, path, true, item => item.PIDL.GetBytes())) is { } pidl)
 			{
 				fixed (byte* pidlPtr = pidl)
 					result = PInvoke.SHGetFileInfo((PCWSTR)(char*)pidlPtr, 0, &shFileInfo, (uint)sizeof(SHFILEINFOW), flags | SHGFI_FLAGS.SHGFI_PIDL);
@@ -137,7 +137,7 @@ public static class ShellImage
 		byte[]? iconData = null;
 
 		// Attempt to get file icon/thumbnail using IShellItemImageFactory GetImage
-		using var shellItem = (folderPidl is null ? null : SafetyExtensions.IgnoreExceptions(() => OpenRelative(folderPidl, path, item => ShellItem.Open(item.IShellItem))))
+		using var shellItem = (folderPidl is null ? null : SafetyExtensions.IgnoreExceptions(() => OpenRelative(folderPidl, path, iconOptions.HasFlag(IconOptions.ReturnIconOnly), item => ShellItem.Open(item.IShellItem))))
 			?? SafetyExtensions.IgnoreExceptions(() => ShellPath.Open(path));
 
 		if (shellItem is not null && shellItem.IShellItem is IShellItemImageFactory shellFactory)
@@ -226,6 +226,22 @@ public static class ShellImage
 		}
 	}
 
+	/// <summary>Returns whether the path is on a network share; MTP device paths (\\?\) are not.</summary>
+	public static bool IsNetworkPath(string path)
+	{
+		if (path.StartsWith(@"\\?\", StringComparison.Ordinal))
+			return false;
+
+		try
+		{
+			return path.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(path).DriveType is DriveType.Network;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
 	/// <summary>Returns whether an item can be resolved relative to its folder, or needs its full path.</summary>
 	public static bool CanBindRelative(string path)
 	{
@@ -243,10 +259,11 @@ public static class ShellImage
 			&& !parentPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Any(segment => FileExtensionHelpers.IsZipFile(Path.GetExtension(segment)));
 	}
 
-	private static T OpenRelative<T>(ShellPidl folderPidl, string path, Func<ShellItem, T> use)
+	// Icon and overlay requests on shares supply the item's attributes
+	private static T OpenRelative<T>(ShellPidl folderPidl, string path, bool iconOnly, Func<ShellItem, T> use)
 	{
 		using var folder = new ShellItem(folderPidl);
-		using var item = new ShellItem(folder, Path.GetFileName(path));
+		using var item = new ShellItem(folder, Path.GetFileName(path), iconOnly && IsNetworkPath(path) ? path : null);
 		return use(item);
 	}
 

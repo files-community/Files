@@ -461,3 +461,7 @@ StrRetToBuf
 CoInternetCreateSecurityManager
 SetThreadPriority
 GetCurrentThread
+CreateBindCtx
+IFileSystemBindData
+WIN32_FILE_ATTRIBUTE_DATA
+STR_FILE_SYS_BIND_DATA

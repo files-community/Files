@@ -101,20 +101,7 @@ namespace Files.App.Utils.Storage
 		}
 
 		public static bool IsNetworkPath(string path)
-		{
-			if (IsMtpPath(path))
-				return false;
-
-			try
-			{
-				return path.StartsWith(@"\\", StringComparison.Ordinal) ||
-					new SystemIO.DriveInfo(path).DriveType is SystemIO.DriveType.Network;
-			}
-			catch
-			{
-				return false;
-			}
-		}
+			=> ShellImage.IsNetworkPath(path);
 
 		// Per-item network classification matching enumeration rules; the drive-type probe runs off the UI thread as it can block on an unreachable drive.
 		public static Task<bool> IsNetworkStorageItemAsync(string path)
