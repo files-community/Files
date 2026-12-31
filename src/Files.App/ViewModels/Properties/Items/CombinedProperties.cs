@@ -73,7 +73,8 @@ namespace Files.App.ViewModels.Properties
 				allNotCompressed &= !isCompressed;
 				anyCanCompress |= Win32Helper.CanCompressContent(path);
 			}
-			
+
+			ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
 			if (allFiles)
 			{
 				if (allReadOnly)
@@ -98,6 +99,7 @@ namespace Files.App.ViewModels.Properties
 				ViewModel.IsContentCompressed = false;
 			else
 				ViewModel.IsContentCompressed = null;
+			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
 			ViewModel.LastSeparatorVisibility = false;
 			ViewModel.ItemSizeVisibility = true;

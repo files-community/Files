@@ -101,6 +101,7 @@ namespace Files.App.ViewModels.Properties
 
 			// Set basic file attributes
 			FileAttributes fileAttributes = Win32Helper.GetFileAttributes(itemPath);
+			ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
 			ViewModel.IsReadOnly = fileAttributes.HasFlag(FileAttributes.ReadOnly);
 			ViewModel.IsHidden = fileAttributes.HasFlag(FileAttributes.Hidden);
 			ViewModel.CanCompressContent = Win32Helper.CanCompressContent(itemPath);
@@ -113,6 +114,8 @@ namespace Files.App.ViewModels.Properties
 				ViewModel.IsContentCompressed = fileAttributes.HasFlag(FileAttributes.Compressed);
 				ViewModel.ItemSizeOnDisk = Win32Helper.GetFileSizeOnDisk(itemPath)?.ToLongSizeString() ?? string.Empty;
 			}
+
+			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
 			// Load icon
 			var result = await FileThumbnailHelper.GetIconAsync(

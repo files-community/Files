@@ -73,9 +73,11 @@ namespace Files.App.ViewModels.Properties
 		{
 			var itemPath = Item.GetRequiredPath();
 			var fileAttributes = Win32Helper.GetFileAttributes(itemPath);
+			ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
 			ViewModel.IsHidden = fileAttributes.HasFlag(FileAttributes.Hidden);
 			ViewModel.CanCompressContent = Win32Helper.CanCompressContent(itemPath);
 			ViewModel.IsContentCompressed = fileAttributes.HasFlag(FileAttributes.Compressed);
+			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
 			var result = await FileThumbnailHelper.GetIconAsync(
 				itemPath,
