@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Threading;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -13,27 +13,15 @@ namespace Files.InteractionTests.Tests
 	[TestClass]
 	public sealed class ShareTests
 	{
-		private static readonly string testFolderName = $"IT ShareTests {DateTime.UtcNow:yyyyMMddHHmmssfff}";
-		private static readonly string testFolderPath = Path.Combine(TestHelper.TestDataRootPath, testFolderName);
+		private static string testFolderPath;
+
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext _)
+			=> testFolderPath = TestHelper.CreateTestFolder(nameof(ShareTests));
 
 		[ClassCleanup]
 		public static void ClassCleanup()
-		{
-			if (!Directory.Exists(testFolderPath))
-				return;
-
-			// Leave the folder before deleting it so the file area is not left on a dead path
-			TestHelper.InvokeButtonById("Home");
-
-			try
-			{
-				Directory.Delete(testFolderPath, true);
-			}
-			catch (IOException)
-			{
-				// The app can briefly keep a change-watcher handle on the folder right after navigating away
-			}
-		}
+			=> TestHelper.DeleteTestFolder(testFolderPath);
 
 		[TestCleanup]
 		public void Cleanup()
@@ -50,7 +38,7 @@ namespace Files.InteractionTests.Tests
 			TestHelper.InvokeButtonByName(fileName);
 			TestHelper.InvokeButtonById("InnerNavigationToolbarShareButton");
 
-			Assert.IsTrue(TryCloseShareSheet(), "The share window did not open after invoking Share.");
+			Assert.IsTrue(TryCloseShareSheet(out var seenWindows), $"The share window did not open after invoking Share. Foreground windows seen: {seenWindows}");
 
 			Assert.IsTrue(TestHelper.ElementExistsByName(fileName, 10000),
 				"Files crashed or stopped responding after invoking Share.");
@@ -58,7 +46,6 @@ namespace Files.InteractionTests.Tests
 
 		private static string CreateTestFile()
 		{
-			Directory.CreateDirectory(testFolderPath);
 			TestHelper.NavigateToPath(testFolderPath);
 
 			var fileName = $"Share {DateTime.UtcNow:yyyyMMddHHmmssfff}.txt";
@@ -77,21 +64,24 @@ namespace Files.InteractionTests.Tests
 
 		private const uint WM_CLOSE = 0x0010;
 
-		private const string FilesWindowClass = "WinUIDesktopWin32WindowClass";
-
 		// The share sheet is out-of-process, so it can't be seen via the app's UIA session; instead it's
-		// detected as the foreground window (any window other than Files) and dismissed with WM_CLOSE.
-		private static bool TryCloseShareSheet()
+		// detected as the foreground window and dismissed with WM_CLOSE. Only Explorer's share window is
+		// closed, so another app that comes to the front is left alone.
+		private static bool TryCloseShareSheet(out string seenWindows)
 		{
 			HWND shareSheet = default;
+			var seen = new HashSet<string>();
 			var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
 			while (DateTime.UtcNow < deadline)
 			{
 				var foreground = PInvoke.GetForegroundWindow();
 				var classNameBuffer = new char[256];
 				int classNameLength = PInvoke.GetClassName(foreground, classNameBuffer);
+				var className = new string(classNameBuffer, 0, classNameLength);
+				var processName = GetProcessName(foreground);
+				seen.Add($"{className} ({processName})");
 
-				if (!foreground.IsNull && classNameLength > 0 && new string(classNameBuffer, 0, classNameLength) != FilesWindowClass)
+				if (!foreground.IsNull && className == "ApplicationFrameWindow" && string.Equals(processName, "explorer", StringComparison.OrdinalIgnoreCase))
 				{
 					shareSheet = foreground;
 					break;
@@ -100,6 +90,7 @@ namespace Files.InteractionTests.Tests
 				Thread.Sleep(200);
 			}
 
+			seenWindows = string.Join(", ", seen);
 			if (shareSheet.IsNull)
 				return false;
 
@@ -107,6 +98,21 @@ namespace Files.InteractionTests.Tests
 			Thread.Sleep(700);
 			PInvoke.PostMessage(shareSheet, WM_CLOSE, default, default);
 			return true;
+		}
+
+		private static string GetProcessName(HWND window)
+		{
+			PInvoke.GetWindowThreadProcessId(window, out var processId);
+			try
+			{
+				using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+				return process.ProcessName;
+			}
+			catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+			{
+				// No window, or its process already exited
+				return "<none>";
+			}
 		}
 	}
 }

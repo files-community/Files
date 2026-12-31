@@ -271,6 +271,15 @@ jobs:
       matrix:
         configuration: [Release]
         platform: [x64]
+        # Each shard runs on its own runner; the last one takes every class the others don't name
+        shard:
+          - name: 1
+            filter: 'ClassName=Files.InteractionTests.Tests.ContextMenuTests|ClassName=Files.InteractionTests.Tests.ArchiveTests|ClassName=Files.InteractionTests.Tests.GeneralAppTests'
+          - name: 2
+            filter: 'ClassName=Files.InteractionTests.Tests.FolderTests|ClassName=Files.InteractionTests.Tests.FileOperationTests|ClassName=Files.InteractionTests.Tests.RenameTests|ClassName=Files.InteractionTests.Tests.SelectionTests|ClassName=Files.InteractionTests.Tests.ShareTests|ClassName=Files.InteractionTests.Tests.NetworkTests'
+          - name: 3
+            filter: 'ClassName!=Files.InteractionTests.Tests.ContextMenuTests&ClassName!=Files.InteractionTests.Tests.ArchiveTests&ClassName!=Files.InteractionTests.Tests.GeneralAppTests&ClassName!=Files.InteractionTests.Tests.FolderTests&ClassName!=Files.InteractionTests.Tests.FileOperationTests&ClassName!=Files.InteractionTests.Tests.RenameTests&ClassName!=Files.InteractionTests.Tests.SelectionTests&ClassName!=Files.InteractionTests.Tests.ShareTests&ClassName!=Files.InteractionTests.Tests.NetworkTests'
+    name: test (${{ matrix.configuration }}, ${{ matrix.platform }}, ${{ matrix.shard.name }})
     env:
       CONFIGURATION: ${{ matrix.configuration }}
     permissions:
@@ -352,20 +361,15 @@ jobs:
             --test-modules **\Files.InteractionTests.dll `
             --root-directory $env:AUTOMATED_TESTS_ASSEMBLY_DIR `
             --results-directory $env:AUTOMATED_TESTS_ASSEMBLY_DIR `
+            --filter "${{ matrix.shard.filter }}" `
             --report-trx `
             --report-trx-filename testResults.trx
 
-    - if: github.event_name == 'pull_request'
-      uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
-      with:
-        name: '*'
-
-    # Uploaded after the cleanup step above so a failed run keeps its diagnostics
     - if: failure()
       name: Upload the test diagnostics to the Artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: 'Test Diagnostics (${{ env.CONFIGURATION }}, ${{ env.AUTOMATED_TESTS_ARCHITECTURE }})'
+        name: 'Test Diagnostics (${{ env.CONFIGURATION }}, ${{ env.AUTOMATED_TESTS_ARCHITECTURE }}, ${{ matrix.shard.name }})'
         if-no-files-found: warn
         path: |
           ${{ env.AUTOMATED_TESTS_ASSEMBLY_DIR }}\appium.log
@@ -390,3 +394,23 @@ jobs:
     #   with:
     #     header: test-result
     #     path: '${{ env.AUTOMATED_TESTS_ASSEMBLY_DIR }}\testResults.md'
+
+  # Deletes the PR's packages once every test shard is done with them
+  delete-artifacts:
+
+    # Skipped when a shard failed, so "Re-run failed jobs" can still download the packages
+    if: github.repository_owner == 'files-community' && github.event_name == 'pull_request' && needs.test.result == 'success'
+
+    needs: [report-bundle-size, test]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+
+    steps:
+
+    - uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
+      with:
+        name: |
+          Appx Packages*
+          msix-size-*
+        failOnError: false

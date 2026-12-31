@@ -105,12 +105,9 @@ namespace Files.InteractionTests.Tests
 		/// </summary>
 		private void CopyPasteFolderTest(string folderName)
 		{
-			// Click the "copy" button on the toolbar and give the clipboard a moment to settle
-			TestHelper.InvokeButtonById("InnerNavigationToolbarCopyButton");
-			Thread.Sleep(300);
-
-			// Click the "paste" button on the toolbar
-			TestHelper.InvokeButtonById("InnerNavigationToolbarPasteButton");
+			// Click the "copy" button on the toolbar, then the "paste" button once the app enabled it
+			TestHelper.CopyOrCutSelection(() => TestHelper.InvokeButtonById("InnerNavigationToolbarCopyButton"), "Copying the folder");
+			TestHelper.Paste();
 
 			// Wait for the pasted duplicate: a second item whose name contains the folder name
 			// (the duplicate gets a localizable suffix, so the exact name is not predictable)
@@ -142,6 +139,7 @@ namespace Files.InteractionTests.Tests
 			// Click the "Delete" button to confirm, then wait for the item to disappear
 			TestHelper.InvokeDialogPrimaryButton("Delete");
 			TestHelper.WaitUntilElementGoneByName(renamedFolderName);
+			Assert.IsFalse(TestHelper.ElementExistsByName(renamedFolderName, 0), "The deleted folder is still listed.");
 		}
 	}
 }

@@ -43,6 +43,8 @@ namespace Files.InteractionTests
 			appiumOptions.AutomationName = "Windows";
 			appiumOptions.App = FilesAppIDs[appIdIndex];
 			appiumOptions.DeviceName = "WindowsPC";
+			// Some tests wait on the file system for over Appium's default 60 s without a command, which ends the session and closes the app
+			appiumOptions.AddAdditionalAppiumOption("newCommandTimeout", 600);
 			try
 			{
 				_session = new WindowsDriver(new Uri(AppiumServerUrl), appiumOptions);
