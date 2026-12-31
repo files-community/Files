@@ -8,6 +8,9 @@ namespace Files.App.Actions
 	[GeneratedRichCommand]
 	internal sealed partial class CalculateFolderSizeAction : ObservableObject, IAction
 	{
+		// Folders sized at once on a network share
+		private const int MaxFoldersAtOnce = 4;
+
 		private readonly IContentPageContext context = Ioc.Default.GetRequiredService<IContentPageContext>();
 
 		public string Label
@@ -44,8 +47,27 @@ namespace Files.App.Actions
 
 			try
 			{
-				foreach (var folder in folders.TakeWhile(_ => !cts.IsCancellationRequested))
-					await viewModel.CalculateFolderSizeAsync(folder, cts.Token);
+				var isNetwork = await Task.Run(() => folders.All(x => DriveHelpers.IsNetworkPath(x.ItemPath!)));
+				using var slots = new SemaphoreSlim(isNetwork ? MaxFoldersAtOnce : 1);
+				await Task.WhenAll(folders.Select(async folder =>
+				{
+					await slots.WaitAsync();
+					try
+					{
+						if (!cts.IsCancellationRequested)
+							await viewModel.CalculateFolderSizeAsync(folder, cts.Token);
+					}
+					catch
+					{
+						// A failure cancels the folders still running or waiting
+						cts.Cancel();
+						throw;
+					}
+					finally
+					{
+						slots.Release();
+					}
+				}));
 			}
 			finally
 			{

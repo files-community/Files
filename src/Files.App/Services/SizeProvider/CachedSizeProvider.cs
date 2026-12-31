@@ -13,8 +13,10 @@ namespace Files.App.Services.SizeProvider
 	{
 		private readonly ConcurrentDictionary<string, ulong> sizes = new();
 
-		// Folders of this drive are sized in request order by a few low priority threads, user requests first
+		// Folders of this drive are sized in request order, user requests first; automatic sizing uses up to this many low priority threads
 		private const int MaxWorkers = 4;
+		// User requests can start up to this many extra workers
+		private const int MaxUserWorkers = 4;
 		private readonly Queue<SizeRequest> userRequests = new();
 		private readonly Queue<SizeRequest> requests = new();
 		private readonly object requestsLock = new();
@@ -53,11 +55,10 @@ namespace Files.App.Services.SizeProvider
 				request = new(path, cancellationToken, clearCTS.Token);
 				(isUserRequested ? userRequests : requests).Enqueue(request);
 				if (idleWorkerCount > 0)
-				{
 					Monitor.Pulse(requestsLock);
-				}
-				// A user request never waits for a running scan to finish
-				else if (workerCount < MaxWorkers || isUserRequested)
+
+				// Starts a worker for a user request when no idle worker is left for it
+				if (isUserRequested ? idleWorkerCount < userRequests.Count && workerCount < MaxWorkers + MaxUserWorkers : idleWorkerCount is 0 && workerCount < MaxWorkers)
 				{
 					workerCount++;
 					startWorker = true;
@@ -85,6 +86,13 @@ namespace Files.App.Services.SizeProvider
 						{
 							isUserRequested = true;
 							break;
+						}
+
+						// Workers beyond MaxWorkers are only for user requests, so they end instead of taking automatic ones
+						if (workerCount > MaxWorkers)
+						{
+							workerCount--;
+							return;
 						}
 
 						if (requests.TryDequeue(out request))
