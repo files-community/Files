@@ -30,7 +30,7 @@
     <PackageVersion Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="3.0.1" />
     <PackageVersion Include="OwlCore.Storage" Version="0.15.1" />
     <PackageVersion Include="Sentry" Version="6.12.1" />
-    <PackageVersion Include="SevenZipSharp" Version="1.0.3" />
+    <PackageVersion Include="SevenZipSharp" Version="1.0.4" />
     <PackageVersion Include="SharpZipLib" Version="1.4.2" />
     <PackageVersion Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
