@@ -34,12 +34,7 @@
 					BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
 					BorderThickness="1"
 					CornerRadius="{ThemeResource OverlayCornerRadius}">
-					<Rectangle
-						Width="48"
-						Height="48"
-						HorizontalAlignment="Center"
-						VerticalAlignment="Center"
-						Fill="Red" />
+					<SymbolIcon Foreground="{ThemeResource TextFillColorSecondaryBrush}" Symbol="Document" />
 				</Border>
 
 				<StackPanel
@@ -130,7 +125,7 @@
 				<controls:PropertiesViewItemSeparator />
 
 				<controls:PropertiesViewCard
-					AutomationProperties.AutomationId="ClickablePropertiesViewCard"
+					AutomationProperties.AutomationId="ClickablePropertiesViewCardWithContent"
 					Content="Content doesn't look so good in clickable cards"
 					FontSize="{ThemeResource BodyTextBlockFontSize}"
 					FontWeight="Semibold"

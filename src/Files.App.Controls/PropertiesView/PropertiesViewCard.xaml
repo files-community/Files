@@ -214,7 +214,6 @@
 								Foreground="{TemplateBinding Foreground}"
 								TextWrapping="WrapWholeWords" />
 
-
 							<Viewbox
 								x:Name="PART_ActionIconPresenterHolder"
 								Grid.Row="0"
@@ -224,6 +223,7 @@
 								MaxWidth="{ThemeResource PropertiesViewCardActionIconMaxSize}"
 								MaxHeight="{ThemeResource PropertiesViewCardActionIconMaxSize}"
 								Margin="{StaticResource PropertiesViewCardActionIconMargin}"
+								ToolTipService.ToolTip="{TemplateBinding ActionIconToolTip}"
 								Visibility="Collapsed">
 								<ContentPresenter
 									x:Name="PART_ActionIconPresenter"
@@ -239,7 +239,7 @@
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackground}" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForeground}" />
-										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForeground}" />
+										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForeground}" />
 										<Setter Target="PART_RootGrid.BorderBrush" Value="{ThemeResource PropertiesViewCardBorderBrush}" />
 									</VisualState.Setters>
 								</VisualState>
@@ -247,7 +247,7 @@
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackgroundPointerOver}" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundPointerOver}" />
-										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundPointerOver}" />
+										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForegroundPointerOver}" />
 										<Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource PropertiesViewCardContentForegroundPointerOver}" />
 										<Setter Target="PART_RootGrid.BorderBrush" Value="{ThemeResource PropertiesViewCardBorderBrushPointerOver}" />
 									</VisualState.Setters>
@@ -256,7 +256,7 @@
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackgroundPressed}" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundPressed}" />
-										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundPressed}" />
+										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForegroundPressed}" />
 										<Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource PropertiesViewCardContentForegroundPressed}" />
 										<Setter Target="PART_RootGrid.BorderBrush" Value="{ThemeResource PropertiesViewCardBorderBrushPressed}" />
 									</VisualState.Setters>
@@ -265,7 +265,7 @@
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackgroundDisabled}" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundDisabled}" />
-										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundDisabled}" />
+										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForegroundDisabled}" />
 										<Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource PropertiesViewCardContentForegroundDisabled}" />
 										<Setter Target="PART_RootGrid.BorderBrush" Value="{ThemeResource PropertiesViewCardBorderBrushDisabled}" />
 									</VisualState.Setters>
@@ -275,39 +275,36 @@
 							<VisualStateGroup x:Name="ContentAlignmentStates">
 								<!--
 									This took a lot of working to get right, because of quirks with
-									how the Visual State Triggers failover during evaluation.
+									how the Visual State Triggers fall back during evaluation.
 
-									Wrapped HAS to be first, with the EqualStateTrigger to catch the
-									non default Vertical orientation, so we force that one to always
-									use the Wrapped control layout.
+									Wrapped HAS to be first, with IsEqualStateTrigger catching the
+									non-default Vertical orientation and ControlSizeTrigger catching
+									narrow widths (0..PropertiesViewCardWrapThreshold).
 
-									|		   | [ header ]							 |
+									|          | [ header ]                          |
 									| [ icon ] | =================================== |
-									|		   | [ content ]                         |
+									|          | [ content ]                         |
 
-									Then if the first trigger fails, it moves to the next so we
-									are now working with the Horizontal orientation, and we use
-									the ControlSizeTrigger to handle how we lay out the
-									elements based on breakpoints
-
-									Left is the default state so we do that after Wrapped
-									|				|								 |
-									| [ header ]	|	[ content ]					 |
-									|				|								 |
+									If Wrapped does not match, we are in Horizontal orientation and
+									fall through to the remaining width breakpoints:
 
 									Right is the middle ground between narrow and wide
-									|		   |			|						 |
-									| [ icon ] | [ header ]	|		     [ content ] |
-									|		   |			|						 |
-								-->
+									(PropertiesViewCardWrapThreshold..PropertiesViewCardRightThreshold).
+									|          |            |                        |
+									| [ icon ] | [ header ] |            [ content ] |
+									|          |            |                        |
 
+									Left is the default wide state
+									(>= PropertiesViewCardRightThreshold).
+									|          |            |                        |
+									| [ icon ] | [ header ] | [ content ]            |
+									|          |            |                        |
+								-->
 								<VisualState x:Name="Wrapped">
 									<VisualState.StateTriggers>
-
-										<!--  Vertical ALWAYS Wrapped  -->
 										<toolkit:IsEqualStateTrigger Value="{Binding Orientation, RelativeSource={RelativeSource TemplatedParent}}" To="Vertical" />
 
-										<!--  Horizontal small width  -->
+										<!--  Wrap at narrow widths.  -->
 										<toolkit:ControlSizeTrigger
 											MinWidth="0"
 											MaxWidth="{StaticResource PropertiesViewCardWrapThreshold}"
@@ -341,7 +338,7 @@
 								<VisualState x:Name="Right">
 									<VisualState.StateTriggers>
 
-										<!--  Horizontal large width  -->
+										<!--  Right-align the content at intermediate widths.  -->
 										<toolkit:ControlSizeTrigger
 											MinWidth="{StaticResource PropertiesViewCardWrapThreshold}"
 											MaxWidth="{StaticResource PropertiesViewCardRightThreshold}"
@@ -358,7 +355,7 @@
 								<VisualState x:Name="Left">
 									<VisualState.StateTriggers>
 
-										<!--  Horizontal medium width  -->
+										<!--  Use the default left alignment at wide widths.  -->
 										<toolkit:ControlSizeTrigger MinWidth="{StaticResource PropertiesViewCardRightThreshold}" TargetElement="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
 									</VisualState.StateTriggers>
 									<VisualState.Setters />
@@ -366,7 +363,6 @@
 								</VisualState>
 
 							</VisualStateGroup>
-
 						</VisualStateManager.VisualStateGroups>
 					</Border>
 				</ControlTemplate>

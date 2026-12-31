@@ -145,14 +145,14 @@
 			<Thickness x:Key="PropertiesValueTextBoxMargin">0,0,0,0</Thickness>
 
 			<!--#region HighContrast PropertiesViewInfo-->
-			<StaticResource x:Key="PropertiesViewInfoForeground" ResourceKey="SystemColorHighlightColor" />
-			<StaticResource x:Key="PropertiesViewInfoPointerOverForeground" ResourceKey="SystemColorHighlightTextColor" />
-			<StaticResource x:Key="PropertiesViewInfoPressedForeground" ResourceKey="SystemColorButtonFaceColor" />
-			<StaticResource x:Key="PropertiesViewInfoDisabledForeground" ResourceKey="SystemColorGrayTextColor" />
+			<StaticResource x:Key="PropertiesViewInfoForeground" ResourceKey="SystemColorHighlightColorBrush" />
+			<StaticResource x:Key="PropertiesViewInfoPointerOverForeground" ResourceKey="SystemColorHighlightTextColorBrush" />
+			<StaticResource x:Key="PropertiesViewInfoPressedForeground" ResourceKey="SystemColorButtonFaceColorBrush" />
+			<StaticResource x:Key="PropertiesViewInfoDisabledForeground" ResourceKey="SystemColorGrayTextColorBrush" />
 
 			<StaticResource x:Key="PropertiesViewInfoBackground" ResourceKey="SystemControlTransparentBrush" />
-			<StaticResource x:Key="PropertiesViewInfoPointerOverBackground" ResourceKey="SystemColorHighlightColor" />
-			<StaticResource x:Key="PropertiesViewInfoPressedBackground" ResourceKey="SystemColorButtonTextColor" />
+			<StaticResource x:Key="PropertiesViewInfoPointerOverBackground" ResourceKey="SystemColorHighlightColorBrush" />
+			<StaticResource x:Key="PropertiesViewInfoPressedBackground" ResourceKey="SystemColorButtonTextColorBrush" />
 			<StaticResource x:Key="PropertiesViewInfoDisabledBackground" ResourceKey="SystemControlTransparentBrush" />
 
 			<StaticResource x:Key="PropertiesViewInfoBorderBrush" ResourceKey="SystemControlTransparentBrush" />
