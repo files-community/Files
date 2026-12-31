@@ -1,0 +1,157 @@
+<!--  Copyright (c) Files Community. SPDX-License-Identifier: MPL-2.0  -->
+<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Controls">
+
+	<Style x:Key="SelectorBarExScrollButtonStyle" TargetType="RepeatButton">
+		<Setter Property="Width" Value="32" />
+		<Setter Property="Height" Value="32" />
+		<Setter Property="Padding" Value="0" />
+		<Setter Property="VerticalAlignment" Value="Center" />
+		<Setter Property="HorizontalContentAlignment" Value="Center" />
+		<Setter Property="VerticalContentAlignment" Value="Center" />
+		<Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+		<Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+		<Setter Property="BorderThickness" Value="0" />
+		<Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+		<Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+		<Setter Property="FontSize" Value="12" />
+		<Setter Property="UseSystemFocusVisuals" Value="False" />
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="RepeatButton">
+					<Grid
+						x:Name="RootGrid"
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						CornerRadius="{TemplateBinding CornerRadius}">
+						<VisualStateManager.VisualStateGroups>
+							<VisualStateGroup x:Name="CommonStates">
+								<VisualState x:Name="Normal" />
+								<VisualState x:Name="PointerOver">
+									<VisualState.Setters>
+										<Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+										<Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+								<VisualState x:Name="Pressed">
+									<VisualState.Setters>
+										<Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+										<Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+								<VisualState x:Name="Disabled">
+									<VisualState.Setters>
+										<Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
+									</VisualState.Setters>
+								</VisualState>
+							</VisualStateGroup>
+						</VisualStateManager.VisualStateGroups>
+						<ContentPresenter
+							x:Name="ContentPresenter"
+							Padding="{TemplateBinding Padding}"
+							HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+							VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+							AutomationProperties.AccessibilityView="Raw"
+							Content="{TemplateBinding Content}"
+							ContentTemplate="{TemplateBinding ContentTemplate}"
+							ContentTransitions="{TemplateBinding ContentTransitions}"
+							Foreground="{TemplateBinding Foreground}" />
+					</Grid>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style BasedOn="{StaticResource DefaultSelectorBarExStyle}" TargetType="local:SelectorBarEx" />
+	<Style x:Key="DefaultSelectorBarExStyle" TargetType="local:SelectorBarEx">
+		<Setter Property="VerticalAlignment" Value="Top" />
+		<Setter Property="IsTabStop" Value="False" />
+		<Setter Property="TabNavigation" Value="Once" />
+		<Setter Property="Padding" Value="0" />
+		<Setter Property="Template">
+			<Setter.Value>
+				<ControlTemplate TargetType="local:SelectorBarEx">
+					<Grid
+						Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						CornerRadius="{TemplateBinding CornerRadius}">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition x:Name="BackwardColumn" Width="Auto" />
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition x:Name="ForwardColumn" Width="Auto" />
+						</Grid.ColumnDefinitions>
+
+						<ItemsView
+							x:Name="PART_ItemsView"
+							Grid.Column="0"
+							Grid.ColumnSpan="3"
+							MaxWidth="{TemplateBinding MaxWidth}"
+							MaxHeight="{TemplateBinding MaxHeight}"
+							Padding="{TemplateBinding Padding}"
+							ItemsSource="{TemplateBinding Items}"
+							TabNavigation="{TemplateBinding TabNavigation}">
+							<ItemsView.Layout>
+								<StackLayout Orientation="Horizontal" />
+							</ItemsView.Layout>
+						</ItemsView>
+
+						<RepeatButton
+							x:Name="ScrollBackwardButton"
+							Grid.Column="0"
+							AllowFocusOnInteraction="False"
+							AutomationProperties.AccessibilityView="Raw"
+							Delay="50"
+							HighContrastAdjustment="None"
+							Interval="100"
+							IsTabStop="False"
+							Style="{StaticResource SelectorBarExScrollButtonStyle}"
+							Visibility="Collapsed">
+							<FontIcon
+								FontFamily="{ThemeResource SymbolThemeFontFamily}"
+								FontSize="10"
+								Glyph="&#xEDD9;"
+								MirroredWhenRightToLeft="True" />
+						</RepeatButton>
+						<Border
+							Grid.Column="0"
+							Width="1"
+							Margin="0,8"
+							HorizontalAlignment="Right"
+							Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+							IsHitTestVisible="False"
+							Visibility="{Binding Visibility, ElementName=ScrollBackwardButton}" />
+
+						<RepeatButton
+							x:Name="ScrollForwardButton"
+							Grid.Column="2"
+							AllowFocusOnInteraction="False"
+							AutomationProperties.AccessibilityView="Raw"
+							Delay="50"
+							HighContrastAdjustment="None"
+							Interval="100"
+							IsTabStop="False"
+							Style="{StaticResource SelectorBarExScrollButtonStyle}"
+							Visibility="Collapsed">
+							<FontIcon
+								FontFamily="{ThemeResource SymbolThemeFontFamily}"
+								FontSize="10"
+								Glyph="&#xEDDA;"
+								MirroredWhenRightToLeft="True" />
+						</RepeatButton>
+						<Border
+							Grid.Column="2"
+							Width="1"
+							Margin="0,8"
+							HorizontalAlignment="Left"
+							Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+							IsHitTestVisible="False"
+							Visibility="{Binding Visibility, ElementName=ScrollForwardButton}" />
+					</Grid>
+				</ControlTemplate>
+			</Setter.Value>
+		</Setter>
+	</Style>
+</ResourceDictionary>

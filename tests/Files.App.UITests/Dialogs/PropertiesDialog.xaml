@@ -12,7 +12,7 @@
 
 
 	<controls:WindowedDialog.Header>
-		<SelectorBar Padding="12,4" SelectionChanged="SelectorBar_SelectionChanged">
+		<controls:SelectorBarEx Padding="12,4" SelectionChanged="SelectorBar_SelectionChanged">
 			<SelectorBarItem
 				IsSelected="True"
 				Tag="PropertiesGeneralPage"
@@ -22,7 +22,7 @@
 			<SelectorBarItem Tag="PropertiesDetailsPage" Text="Details" />
 			<SelectorBarItem Tag="PropertiesHashesPage" Text="Hashes" />
 			<SelectorBarItem Tag="PropertiesCompatibilityPage" Text="Compatibility" />
-		</SelectorBar>
+		</controls:SelectorBarEx>
 	</controls:WindowedDialog.Header>
 
 	<Frame x:Name="MainContentFrame" IsNavigationStackEnabled="False" />
