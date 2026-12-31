@@ -21,8 +21,13 @@ namespace Files.App.Utils.FileTags
 		// Changes run one at a time so each starts from the tags the previous one saved
 		private static readonly SemaphoreSlim changeTagsLock = new(1, 1);
 
-		public static string[] ReadFileTag(string filePath)
+		public static string[] ReadFileTag(string filePath, bool isNetwork = false)
 		{
+			// Skips the read on shares when the item has no tags stream
+			if (isNetwork && Win32Helper.TryGetAlternateStreams(filePath) is { } streams
+				&& !streams.Any(stream => stream.Name.Equals(":files:$DATA", StringComparison.OrdinalIgnoreCase)))
+				return [];
+
 			var tagString = Win32Helper.ReadStringFromFile($"{filePath}:files");
 			return tagString?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
 		}
