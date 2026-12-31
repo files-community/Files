@@ -6,6 +6,10 @@
 	xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
 	xmlns:toolkit="using:CommunityToolkit.WinUI">
 
+	<ResourceDictionary.MergedDictionaries>
+		<ResourceDictionary Source="ms-appx:///Files.App.Controls/PropertiesView/PropertiesViewToggleSwitch.xaml" />
+	</ResourceDictionary.MergedDictionaries>
+
 	<ResourceDictionary.ThemeDictionaries>
 		<ResourceDictionary x:Key="Default">
 			<StaticResource x:Key="PropertiesViewCardActionIconForeground" ResourceKey="AccentTextFillColorPrimaryBrush" />
@@ -163,6 +167,9 @@
 						BorderBrush="{TemplateBinding BorderBrush}"
 						BorderThickness="{TemplateBinding BorderThickness}"
 						CornerRadius="{TemplateBinding CornerRadius}">
+						<Border.Resources>
+							<StaticResource x:Key="RightAlignedToggleSwitchTemplate" ResourceKey="PropertiesViewToggleSwitchRightAlignedTemplate" />
+						</Border.Resources>
 						<Grid
 							x:Name="PART_RootGrid"
 							HorizontalAlignment="Stretch"
@@ -171,9 +178,12 @@
 							BorderBrush="{ThemeResource PropertiesViewCardBorderBrush}"
 							BorderThickness="{TemplateBinding BorderThickness}"
 							CornerRadius="{ThemeResource PropertiesViewCardInnerCornerRadius}">
+							<Grid.BackgroundTransition>
+								<BrushTransition Duration="0:0:0.083" />
+							</Grid.BackgroundTransition>
 							<Grid.RowDefinitions>
-								<RowDefinition x:Name="Row_Label" Height="Auto" />
-								<RowDefinition x:Name="Row_Content" Height="*" />
+								<RowDefinition x:Name="Row_Label" Height="*" />
+								<RowDefinition x:Name="Row_Content" Height="Auto" />
 							</Grid.RowDefinitions>
 							<Grid.ColumnDefinitions>
 								<ColumnDefinition x:Name="Col_ActionIcon" Width="Auto" />
@@ -199,7 +209,8 @@
 								FontWeight="{TemplateBinding FontWeight}"
 								Foreground="{TemplateBinding Foreground}"
 								HighContrastAdjustment="None"
-								TextWrapping="WrapWholeWords" />
+								MaxLines="1"
+								TextWrapping="NoWrap" />
 
 							<ContentPresenter
 								x:Name="PART_ContentPresenter"
@@ -246,6 +257,7 @@
 								<VisualState x:Name="PointerOver">
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackgroundPointerOver}" />
+										<Setter Target="PART_RootGrid.(muxc:AnimatedIcon.State)" Value="PointerOver" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundPointerOver}" />
 										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForegroundPointerOver}" />
 										<Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource PropertiesViewCardContentForegroundPointerOver}" />
@@ -255,6 +267,7 @@
 								<VisualState x:Name="Pressed">
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackgroundPressed}" />
+										<Setter Target="PART_RootGrid.(muxc:AnimatedIcon.State)" Value="Pressed" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundPressed}" />
 										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForegroundPressed}" />
 										<Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource PropertiesViewCardContentForegroundPressed}" />
@@ -264,6 +277,7 @@
 								<VisualState x:Name="Disabled">
 									<VisualState.Setters>
 										<Setter Target="PART_RootGrid.Background" Value="{ThemeResource PropertiesViewCardBackgroundDisabled}" />
+										<Setter Target="PART_RootGrid.(muxc:AnimatedIcon.State)" Value="Normal" />
 										<Setter Target="PART_HeaderPresenter.Foreground" Value="{ThemeResource PropertiesViewCardHeaderForegroundDisabled}" />
 										<Setter Target="PART_ActionIconPresenter.Foreground" Value="{ThemeResource PropertiesViewCardActionIconForegroundDisabled}" />
 										<Setter Target="PART_ContentPresenter.Foreground" Value="{ThemeResource PropertiesViewCardContentForegroundDisabled}" />
@@ -320,13 +334,13 @@
 
 										<Setter Target="PART_HeaderPresenter.(Grid.Row)" Value="0" />
 										<Setter Target="PART_HeaderPresenter.(Grid.RowSpan)" Value="1" />
-										<Setter Target="PART_HeaderPresenter.(Grid.Column)" Value="0" />
-										<Setter Target="PART_HeaderPresenter.(Grid.ColumnSpan)" Value="3" />
+										<Setter Target="PART_HeaderPresenter.(Grid.Column)" Value="1" />
+										<Setter Target="PART_HeaderPresenter.(Grid.ColumnSpan)" Value="2" />
 
 										<Setter Target="PART_ContentPresenter.(Grid.Row)" Value="1" />
 										<Setter Target="PART_ContentPresenter.(Grid.RowSpan)" Value="1" />
-										<Setter Target="PART_ContentPresenter.(Grid.Column)" Value="0" />
-										<Setter Target="PART_ContentPresenter.(Grid.ColumnSpan)" Value="3" />
+										<Setter Target="PART_ContentPresenter.(Grid.Column)" Value="1" />
+										<Setter Target="PART_ContentPresenter.(Grid.ColumnSpan)" Value="2" />
 
 										<Setter Target="PART_ContentPresenter.HorizontalAlignment" Value="Stretch" />
 										<Setter Target="PART_ContentPresenter.HorizontalContentAlignment" Value="{Binding WrappedBreakpointHorizontalContentAlignment, RelativeSource={RelativeSource TemplatedParent}}" />

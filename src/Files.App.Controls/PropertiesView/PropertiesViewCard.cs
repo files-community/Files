@@ -4,13 +4,15 @@
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Input;
-using Windows.System;
+using Microsoft.UI.Xaml.Media.Animation;
 using WinRT;
 
 namespace Files.App.Controls;
 
 [TemplatePart(Name = ActionIconPresenterHolderName, Type = typeof(Viewbox))]
 [TemplatePart(Name = HeaderPresenterName, Type = typeof(ContentPresenter))]
+[TemplatePart(Name = ContentPresenterName, Type = typeof(ContentPresenter))]
+[TemplatePart(Name = RootBorderName, Type = typeof(Border))]
 
 [TemplateVisualState(Name = NormalStateName, GroupName = CommonStatesName)]
 [TemplateVisualState(Name = PointerOverStateName, GroupName = CommonStatesName)]
@@ -33,19 +35,30 @@ public partial class PropertiesViewCard : Button
 	private const string LeftStateName = "Left";
 	private const string ActionIconPresenterHolderName = "PART_ActionIconPresenterHolder";
 	private const string HeaderPresenterName = "PART_HeaderPresenter";
+	private const string ContentPresenterName = "PART_ContentPresenter";
+	private const string RootBorderName = "PART_RootBorder";
+	private const string RightAlignedToggleSwitchTemplateKey = "RightAlignedToggleSwitchTemplate";
 
 	private long? contentPropertyChangedToken;
+	private VisualStateGroup? contentAlignmentStates;
+	private ControlTemplate? rightAlignedToggleSwitchTemplate;
+	private ToggleSwitch? rightAlignedToggleSwitch;
+	private long toggleSwitchTemplateChangedToken;
+	private Storyboard? toggleSwitchTemplateOverride;
 
 	public PropertiesViewCard()
 	{
 		DefaultStyleKey = typeof(PropertiesViewCard);
 		ActionIcon = new FontIcon { Glyph = "\uE96F" , MirroredWhenRightToLeft = true };
+		Loaded += OnLoaded;
+		Unloaded += OnUnloaded;
 	}
 
 	protected override void OnApplyTemplate()
 	{
 		DisableButtonInteraction();
 		IsEnabledChanged -= OnIsEnabledChanged;
+		DetachContentAlignmentStates();
 
 		if (contentPropertyChangedToken is long token)
 			UnregisterPropertyChangedCallback(ContentProperty, token);
@@ -54,12 +67,16 @@ public partial class PropertiesViewCard : Button
 
 		UpdateActionIcon();
 		UpdateHeader();
+		UpdateContent();
 		UpdateClickInteraction();
 		UpdateCommonState(false);
 		SetAccessibleContentName();
 
 		contentPropertyChangedToken = RegisterPropertyChangedCallback(ContentProperty, OnContentChanged);
 		IsEnabledChanged += OnIsEnabledChanged;
+
+		if (IsLoaded)
+			AttachContentAlignmentStates();
 	}
 
 	protected override AutomationPeer OnCreateAutomationPeer()
@@ -69,56 +86,38 @@ public partial class PropertiesViewCard : Button
 
 	protected override void OnPointerPressed(PointerRoutedEventArgs e)
 	{
-		if (!IsClickEnabled)
-			return;
-
-		base.OnPointerPressed(e);
-		VisualStateManager.GoToState(this, PressedStateName, true);
+		if (IsClickEnabled)
+			base.OnPointerPressed(e);
 	}
 
 	protected override void OnPointerReleased(PointerRoutedEventArgs e)
 	{
-		if (!IsClickEnabled)
-			return;
-
-		base.OnPointerReleased(e);
-		VisualStateManager.GoToState(this, NormalStateName, true);
+		if (IsClickEnabled)
+			base.OnPointerReleased(e);
 	}
 
 	protected override void OnPointerEntered(PointerRoutedEventArgs e)
 	{
-		if (!IsClickEnabled)
-			return;
-
-		base.OnPointerEntered(e);
-		VisualStateManager.GoToState(this, PointerOverStateName, true);
+		if (IsClickEnabled)
+			base.OnPointerEntered(e);
 	}
 
 	protected override void OnPointerExited(PointerRoutedEventArgs e)
 	{
-		if (!IsClickEnabled)
-			return;
-
-		base.OnPointerExited(e);
-		VisualStateManager.GoToState(this, NormalStateName, true);
+		if (IsClickEnabled)
+			base.OnPointerExited(e);
 	}
 
 	protected override void OnPointerCaptureLost(PointerRoutedEventArgs e)
 	{
-		if (!IsClickEnabled)
-			return;
-
-		base.OnPointerCaptureLost(e);
-		VisualStateManager.GoToState(this, NormalStateName, true);
+		if (IsClickEnabled)
+			base.OnPointerCaptureLost(e);
 	}
 
 	protected override void OnPointerCanceled(PointerRoutedEventArgs e)
 	{
-		if (!IsClickEnabled)
-			return;
-
-		base.OnPointerCanceled(e);
-		VisualStateManager.GoToState(this, NormalStateName, true);
+		if (IsClickEnabled)
+			base.OnPointerCanceled(e);
 	}
 
 	protected override void OnKeyDown(KeyRoutedEventArgs e)
@@ -165,41 +164,104 @@ public partial class PropertiesViewCard : Button
 
 	private void EnableButtonInteraction()
 	{
-		DisableButtonInteraction();
 		IsTabStop = true;
-		PreviewKeyDown += Control_PreviewKeyDown;
-		PreviewKeyUp += Control_PreviewKeyUp;
 	}
 
 	private void DisableButtonInteraction()
 	{
 		IsTabStop = false;
-		PreviewKeyDown -= Control_PreviewKeyDown;
-		PreviewKeyUp -= Control_PreviewKeyUp;
 
 		if (IsEnabled)
 			VisualStateManager.GoToState(this, NormalStateName, false);
 	}
 
-	private void Control_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+	private void OnContentChanged(DependencyObject sender, DependencyProperty property)
 	{
-		if (e.Key is VirtualKey.Enter or VirtualKey.Space or VirtualKey.GamepadA &&
-			XamlRoot is not null &&
-			ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), this))
+		UpdateContent();
+		UpdateToggleSwitchTemplate();
+		SetAccessibleContentName();
+	}
+
+	private void OnLoaded(object sender, RoutedEventArgs e) => AttachContentAlignmentStates();
+
+	private void OnUnloaded(object sender, RoutedEventArgs e) => DetachContentAlignmentStates();
+
+	[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+	[DynamicWindowsRuntimeCast(typeof(ControlTemplate))]
+	private void AttachContentAlignmentStates()
+	{
+		if (contentAlignmentStates is not null ||
+			GetTemplateChild(RootBorderName) is not FrameworkElement root ||
+			!root.Resources.TryGetValue(RightAlignedToggleSwitchTemplateKey, out var resource) ||
+			resource is not ControlTemplate template)
 		{
-			VisualStateManager.GoToState(this, PressedStateName, true);
+			return;
+		}
+
+		foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+		{
+			if (group.Name != ContentAlignmentStatesName)
+				continue;
+
+			contentAlignmentStates = group;
+			rightAlignedToggleSwitchTemplate = template;
+			group.CurrentStateChanged += OnContentAlignmentStateChanged;
+			UpdateToggleSwitchTemplate();
+			break;
 		}
 	}
 
-	private void Control_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
+	private void DetachContentAlignmentStates()
 	{
-		if (e.Key is VirtualKey.Enter or VirtualKey.Space or VirtualKey.GamepadA)
-			VisualStateManager.GoToState(this, NormalStateName, true);
+		if (contentAlignmentStates is not null)
+			contentAlignmentStates.CurrentStateChanged -= OnContentAlignmentStateChanged;
+
+		contentAlignmentStates = null;
+		rightAlignedToggleSwitchTemplate = null;
+		UpdateToggleSwitchTemplate();
 	}
 
-	private void OnContentChanged(DependencyObject sender, DependencyProperty property)
+	private void OnContentAlignmentStateChanged(object sender, VisualStateChangedEventArgs e) => UpdateToggleSwitchTemplate();
+
+	[DynamicWindowsRuntimeCast(typeof(ToggleSwitch))]
+	private void UpdateToggleSwitchTemplate()
 	{
-		SetAccessibleContentName();
+		rightAlignedToggleSwitch?.UnregisterPropertyChangedCallback(TemplateProperty, toggleSwitchTemplateChangedToken);
+		rightAlignedToggleSwitch = null;
+		toggleSwitchTemplateOverride?.Stop();
+		toggleSwitchTemplateOverride = null;
+
+		if (contentAlignmentStates?.CurrentState?.Name != RightStateName ||
+			Content is not ToggleSwitch toggleSwitch ||
+			rightAlignedToggleSwitchTemplate is null)
+		{
+			return;
+		}
+
+		// Animation precedence preserves the switch's original template value and bindings.
+		var animation = new ObjectAnimationUsingKeyFrames { Duration = TimeSpan.Zero };
+		animation.KeyFrames.Add(new DiscreteObjectKeyFrame { Value = rightAlignedToggleSwitchTemplate });
+		Storyboard.SetTarget(animation, toggleSwitch);
+		Storyboard.SetTargetProperty(animation, nameof(Template));
+
+		var storyboard = new Storyboard();
+		storyboard.Children.Add(animation);
+		toggleSwitchTemplateOverride = storyboard;
+		storyboard.Begin();
+		rightAlignedToggleSwitch = toggleSwitch;
+		toggleSwitchTemplateChangedToken = toggleSwitch.RegisterPropertyChangedCallback(TemplateProperty, OnToggleSwitchTemplateChanged);
+	}
+
+	private void OnToggleSwitchTemplateChanged(DependencyObject sender, DependencyProperty property)
+	{
+		if (rightAlignedToggleSwitch is not { } toggleSwitch || toggleSwitch.Template == rightAlignedToggleSwitchTemplate)
+			return;
+
+		DispatcherQueue.TryEnqueue(() =>
+		{
+			if (rightAlignedToggleSwitch == toggleSwitch && toggleSwitch.Template != rightAlignedToggleSwitchTemplate)
+				UpdateToggleSwitchTemplate();
+		});
 	}
 
 	private void OnIsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -226,6 +288,13 @@ public partial class PropertiesViewCard : Button
 	{
 		if (GetTemplateChild(HeaderPresenterName) is FrameworkElement presenter)
 			presenter.Visibility = IsNullOrEmptyString(Header) ? Visibility.Collapsed : Visibility.Visible;
+	}
+
+	[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+	private void UpdateContent()
+	{
+		if (GetTemplateChild(ContentPresenterName) is FrameworkElement presenter)
+			presenter.Visibility = IsNullOrEmptyString(Content) ? Visibility.Collapsed : Visibility.Visible;
 	}
 
 	[DynamicWindowsRuntimeCast(typeof(UIElement))]
