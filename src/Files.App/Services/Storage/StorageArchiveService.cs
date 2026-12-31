@@ -210,14 +210,18 @@ namespace Files.App.Services
 					string GetValidPath(string name) => Path.GetFullPath(Path.Combine(destinationFolderPath, string.Concat(name.Select(c => replacedChars.Contains(c) ? '_' : c))));
 					var replacedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-					var checkedFolders = new HashSet<string>();
-					foreach (var archiveEntry in zipFile.ArchiveFileData)
+					// Checking each entry's path touches the disk, so it runs off the UI thread
+					await Task.Run(() =>
 					{
-						_ = ValidateAndGetSafeExtractionPath(destinationFolderPath, archiveEntry.FileName, archiveEntry.IsDirectory, checkedFolders);
+						var checkedFolders = new HashSet<string>();
+						foreach (var archiveEntry in zipFile.ArchiveFileData)
+						{
+							_ = ValidateAndGetSafeExtractionPath(destinationFolderPath, archiveEntry.FileName, archiveEntry.IsDirectory, checkedFolders);
 
-						if (!archiveEntry.IsDirectory && archiveEntry.FileName.IndexOfAny(replacedChars) >= 0)
-							replacedPaths.Add(GetValidPath(archiveEntry.FileName));
-					}
+							if (!archiveEntry.IsDirectory && archiveEntry.FileName.IndexOfAny(replacedChars) >= 0)
+								replacedPaths.Add(GetValidPath(archiveEntry.FileName));
+						}
+					});
 
 					if (replacedPaths.Count > 0)
 					{
@@ -548,15 +552,14 @@ namespace Files.App.Services
 				}
 
 				currentPath = Path.Combine(currentPath, pathSegment);
-				try
-				{
-					if (File.GetAttributes(currentPath).HasFlag(System.IO.FileAttributes.ReparsePoint))
-						throw new InvalidDataException($"Archive entry '{entryName}' traverses a reparse point.");
-				}
-				catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-				{
+
+				// Unlike File.GetAttributes, this gives -1 for a missing path instead of throwing for each entry
+				var attributes = new FileInfo(currentPath).Attributes;
+				if ((int)attributes is -1)
 					break;
-				}
+
+				if (attributes.HasFlag(System.IO.FileAttributes.ReparsePoint))
+					throw new InvalidDataException($"Archive entry '{entryName}' traverses a reparse point.");
 			}
 
 			return destinationPath;
