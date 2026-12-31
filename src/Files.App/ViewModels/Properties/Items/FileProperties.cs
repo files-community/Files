@@ -40,7 +40,6 @@ namespace Files.App.ViewModels.Properties
 			ViewModel.LoadCustomIcon = Item.LoadCustomIcon;
 			ViewModel.CustomIconSource = Item.CustomIconSource;
 			ViewModel.LoadFileIcon = Item.LoadFileIcon;
-			ViewModel.IsDownloadedFile = Win32Helper.ReadStringFromFile($"{itemPath}:Zone.Identifier") is not null;
 			ViewModel.IsEditAlbumCoverVisible =
 				Item.FileExtension is not ".avi" && (
 				FileExtensionHelpers.IsVideoFile(Item.FileExtension) ||
@@ -99,64 +98,73 @@ namespace Files.App.ViewModels.Properties
 			// Check if item is on device (not online)
 			var isOnDevice = Item.SyncStatusUI.SyncStatus is not CloudDriveSyncStatus.FileOnline and not CloudDriveSyncStatus.FolderOnline;
 
-			// Set basic file attributes
-			FileAttributes fileAttributes = Win32Helper.GetFileAttributes(itemPath);
-			ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
-			ViewModel.IsReadOnly = fileAttributes.HasFlag(FileAttributes.ReadOnly);
-			ViewModel.IsHidden = fileAttributes.HasFlag(FileAttributes.Hidden);
-			ViewModel.CanCompressContent = Win32Helper.CanCompressContent(itemPath);
-			ViewModel.ItemSizeVisibility = true;
-			ViewModel.ItemSize = Item.FileSizeBytes.ToLongSizeString();
-
-			// Only check the compressed attribute and size on disk for items on the device
-			if (isOnDevice)
-			{
-				ViewModel.IsContentCompressed = fileAttributes.HasFlag(FileAttributes.Compressed);
-				ViewModel.ItemSizeOnDisk = Win32Helper.GetFileSizeOnDisk(itemPath)?.ToLongSizeString() ?? string.Empty;
-			}
-
-			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
-
-			// Load icon
-			var result = await FileThumbnailHelper.GetIconAsync(
+			var iconTask = FileThumbnailHelper.GetIconAsync(
 				itemPath,
 				Constants.ShellIconSizes.ExtraLarge,
 				false,
 				IconOptions.None);
 
-			if (result is not null)
+			ViewModel.ItemSizeVisibility = true;
+			ViewModel.ItemSize = Item.FileSizeBytes.ToLongSizeString();
+
+			// Read the file's details off the UI thread
+			var (fileInfo, fileAttributes, canCompressContent, sizeOnDisk, isDownloadedFile) = await Task.Run(() =>
+			{
+				var existingFile = SafetyExtensions.IgnoreExceptions(() => new FileInfo(itemPath) is { Exists: true } info ? info : null);
+				return (
+					existingFile,
+					existingFile?.Attributes ?? Win32Helper.GetFileAttributes(itemPath),
+					Win32Helper.CanCompressContent(itemPath),
+					isOnDevice ? Win32Helper.GetFileSizeOnDisk(itemPath) : null,
+					Win32Helper.ReadStringFromFile($"{itemPath}:Zone.Identifier") is not null);
+			});
+
+			ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+			ViewModel.IsDownloadedFile = isDownloadedFile;
+			ViewModel.IsReadOnly = fileAttributes.HasFlag(FileAttributes.ReadOnly);
+			ViewModel.IsHidden = fileAttributes.HasFlag(FileAttributes.Hidden);
+			ViewModel.CanCompressContent = canCompressContent;
+
+			// Only check the compressed attribute and size on disk for items on the device
+			if (isOnDevice)
+			{
+				ViewModel.IsContentCompressed = fileAttributes.HasFlag(FileAttributes.Compressed);
+				ViewModel.ItemSizeOnDisk = sizeOnDisk?.ToLongSizeString() ?? string.Empty;
+			}
+
+			ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+
+			if (Item.IsShortcut)
+			{
+				ViewModel.ItemCreatedTimestampReal = Item.ItemDateCreatedReal;
+				ViewModel.ItemAccessedTimestampReal = Item.ItemDateAccessedReal;
+			}
+			else if (fileInfo is not null)
+			{
+				ViewModel.ItemAccessedTimestampReal = fileInfo.LastAccessTime;
+				ViewModel.ItemModifiedTimestampReal = fileInfo.LastWriteTime;
+			}
+
+			if (await iconTask is { } result)
 			{
 				ViewModel.IconData = result;
 				ViewModel.LoadUnknownTypeGlyph = false;
 				ViewModel.LoadFileIcon = true;
 			}
 
-			// Handle shortcut properties
+			// Can't show any other property for shortcuts
 			if (Item.IsShortcut)
+				return;
+
+			if (fileInfo is null)
 			{
-				ViewModel.ItemCreatedTimestampReal = Item.ItemDateCreatedReal;
-				ViewModel.ItemAccessedTimestampReal = Item.ItemDateAccessedReal;
-
-				if (Item.IsLinkItem || string.IsNullOrWhiteSpace(((IShortcutItem)Item).TargetPath))
-				{
-					// Can't show any other property
+				var fileResult = await AppInstance.GetRequiredShellViewModel().GetFileFromPathAsync(itemPath);
+				if (fileResult.Result is not { } file)
 					return;
-				}
+
+				if (file.Properties is not null)
+					_ = GetOtherPropertiesAsync(file.Properties);
 			}
-
-			// Get file for further processing
-			var targetPath = (Item as IShortcutItem)?.TargetPath;
-			string filePath = !string.IsNullOrEmpty(targetPath) ? targetPath : itemPath;
-			var shellViewModel = AppInstance.GetRequiredShellViewModel();
-
-			// Couldn't access the file and can't load any other properties
-			var fileResult = await shellViewModel.GetFileFromPathAsync(filePath);
-			if (fileResult.Result is not { } file)
-				return;
-
-			// Can't load any other properties
-			if (Item.IsShortcut)
-				return;
 
 			// Load uncompressed size for browsable zip files on device
 			if (isOnDevice && FileExtensionHelpers.IsBrowsableZipFile(Item.FileExtension, out _))
@@ -168,10 +176,6 @@ namespace Files.App.ViewModels.Properties
 					ViewModel.UncompressedItemSizeBytes = uncompressedSize;
 				}
 			}
-
-			// Get other properties if available
-			if (file.Properties is not null)
-				_ = GetOtherPropertiesAsync(file.Properties);
 		}
 
 		public async Task GetSystemFilePropertiesAsync()
