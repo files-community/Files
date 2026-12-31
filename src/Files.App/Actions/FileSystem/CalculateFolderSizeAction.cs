@@ -44,8 +44,9 @@ namespace Files.App.Actions
 
 			try
 			{
-				foreach (var folder in folders.TakeWhile(_ => !cts.IsCancellationRequested))
-					await viewModel.CalculateFolderSizeAsync(folder, cts.Token);
+				// Calculates a few folders at a time
+				foreach (var chunk in folders.Chunk(4).TakeWhile(_ => !cts.IsCancellationRequested))
+					await Task.WhenAll(chunk.Select(folder => viewModel.CalculateFolderSizeAsync(folder, cts.Token)));
 			}
 			finally
 			{

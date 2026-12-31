@@ -53,11 +53,10 @@ namespace Files.App.Services.SizeProvider
 				request = new(path, cancellationToken, clearCTS.Token);
 				(isUserRequested ? userRequests : requests).Enqueue(request);
 				if (idleWorkerCount > 0)
-				{
 					Monitor.Pulse(requestsLock);
-				}
-				// A user request never waits for a running scan to finish
-				else if (workerCount < MaxWorkers || isUserRequested)
+
+				// Each idle worker takes one request, and a user request never waits for a running scan to finish
+				if (idleWorkerCount < userRequests.Count + requests.Count && (workerCount < MaxWorkers || isUserRequested))
 				{
 					workerCount++;
 					startWorker = true;
