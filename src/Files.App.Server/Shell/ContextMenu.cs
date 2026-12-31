@@ -42,7 +42,7 @@ namespace Files.App.Server
 			var worker = ContextMenuWorkerPool.Rent();
 			try
 			{
-				return await worker.Thread.PostMethod(() => OpenShellItems([path], shellItems =>
+				return await worker.Thread.PostMethod(() => OpenShellItems([path], ShellPath.Open, shellItems =>
 				{
 					try
 					{
@@ -119,18 +119,46 @@ namespace Files.App.Server
 			var worker = ContextMenuWorkerPool.Rent();
 			var hasModernItems = options.HasFlag(ContextMenuQueryOptions.ModernItems);
 			var isBackground = options.HasFlag(ContextMenuQueryOptions.Background);
-			var classicMenu = worker.Thread.PostMethod(() => OpenShellItems(paths, shellItems => CreateClassicMenu(shellItems, flags, itemFilter, hasModernItems, isBackground)));
 			if (!hasModernItems)
-				return await CreateClassicOnlyAsync(worker, classicMenu);
+				return await CreateClassicOnlyAsync(worker, worker.Thread.PostMethod(() => OpenShellItems(paths, ShellPath.Open, shellItems => CreateClassicMenu(shellItems, flags, itemFilter, hasModernItems, isBackground))));
 
-			var (modernMenus, packagedVerbs) = await LoadModernMenusAsync(paths, isBackground);
+			var registrationsTimeout = Task.Delay(ModernItemsTimeout);
+
+			// Parse once and open the items from their ID lists on each worker
+			var parse = worker.Thread.PostMethod(() =>
+			{
+				var parents = new Dictionary<string, ShellItem?>(StringComparer.Ordinal);
+				try
+				{
+					return OpenShellItems(paths,
+						path => ShellPath.GetStringAsPIDL(path, out var pidl) ? new ShellItem(pidl!) : paths.Length > 1 ? OpenFromParent(parents, path) : new ShellItem(path),
+						shellItems => shellItems.Select(item => item.PIDL).ToArray());
+				}
+				finally
+				{
+					foreach (var parent in parents.Values)
+						parent?.Dispose();
+				}
+			});
+			var classicMenu = worker.Thread.PostMethod(() => parse.Result is { } parsed ? OpenShellItems(parsed, ShellItem.Open, shellItems => CreateClassicMenu(shellItems, flags, itemFilter, hasModernItems, isBackground)) : null);
+			if (await Task.WhenAny(parse, registrationsTimeout) != parse)
+				return new(worker, classicMenu) { Items = [] };
+
+			if (await parse is not { } pidls)
+			{
+				await classicMenu;
+				ContextMenuWorkerPool.Return(worker);
+				return null;
+			}
+
+			var (modernMenus, packagedVerbs) = await LoadModernMenusAsync(pidls, isBackground, registrationsTimeout);
 			return new(worker, classicMenu, modernMenus, packagedVerbs) { Items = [.. modernMenus.SelectMany(modern => modern.Menu.Items)] };
 		}
 
-		private static async Task<(List<ModernMenu> Menus, HashSet<string> PackagedVerbs)> LoadModernMenusAsync(string[] paths, bool isBackground)
+		private static async Task<(List<ModernMenu> Menus, HashSet<string> PackagedVerbs)> LoadModernMenusAsync(ShellPidl[] pidls, bool isBackground, Task registrationsTimeout)
 		{
-			var registrations = LoadRegistrationsAsync(paths, isBackground);
-			if (await Task.WhenAny(registrations, Task.Delay(ModernItemsTimeout)) != registrations)
+			var registrations = LoadRegistrationsAsync(pidls, isBackground);
+			if (await Task.WhenAny(registrations, registrationsTimeout) != registrations)
 				return ([], []);
 
 			var loads = new List<(ContextMenuWorkerPool.Worker Worker, Task<ModernContextMenuBackend?> Menu, IGrouping<string, ExplorerCommandRegistration> Group)>();
@@ -140,7 +168,7 @@ namespace Files.App.Server
 					continue;
 
 				var groupWorker = ContextMenuWorkerPool.Rent();
-				var load = groupWorker.Thread.PostMethod(() => OpenShellItems(paths, shellItems => new ModernContextMenuBackend(ShellItemArray.Create(shellItems), shellItems, isBackground, group, groupIndex)));
+				var load = groupWorker.Thread.PostMethod(() => OpenShellItems(pidls, ShellItem.Open, shellItems => new ModernContextMenuBackend(ShellItemArray.Create(shellItems), shellItems, isBackground, group, groupIndex)));
 				_ = MarkStalledAsync(group, load);
 				loads.Add((groupWorker, load, group));
 			}
@@ -162,13 +190,13 @@ namespace Files.App.Server
 			return (menus, registrations.Result?.ClassicVerbs ?? []);
 		}
 
-		private static async Task<PackagedCommandRegistrations?> LoadRegistrationsAsync(string[] paths, bool isBackground)
+		private static async Task<PackagedCommandRegistrations?> LoadRegistrationsAsync(ShellPidl[] pidls, bool isBackground)
 		{
 			var worker = ContextMenuWorkerPool.Rent();
 			Task<PackagedCommandRegistrations?>? registrations;
 			try
 			{
-				registrations = await worker.Thread.PostMethod(() => OpenShellItems(paths, shellItems =>
+				registrations = await worker.Thread.PostMethod(() => OpenShellItems(pidls, ShellItem.Open, shellItems =>
 					SafetyExtensions.IgnoreExceptions(() => PackagedCommandRegistrations.GetAsync(shellItems, isBackground), Program.Logger)));
 			}
 			finally
@@ -210,13 +238,25 @@ namespace Files.App.Server
 			return null;
 		}
 
-		private static T? OpenShellItems<T>(string[] paths, Func<ShellItem[], T?> create)
+		// Opens network items from their parent folder, parsing each parent once
+		private static ShellItem OpenFromParent(Dictionary<string, ShellItem?> parents, string path)
+		{
+			if (!ShellImage.CanBindRelative(path) || Path.GetDirectoryName(path) is not { } parentPath)
+				return new ShellItem(path);
+
+			if (!parents.TryGetValue(parentPath, out var parent))
+				parents[parentPath] = parent = path.StartsWith(@"\\", StringComparison.Ordinal) || SafetyExtensions.IgnoreExceptions(() => new DriveInfo(path).DriveType is System.IO.DriveType.Network) ? SafetyExtensions.IgnoreExceptions(() => new ShellItem(parentPath)) : null;
+
+			return parent is not null && SafetyExtensions.IgnoreExceptions(() => new ShellItem(parent, Path.GetFileName(path))) is { } item ? item : new ShellItem(path);
+		}
+
+		private static T? OpenShellItems<TSource, T>(TSource[] sources, Func<TSource, ShellItem> open, Func<ShellItem[], T?> create)
 		{
 			var shellItems = new List<ShellItem>();
 			try
 			{
-				foreach (string path in paths)
-					shellItems.Add(ShellPath.Open(path));
+				foreach (var source in sources)
+					shellItems.Add(open(source));
 				return create([.. shellItems]);
 			}
 			catch
