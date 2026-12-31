@@ -239,11 +239,13 @@ namespace Files.App.Utils.Storage
 
 				var shellOperationResult = new ShellOperationResult();
 
+				using var folders = new OperationFolders();
+
 				for (var i = 0; i < fileToDeletePath.Length; i++)
 				{
 					if (!SafetyExtensions.IgnoreExceptions(() =>
 					{
-						using var shi = new ShellItem(fileToDeletePath[i]);
+						using var shi = folders.GetItem(fileToDeletePath[i]);
 
 						op.QueueDeleteOperation(shi);
 					}))
