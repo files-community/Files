@@ -10,7 +10,7 @@ namespace Files.App.Services.SizeProvider
 		Task CleanAsync();
 		Task ClearAsync();
 
-		/// <param name="isUserRequested">Sized before automatic requests and at normal priority.</param>
+		/// <param name="isUserRequested">Sized before automatic requests and at normal priority, with subfolders of network folders sized at once.</param>
 		Task UpdateAsync(string path, CancellationToken cancellationToken, bool isUserRequested = false);
 		bool TryGetSize(string path, out ulong size);
 	}

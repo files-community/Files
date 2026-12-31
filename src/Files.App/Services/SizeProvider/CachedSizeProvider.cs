@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using Windows.Win32;
 using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.System.Threading;
@@ -15,6 +16,12 @@ namespace Files.App.Services.SizeProvider
 
 		// Folders of this drive are sized in request order by a few low priority threads, user requests first
 		private const int MaxWorkers = 4;
+
+		// Subfolders of a network folder sized at once for a user request, with a limit on the extra threads across requests
+		private const int MaxSubfoldersAtOnce = 4;
+		private const int MaxSubfolderThreads = 12;
+		private int subfolderThreadCount;
+
 		private readonly Queue<SizeRequest> userRequests = new();
 		private readonly Queue<SizeRequest> requests = new();
 		private readonly object requestsLock = new();
@@ -53,11 +60,10 @@ namespace Files.App.Services.SizeProvider
 				request = new(path, cancellationToken, clearCTS.Token);
 				(isUserRequested ? userRequests : requests).Enqueue(request);
 				if (idleWorkerCount > 0)
-				{
 					Monitor.Pulse(requestsLock);
-				}
-				// A user request never waits for a running scan to finish
-				else if (workerCount < MaxWorkers || isUserRequested)
+
+				// A user request never waits for a running scan or for another user request
+				if (isUserRequested ? idleWorkerCount < userRequests.Count : idleWorkerCount is 0 && workerCount < MaxWorkers)
 				{
 					workerCount++;
 					startWorker = true;
@@ -65,9 +71,16 @@ namespace Files.App.Services.SizeProvider
 			}
 
 			if (startWorker)
-				new Thread(ProcessRequests) { IsBackground = true, Name = "Folder size" }.Start();
+				StartThread(ProcessRequests);
 
 			return request.Completion.Task;
+		}
+
+		private static Thread StartThread(ThreadStart start)
+		{
+			var thread = new Thread(start) { IsBackground = true, Name = "Folder size" };
+			thread.Start();
+			return thread;
 		}
 
 		private void ProcessRequests()
@@ -105,7 +118,7 @@ namespace Files.App.Services.SizeProvider
 				{
 					// Low CPU and disk priority so automatic sizing never competes with loading the folder
 					SetBackgroundMode(!isUserRequested);
-					Calculate(request);
+					Calculate(request, isUserRequested);
 					request.Completion.TrySetResult();
 				}
 				catch (Exception ex)
@@ -115,7 +128,7 @@ namespace Files.App.Services.SizeProvider
 			}
 		}
 
-		private void Calculate(SizeRequest request)
+		private void Calculate(SizeRequest request, bool isUserRequested)
 		{
 			if (request.IsCancelled)
 				return;
@@ -123,19 +136,23 @@ namespace Files.App.Services.SizeProvider
 			var stopwatch = Stopwatch.StartNew();
 			ulong sizeSoFar = 0;
 			var isCancelled = false;
+			var progressLock = new Lock();
+			var walksSubfoldersAtOnce = isUserRequested && DriveHelpers.IsNetworkStorageItem(request.Path);
 
 			var size = CalculateFolder(request.Path, 0);
 
 			// A cancelled total is partial, so it is neither kept nor shown
-			if (isCancelled || request.IsCancelled)
+			if (IsStopped())
 				return;
 
 			sizes[request.Path] = size;
 			RaiseSizeChanged(request.Path, size, SizeChangedValueState.Final);
 
+			bool IsStopped() => Volatile.Read(ref isCancelled) || request.IsCancelled;
+
 			ulong CalculateFolder(string path, int level)
 			{
-				if (string.IsNullOrEmpty(path))
+				if (string.IsNullOrEmpty(path) || IsStopped())
 					return 0;
 
 				using var hFile = FindFirstFileEx(path, out var findData);
@@ -143,13 +160,11 @@ namespace Files.App.Services.SizeProvider
 					return 0;
 
 				ulong size = 0;
+				List<string>? subfolders = walksSubfoldersAtOnce && level is 0 ? [] : null;
 				do
 				{
-					if (request.IsCancelled)
-					{
-						isCancelled = true;
+					if (IsStopped())
 						break;
-					}
 
 					if (((FileAttributes)findData.dwFileAttributes & FileAttributes.ReparsePoint) == FileAttributes.ReparsePoint)
 						// Skip symbolic links and junctions
@@ -159,7 +174,7 @@ namespace Files.App.Services.SizeProvider
 					{
 						var fileSize = (ulong)findData.GetSize();
 						size += fileSize;
-						sizeSoFar += fileSize;
+						Interlocked.Add(ref sizeSoFar, fileSize);
 					}
 					else
 					{
@@ -167,12 +182,15 @@ namespace Files.App.Services.SizeProvider
 						if (fileName is not "." and not "..")
 						{
 							var folderPath = Path.Combine(path, fileName);
-							var folderSize = CalculateFolder(folderPath, level + 1);
-							if (isCancelled || request.IsCancelled)
+							if (subfolders is not null)
 							{
-								isCancelled = true;
-								break;
+								subfolders.Add(folderPath);
+								continue;
 							}
+
+							var folderSize = CalculateFolder(folderPath, level + 1);
+							if (IsStopped())
+								break;
 
 							size += folderSize;
 							if (level <= 3)
@@ -180,15 +198,80 @@ namespace Files.App.Services.SizeProvider
 						}
 					}
 
-					if (stopwatch.ElapsedMilliseconds > 500 && !request.IsCancelled)
+					if (stopwatch.ElapsedMilliseconds > 500 && !IsStopped())
 					{
-						// Limit updates to every 0.5 seconds to prevent crashes due to frequent updates
-						stopwatch.Restart();
-						RaiseSizeChanged(request.Path, sizeSoFar, SizeChangedValueState.Intermediate);
+						lock (progressLock)
+						{
+							// Limit updates to every 0.5 seconds
+							if (stopwatch.ElapsedMilliseconds > 500)
+							{
+								stopwatch.Restart();
+								RaiseSizeChanged(request.Path, Interlocked.Read(ref sizeSoFar), SizeChangedValueState.Intermediate);
+							}
+						}
 					}
 				} while (PInvoke.FindNextFile(hFile, out findData));
 
+				if (subfolders is { Count: > 0 } && !IsStopped())
+					size += CalculateSubfolders(subfolders, level + 1);
+
 				return size;
+			}
+
+			ulong CalculateSubfolders(List<string> subfolders, int level)
+			{
+				ulong size = 0;
+				var next = -1;
+				ExceptionDispatchInfo? error = null;
+
+				var threads = new List<Thread>(MaxSubfoldersAtOnce - 1);
+				var reserved = 0;
+				try
+				{
+					for (var i = 1; i < Math.Min(MaxSubfoldersAtOnce, subfolders.Count); i++)
+					{
+						if (Interlocked.Increment(ref subfolderThreadCount) > MaxSubfolderThreads)
+						{
+							Interlocked.Decrement(ref subfolderThreadCount);
+							break;
+						}
+
+						reserved++;
+						threads.Add(StartThread(CalculateNext));
+					}
+
+					CalculateNext();
+				}
+				finally
+				{
+					threads.ForEach(x => x.Join());
+					Interlocked.Add(ref subfolderThreadCount, -reserved);
+				}
+
+				error?.Throw();
+				return size;
+
+				void CalculateNext()
+				{
+					try
+					{
+						int index;
+						while (!IsStopped() && (index = Interlocked.Increment(ref next)) < subfolders.Count)
+						{
+							var folderSize = CalculateFolder(subfolders[index], level);
+							if (IsStopped())
+								return;
+
+							Interlocked.Add(ref size, folderSize);
+							sizes[subfolders[index]] = folderSize;
+						}
+					}
+					catch (Exception ex)
+					{
+						Volatile.Write(ref isCancelled, true);
+						Interlocked.CompareExchange(ref error, ExceptionDispatchInfo.Capture(ex), null);
+					}
+				}
 			}
 		}
 
