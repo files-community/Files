@@ -873,8 +873,12 @@ namespace Files.App.Helpers
 			return null;
 		}
 
+		public static IEnumerable<(string Name, long Size)> GetAlternateStreams(string path)
+			=> TryGetAlternateStreams(path) ?? [];
+
+		/// <summary>Returns the alternate data streams of an item, or null when they can't be listed.</summary>
 		// https://stackoverflow.com/a/7988352
-		public static unsafe IEnumerable<(string Name, long Size)> GetAlternateStreams(string path)
+		public static unsafe List<(string Name, long Size)>? TryGetAlternateStreams(string path)
 		{
 			var streams = new List<(string Name, long Size)>();
 			WIN32_FIND_STREAM_DATA findStreamData = default;
@@ -893,6 +897,9 @@ namespace Files.App.Helpers
 				}
 				while (PInvoke.FindNextStream(hFile, &findStreamData));
 			}
+			// End of file means the item has no streams, such as a folder without alternate streams
+			else if (Marshal.GetLastPInvokeError() != (int)WIN32_ERROR.ERROR_HANDLE_EOF)
+				return null;
 
 			return streams;
 		}

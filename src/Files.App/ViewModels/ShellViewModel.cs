@@ -1960,7 +1960,7 @@ namespace Files.App.ViewModels
 									syncStatus = ToCloudDriveSyncStatus((int?)(uint?)properties["System.FilePlaceholderStatus"]);
 									fileFRN = (ulong?)properties["System.FileFRN"];
 								}
-								fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
+								fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath(), isItemNetwork);
 
 								imageDimensions = properties?["System.Image.Dimensions"]?.ToString() ?? string.Empty;
 								fileVersion = properties?["System.FileVersion"]?.ToString() ?? string.Empty;
@@ -2071,7 +2071,7 @@ namespace Files.App.ViewModels
 										extraProperties = isItemNetwork ? null : await GetExtraProperties(matchingStorageFolder);
 									}
 
-									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath());
+									fileTag = FileTagsHelper.ReadFileTag(item.GetRequiredPath(), isItemNetwork);
 
 									// Drive Storage Details
 									if (extraProperties?.Result is { } properties &&
