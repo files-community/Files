@@ -42,7 +42,7 @@ namespace Files.App.Server
 			var worker = ContextMenuWorkerPool.Rent();
 			try
 			{
-				return await worker.Thread.PostMethod(() => OpenShellItems([path], shellItems =>
+				return await worker.Thread.PostMethod(() => OpenShellItems([path], ShellPath.Open, shellItems =>
 				{
 					try
 					{
@@ -119,17 +119,27 @@ namespace Files.App.Server
 			var worker = ContextMenuWorkerPool.Rent();
 			var hasModernItems = options.HasFlag(ContextMenuQueryOptions.ModernItems);
 			var isBackground = options.HasFlag(ContextMenuQueryOptions.Background);
-			var classicMenu = worker.Thread.PostMethod(() => OpenShellItems(paths, shellItems => CreateClassicMenu(shellItems, flags, itemFilter, hasModernItems, isBackground)));
 			if (!hasModernItems)
-				return await CreateClassicOnlyAsync(worker, classicMenu);
+				return await CreateClassicOnlyAsync(worker, worker.Thread.PostMethod(() => OpenShellItems(paths, ShellPath.Open, shellItems => CreateClassicMenu(shellItems, flags, itemFilter, hasModernItems, isBackground))));
 
-			var (modernMenus, packagedVerbs) = await LoadModernMenusAsync(paths, isBackground);
+			// Parse once and open the items from their ID lists on each worker
+			var pidls = await worker.Thread.PostMethod(() => OpenShellItems(paths,
+				path => ShellPath.GetStringAsPIDL(path, out var pidl) ? new ShellItem(pidl!) : new ShellItem(path),
+				shellItems => shellItems.Select(item => item.PIDL).ToArray()));
+			if (pidls is null)
+			{
+				ContextMenuWorkerPool.Return(worker);
+				return null;
+			}
+
+			var classicMenu = worker.Thread.PostMethod(() => OpenShellItems(pidls, ShellItem.Open, shellItems => CreateClassicMenu(shellItems, flags, itemFilter, hasModernItems, isBackground)));
+			var (modernMenus, packagedVerbs) = await LoadModernMenusAsync(pidls, isBackground);
 			return new(worker, classicMenu, modernMenus, packagedVerbs) { Items = [.. modernMenus.SelectMany(modern => modern.Menu.Items)] };
 		}
 
-		private static async Task<(List<ModernMenu> Menus, HashSet<string> PackagedVerbs)> LoadModernMenusAsync(string[] paths, bool isBackground)
+		private static async Task<(List<ModernMenu> Menus, HashSet<string> PackagedVerbs)> LoadModernMenusAsync(ShellPidl[] pidls, bool isBackground)
 		{
-			var registrations = LoadRegistrationsAsync(paths, isBackground);
+			var registrations = LoadRegistrationsAsync(pidls, isBackground);
 			if (await Task.WhenAny(registrations, Task.Delay(ModernItemsTimeout)) != registrations)
 				return ([], []);
 
@@ -140,7 +150,7 @@ namespace Files.App.Server
 					continue;
 
 				var groupWorker = ContextMenuWorkerPool.Rent();
-				var load = groupWorker.Thread.PostMethod(() => OpenShellItems(paths, shellItems => new ModernContextMenuBackend(ShellItemArray.Create(shellItems), shellItems, isBackground, group, groupIndex)));
+				var load = groupWorker.Thread.PostMethod(() => OpenShellItems(pidls, ShellItem.Open, shellItems => new ModernContextMenuBackend(ShellItemArray.Create(shellItems), shellItems, isBackground, group, groupIndex)));
 				_ = MarkStalledAsync(group, load);
 				loads.Add((groupWorker, load, group));
 			}
@@ -162,13 +172,13 @@ namespace Files.App.Server
 			return (menus, registrations.Result?.ClassicVerbs ?? []);
 		}
 
-		private static async Task<PackagedCommandRegistrations?> LoadRegistrationsAsync(string[] paths, bool isBackground)
+		private static async Task<PackagedCommandRegistrations?> LoadRegistrationsAsync(ShellPidl[] pidls, bool isBackground)
 		{
 			var worker = ContextMenuWorkerPool.Rent();
 			Task<PackagedCommandRegistrations?>? registrations;
 			try
 			{
-				registrations = await worker.Thread.PostMethod(() => OpenShellItems(paths, shellItems =>
+				registrations = await worker.Thread.PostMethod(() => OpenShellItems(pidls, ShellItem.Open, shellItems =>
 					SafetyExtensions.IgnoreExceptions(() => PackagedCommandRegistrations.GetAsync(shellItems, isBackground), Program.Logger)));
 			}
 			finally
@@ -210,13 +220,13 @@ namespace Files.App.Server
 			return null;
 		}
 
-		private static T? OpenShellItems<T>(string[] paths, Func<ShellItem[], T?> create)
+		private static T? OpenShellItems<TSource, T>(TSource[] sources, Func<TSource, ShellItem> open, Func<ShellItem[], T?> create)
 		{
 			var shellItems = new List<ShellItem>();
 			try
 			{
-				foreach (string path in paths)
-					shellItems.Add(ShellPath.Open(path));
+				foreach (var source in sources)
+					shellItems.Add(open(source));
 				return create([.. shellItems]);
 			}
 			catch
