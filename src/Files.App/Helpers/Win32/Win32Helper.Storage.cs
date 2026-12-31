@@ -15,7 +15,6 @@ using System.Text;
 using Windows.System;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.Storage.FileSystem;
 using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.Shell;
@@ -54,44 +53,6 @@ namespace Files.App.Helpers
 
 			return result[..length].ToString();
 		}
-
-		public static unsafe string?[] CommandLineToArgs(string commandLine)
-		{
-			if (string.IsNullOrEmpty(commandLine))
-				return [];
-
-			PWSTR* argv = PInvoke.CommandLineToArgv(commandLine, out int argc);
-			if (argv is null)
-				throw new Win32Exception();
-
-			try
-			{
-				var args = new string?[argc];
-				for (var i = 0; i < args.Length; i++)
-				{
-					args[i] = argv[i].ToString();
-				}
-
-				return args;
-			}
-			finally
-			{
-				PInvoke.LocalFree((HLOCAL)argv);
-			}
-		}
-
-		public static byte[]? GetIconOverlay(string? path, int size, bool isDirectory) => ShellImage.GetIconOverlay(path, size, isDirectory);
-
-
-		/// <summary>
-		/// Returns an icon if returnIconOnly is true, otherwise a thumbnail will be returned if available.
-		/// </summary>
-		/// <param name="path"></param>
-		/// <param name="size"></param>
-		/// <param name="isFolder"></param>
-		/// <param name="iconOptions"></param>
-		/// <returns></returns>
-		public static byte[]? GetIcon(string? path, int size, bool isFolder, IconOptions iconOptions) => ShellImage.GetIcon(path, size, isFolder, iconOptions);
 
 		public static async Task<bool> RunPowershellCommandAsync(string command, PowerShellExecutionOptions options, string? workingDirectory = null, bool waitForExit = false)
 		{
@@ -462,24 +423,7 @@ namespace Files.App.Helpers
 			return RunPowershellCommandAsync($"-command \"Mount-DiskImage -ImagePath {ToPowerShellStringLiteral(vhdPath)}\"", PowerShellExecutionOptions.Elevated | PowerShellExecutionOptions.Hidden);
 		}
 
-		public static Bitmap? GetBitmapFromHBitmap(HBITMAP bitmap) => ShellImage.GetBitmapFromHBitmap(bitmap);
-
 		private static Bitmap? GetBitmapFromHIcon(SafeHandle icon) => ShellImage.GetBitmapFromHIcon(icon);
-
-		public static ITaskbarList4? CreateTaskbarObject()
-		{
-			try
-			{
-				var taskbar = TaskbarList.CreateInstance<ITaskbarList4>();
-				taskbar.HrInit().ThrowOnFailure();
-				return taskbar;
-			}
-			catch (Exception)
-			{
-				// explorer.exe is not running as a shell
-				return null;
-			}
-		}
 
 		public static IEnumerable<HWND> GetDesktopWindows()
 		{
