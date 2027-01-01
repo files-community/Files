@@ -608,6 +608,13 @@ namespace Files.App.Views.Shells
 
 		public void NavigateToPath(string navigationPath, NavigationArguments? navArgs = null)
 		{
+			// The tab chooses the layout, since reading it here would change the preferences of the column
+			if (this is ColumnShellPage)
+			{
+				NavigateToPath(navigationPath, null, navArgs);
+				return;
+			}
+
 			var layout = FolderSettings.GetLayoutType(navigationPath);
 
 			// Don't use Columns Layout for displaying tags
