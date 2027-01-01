@@ -97,6 +97,8 @@ SHCreateStreamOnFileEx
 DwmSetWindowAttribute
 WIN32_ERROR
 CoCreateInstance
+ApplicationAssociationRegistration
+IApplicationAssociationRegistration
 FileOpenDialog
 IFileOpenDialog
 SHCreateItemFromParsingName

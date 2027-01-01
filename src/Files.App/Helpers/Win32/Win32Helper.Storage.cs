@@ -11,12 +11,14 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using Windows.System;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Com;
 using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -36,10 +38,9 @@ namespace Files.App.Helpers
 
 		public static async Task<string?> GetDefaultFileAssociationAsync(string filename, bool checkDesktopFirst = true)
 		{
-			// check if there exists an user choice first
-			var userChoice = GetUserChoiceFileAssociation(filename);
-			if (!string.IsNullOrEmpty(userChoice))
-				return userChoice;
+			var association = GetCurrentDefaultFileAssociation(filename);
+			if (!string.IsNullOrEmpty(association))
+				return association;
 
 			return await GetFileAssociationAsync(filename, checkDesktopFirst);
 
@@ -933,22 +934,50 @@ namespace Files.App.Helpers
 			return packageFamilyName;
 		}
 
-		private static string? GetUserChoiceFileAssociation(string filename)
+		private static unsafe string? GetCurrentDefaultFileAssociation(string filename)
 		{
 			var fileExtension = Path.GetExtension(filename);
-			if (string.IsNullOrEmpty(filename))
+			if (string.IsNullOrEmpty(fileExtension))
 				return null;
+
+			var hr = PInvoke.CoCreateInstance(typeof(ApplicationAssociationRegistration).GUID, null, CLSCTX.CLSCTX_INPROC_SERVER, out IApplicationAssociationRegistration? registration);
+			if (hr.Failed || registration is null)
+			{
+				App.Logger.LogWarning("Failed to create association registration. HRESULT: 0x{HResult:X8}", hr.Value);
+				return null;
+			}
+
+			string? progId;
+			PWSTR result = default;
+			try
+			{
+				fixed (char* extension = fileExtension)
+					hr = registration.QueryCurrentDefault(new PCWSTR(extension), ASSOCIATIONTYPE.AT_FILEEXTENSION, ASSOCIATIONLEVEL.AL_EFFECTIVE, &result);
+
+				if (hr.Failed)
+				{
+					if (hr.Value != unchecked((int)0x80070483)) // ERROR_NO_ASSOCIATION
+						App.Logger.LogWarning("Failed to query the default association for '{Extension}'. HRESULT: 0x{HResult:X8}", fileExtension, hr.Value);
+					return null;
+				}
+
+				progId = result.Value is null ? null : result.ToString();
+			}
+			finally
+			{
+				PInvoke.CoTaskMemFree(result);
+				if ((object)registration is ComObject comObject)
+					comObject.FinalRelease();
+			}
+
+			if (string.IsNullOrEmpty(progId))
+			{
+				App.Logger.LogWarning("The default association for '{Extension}' did not contain a ProgID.", fileExtension);
+				return null;
+			}
 
 			try
 			{
-				// Get ProgId from UserChoice
-				using var userChoiceKey = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{fileExtension}\UserChoice");
-				var progIdObj = userChoiceKey?.GetValue("ProgId");
-				string? progId = progIdObj?.ToString();
-
-				if (string.IsNullOrEmpty(progId))
-					return null;
-
 				// Get the package family name if it's an AppX app
 				if (progId.StartsWith("AppX", StringComparison.OrdinalIgnoreCase))
 				{
@@ -981,8 +1010,9 @@ namespace Files.App.Helpers
 
 				return File.Exists(exePath) ? exePath : null;
 			}
-			catch
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
 			{
+				App.Logger.LogWarning(ex, "Failed to resolve the default association for '{Extension}'.", fileExtension);
 				return null;
 			}
 		}
