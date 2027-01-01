@@ -861,6 +861,7 @@ namespace Files.App.Views.Layouts
 			return subItem;
 		}
 
+		[DynamicWindowsRuntimeCast(typeof(ListViewBase))]
 		public async void SetSelectedItemsOnNavigation()
 		{
 			try
@@ -886,12 +887,19 @@ namespace Files.App.Views.Layouts
 					if (ParentShellPageInstance?.ShellViewModel is not { } shellViewModel)
 						return;
 
+					var namesToSelect = itemsToSelect.ToHashSet<string?>();
 					List<ListedItem> listedItemsToSelect =
 					[
-						.. shellViewModel.FilesAndFolders.ToList().Where((li) => itemsToSelect.Contains(li.ItemNameRaw)),
+						.. shellViewModel.FilesAndFolders.ToList().Where((li) => namesToSelect.Contains(li.ItemNameRaw)),
 					];
 
-					ItemManipulationModel.SetSelectedItems(listedItemsToSelect);
+					// Cached pages still have the selection from the last time their layout was shown
+					if (layoutSwitchSelection is not null && ItemsControl is ListViewBase list &&
+						list.SelectedItems.Count == listedItemsToSelect.Count &&
+						list.SelectedItems.ToHashSet().SetEquals(listedItemsToSelect))
+						SelectedItems = listedItemsToSelect;
+					else
+						ItemManipulationModel.SetSelectedItems(listedItemsToSelect);
 
 					// Invoked as a post-load callback that can fire long after navigation if the folder
 					// is slow to enumerate; by then the user may be typing into the omnibar - don't yank
