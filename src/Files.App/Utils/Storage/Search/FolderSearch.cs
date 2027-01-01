@@ -499,6 +499,10 @@ namespace Files.App.Utils.Storage
 			{
 				await SearchTagsAsync(folder, results, token);
 			}
+			else if (!IsAQSQuery && string.Equals(folder, Constants.UserEnvironmentPaths.RecycleBinPath, StringComparison.OrdinalIgnoreCase) && RecycleBinEnumerator.IsSupported())
+			{
+				await SearchRecycleBinAsync(results, token);
+			}
 			else
 			{
 				var workingFolder = await GetStorageFolderAsync(folder);
@@ -527,6 +531,32 @@ namespace Files.App.Utils.Storage
 				}
 
 				await SearchWithWin32Async(folder, hiddenOnlyFromWin32, results, token);
+			}
+		}
+
+		private async Task SearchRecycleBinAsync(IList<ListedItem> results, CancellationToken token)
+		{
+			var expression = FileSystemName.TranslateWin32Expression($"*{QueryWithWildcard}");
+
+			AddMatches(await RecycleBinEnumerator.ListEntriesAsync(
+				Constants.ShellIconSizes.Small,
+				items =>
+				{
+					AddMatches(items);
+					return Task.CompletedTask;
+				},
+				token));
+
+			void AddMatches(List<ListedItem> items)
+			{
+				foreach (var item in items)
+				{
+					if (token.IsCancellationRequested || results.Count >= UsedMaxItemCount)
+						return;
+
+					if (FileSystemName.MatchesWin32Expression(expression, item.ItemNameRaw))
+						AddResult(results, item, token);
+				}
 			}
 		}
 

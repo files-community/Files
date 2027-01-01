@@ -112,7 +112,8 @@ namespace Files.App.Views.Layouts
 
 		public void RefreshGeneratedCells()
 		{
-			if (_generatedCells.Count == 0 || DataContext is not ListedItem item)
+			// The DataContext of a row that isn't shown anymore can't be read after its item was released
+			if (_generatedCells.Count == 0 || _item is not ListedItem item)
 				return;
 
 			foreach (var (id, cell) in _generatedCells)
