@@ -103,13 +103,14 @@ namespace Files.App.Utils.Storage
 				if (copiedSources.Any())
 				{
 					var sources = sourceRename.ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
-					var sourceMatch = await copiedSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sourceMatch = copiedSources.Select(x => MatchSource(sources, s => s.Path, x.Source));
 
 					return new StorageHistory(
 						FileOperationType.Copy,
-						sourceMatch,
+						await sourceMatch.WhereNotNull().ToListAsync(),
 						await copiedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
-							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc.ItemType)).ToListAsync());
+							.Where(item => item.oSrc != null)
+							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc!.ItemType)).ToListAsync());
 				}
 
 				// Cannot undo overwrite operation
@@ -405,13 +406,14 @@ namespace Files.App.Utils.Storage
 				if (recycledSources.Any())
 				{
 					var sources = source.DistinctBy(x => x.Path).ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
-					var sourceMatch = await recycledSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sourceMatch = recycledSources.Select(x => MatchSource(sources, s => s.Path, x.Source));
 
 					return new StorageHistory(
 						FileOperationType.Recycle,
-						sourceMatch,
+						await sourceMatch.WhereNotNull().ToListAsync(),
 						await recycledSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
-							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc.ItemType)).ToListAsync());
+							.Where(item => item.oSrc != null)
+							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc!.ItemType)).ToListAsync());
 				}
 
 				return new StorageHistory(FileOperationType.Delete, source, null);
@@ -568,12 +570,13 @@ namespace Files.App.Utils.Storage
 				if (movedSources.Any())
 				{
 					var sources = sourceRename.ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
-					var sourceMatch = await movedSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sourceMatch = movedSources.Select(x => MatchSource(sources, s => s.Path, x.Source));
 
 					return new(new StorageHistory(FileOperationType.Move,
-						sourceMatch,
+						await sourceMatch.WhereNotNull().ToListAsync(),
 						await movedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
-							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc.ItemType)).ToListAsync()), allItemsTransferred);
+							.Where(item => item.oSrc != null)
+							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc!.ItemType)).ToListAsync()), allItemsTransferred);
 				}
 
 				// Cannot undo overwrite operation
@@ -818,18 +821,20 @@ namespace Files.App.Utils.Storage
 				if (movedSources.Any())
 				{
 					var sources = source.ToLookup(s => s.Path, StringComparer.OrdinalIgnoreCase);
-					var sourceMatch = await movedSources.Select(x => MatchSource(sources, s => s.Path, x.Source)).WhereNotNull().ToListAsync();
+					var sourceMatch = movedSources.Select(x => MatchSource(sources, s => s.Path, x.Source));
 
 					// Recycle bin also stores a file starting with $I for each item
 					await DeleteItemsAsync(await movedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
+						.Where(item => item.oSrc != null)
 						.Select(src => StorageHelpers.FromPathAndType(
 							GetRecycleMetadataPath(src.rSrc.Source) ?? throw new InvalidOperationException("The recycle bin metadata path is invalid."),
-							src.oSrc.ItemType)).ToListAsync(), null, true, cancellationToken);
+							src.oSrc!.ItemType)).ToListAsync(), null, true, cancellationToken);
 
 					return new StorageHistory(FileOperationType.Restore,
-						sourceMatch,
+						await sourceMatch.WhereNotNull().ToListAsync(),
 						await movedSources.Zip(sourceMatch, (rSrc, oSrc) => new { rSrc, oSrc })
-							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc.ItemType)).ToListAsync());
+							.Where(item => item.oSrc != null)
+							.Select(item => StorageHelpers.FromPathAndType(item.rSrc.Destination, item.oSrc!.ItemType)).ToListAsync());
 				}
 				// Cannot undo overwrite operation
 				return null;
