@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="Files.App.UITests.app"/>
+  <assemblyIdentity version="1.0.0.0" name="Files.Controls.GalleryApp.app"/>
 
     <application xmlns="urn:schemas-microsoft-com:asm.v3">
         <windowsSettings>

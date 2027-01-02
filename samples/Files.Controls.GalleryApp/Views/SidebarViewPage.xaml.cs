@@ -4,7 +4,7 @@
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.ObjectModel;
 
-namespace Files.App.UITests.Views
+namespace Files.Controls.GalleryApp.Views
 {
 	public sealed partial class SidebarViewPage : Page
 	{

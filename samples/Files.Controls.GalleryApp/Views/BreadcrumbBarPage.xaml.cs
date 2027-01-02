@@ -3,12 +3,12 @@
 
 using CommunityToolkit.WinUI;
 using Files.App.Controls;
-using Files.App.UITests.Data;
+using Files.Controls.GalleryApp.Data;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.ObjectModel;
 
-namespace Files.App.UITests.Views
+namespace Files.Controls.GalleryApp.Views
 {
 	public sealed partial class BreadcrumbBarPage : Page
 	{
@@ -42,7 +42,7 @@ namespace Files.App.UITests.Views
 			];
 		}
 
-		private void BreadcrumbBar1_ItemClicked(Controls.BreadcrumbBar sender, Controls.BreadcrumbBarItemClickedEventArgs args)
+		private void BreadcrumbBar1_ItemClicked(Files.App.Controls.BreadcrumbBar sender, Files.App.Controls.BreadcrumbBarItemClickedEventArgs args)
 		{
 			if (args.IsRootItem)
 			{

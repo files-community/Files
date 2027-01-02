@@ -3,7 +3,7 @@
 
 using System.Collections.ObjectModel;
 
-namespace Files.App.UITests.Data
+namespace Files.Controls.GalleryApp.Data
 {
 	internal record BreadcrumbBarItemModel(string Text, ObservableCollection<BreadcrumbBarItemModel>? Children = null);
 }

@@ -3,7 +3,7 @@
 
 using Microsoft.UI.Xaml;
 
-namespace Files.App.UITests
+namespace Files.Controls.GalleryApp
 {
 	public partial class App : Application
 	{

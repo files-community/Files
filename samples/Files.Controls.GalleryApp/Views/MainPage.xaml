@@ -1,10 +1,10 @@
 <!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
 <Page
-	x:Class="Files.App.UITests.Views.MainPage"
+	x:Class="Files.Controls.GalleryApp.Views.MainPage"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-	xmlns:local="using:Files.App.UITests.Views"
+	xmlns:local="using:Files.Controls.GalleryApp.Views"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	mc:Ignorable="d">
 

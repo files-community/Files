@@ -3,11 +3,11 @@
 
 using CommunityToolkit.WinUI;
 using Files.App.Controls;
-using Files.App.UITests.Data;
+using Files.Controls.GalleryApp.Data;
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.ObjectModel;
 
-namespace Files.App.UITests.Views
+namespace Files.Controls.GalleryApp.Views
 {
 	public sealed partial class OmnibarPage : Page
 	{

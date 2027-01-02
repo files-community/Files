@@ -61,13 +61,15 @@
       <Deploy />
     </Project>
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Files.App.UITests/Files.App.UITests.csproj">
+  <Folder Name="/samples/">
+    <Project Path="samples/Files.Controls.GalleryApp/Files.Controls.GalleryApp.csproj">
       <Platform Solution="*|arm64" Project="arm64" />
       <Platform Solution="*|x64" Project="x64" />
       <Platform Solution="*|x86" Project="x86" />
       <Deploy />
     </Project>
+  </Folder>
+  <Folder Name="/tests/">
     <Project Path="tests/Files.InteractionTests/Files.InteractionTests.csproj">
       <Platform Solution="*|arm64" Project="arm64" />
       <Platform Solution="*|x64" Project="x64" />
