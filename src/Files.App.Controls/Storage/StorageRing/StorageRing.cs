@@ -44,9 +44,6 @@ namespace Files.App.Controls
 		private double _containerCenter;        // Center X and Y value of the inner container
 		private double _sharedRadius;           // Radius to be shared by both rings (smaller of the two)
 
-		private double _oldValue;               // Stores the previous Value
-		private double _oldValueAngle;          // Stored the old ValueAngle
-
 		private double _valueRingThickness;     // The stored value ring thickness
 		private double _trackRingThickness;     // The stored track ring thickness
 		private ThicknessCheck _thicknessCheck; // Determines how the two ring thicknesses compare
@@ -66,6 +63,8 @@ namespace Files.App.Controls
 		public StorageRing()
 		{
 			DefaultStyleKey = typeof(StorageRing);
+			SizeChanged += StorageRing_SizeChanged;
+			IsEnabledChanged += StorageRing_IsEnabledChanged;
 		}
 
 		// Methods
@@ -84,13 +83,8 @@ namespace Files.App.Controls
 				?? throw new MissingFieldException($"Could not find {TemplatePartName_TrackRingShape} in the given {nameof(StorageRing)}'s style.");
 
 			// Initialize the ring
-			UpdateValues(Value, 0.0, false, -1.0);
+			UpdateValues();
 			UpdateRings();
-
-			// Hook control events
-			SizeChanged += StorageRing_SizeChanged;
-			IsEnabledChanged += StorageRing_IsEnabledChanged;
-			Unloaded += StorageRing_Unloaded;
 		}
 
 		private void UpdateRings()
@@ -227,27 +221,11 @@ namespace Files.App.Controls
 			_gapAngle = angle;
 		}
 
-		private void UpdateValues(double newValue, double oldValue, bool percentChanged, double newPercent)
+		private void UpdateValues()
 		{
-			UpdateNormalizedAngles(MinAngle, MaxAngle);
-
-			double adjustedValue;
-
-			if (percentChanged)
-			{
-				var percentToValue = StorageControlsHelpers.PercentageToValue(newPercent, Minimum, Maximum);
-				adjustedValue = percentToValue;
-			}
-			else
-			{
-				adjustedValue = newValue;
-			}
-
-			ValueAngle = DoubleToAngle(adjustedValue, Minimum, Maximum, _normalizedMinAngle, _normalizedMaxAngle);
-			Percent = StorageControlsHelpers.DoubleToPercentage(adjustedValue, Minimum, Maximum);
-
-			_oldValue = oldValue;
-			_oldValueAngle = DoubleToAngle(oldValue, Minimum, Maximum, _normalizedMinAngle, _normalizedMaxAngle);
+			var fraction = Maximum > Minimum ? (Value - Minimum) / (Maximum - Minimum) : 0;
+			ValueAngle = StorageControlsHelpers.GetInterpolatedAngle(MinAngle, MaxAngle, fraction);
+			Percent = StorageControlsHelpers.DoubleToPercentage(Value, Minimum, Maximum);
 		}
 
 		private void UpdateRingLayouts(RingShape valueRingShape, RingShape trackRingShape)
@@ -531,30 +509,6 @@ namespace Files.App.Controls
 		}
 		#endregion
 
-		private double DoubleToAngle(double value, double minValue, double maxValue, double minAngle, double maxAngle)
-		{
-			// Converts a value within a specified range to an angle within another specified range.
-
-			// If value is below the Minimum set
-			if (value < minValue)
-				return minAngle;
-
-			// If value is above the Maximum set
-			if (value > maxValue)
-				return maxAngle;
-
-			// Calculate the normalized value
-			double normalizedValue = (value - minValue) / (maxValue - minValue);
-
-			// Determine the angle range
-			double angleRange = MaxAngle - MinAngle;
-
-			// Calculate the actual angle
-			double angle = MinAngle + (normalizedValue * angleRange);
-
-			return angle;
-		}
-
 		// Event methods
 
 		private void StorageRing_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -581,13 +535,6 @@ namespace Files.App.Controls
 		private void StorageRing_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
 		{
 			UpdateVisualState();
-		}
-
-		private void StorageRing_Unloaded(object sender, RoutedEventArgs e)
-		{
-			SizeChanged -= StorageRing_SizeChanged;
-			IsEnabledChanged -= StorageRing_IsEnabledChanged;
-			Unloaded -= StorageRing_Unloaded;
 		}
 	}
 }

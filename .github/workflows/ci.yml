@@ -260,6 +260,48 @@ jobs:
         "| **Bundle total** | **$([math]::Round($total / 1MB, 2)) MB** |" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
         Write-Host "Bundle total: $([math]::Round($total / 1MB, 2)) MB"
 
+  control-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [Files.UnitTests, Files.UITests]
+    permissions:
+      contents: read
+    runs-on: windows-2025-vs2026
+    steps:
+    - name: Checkout the repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Setup MSBuild
+      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build tests
+      run: >-
+        msbuild -restore tests/${{ matrix.project }}/${{ matrix.project }}.csproj
+        -p:Configuration=Release -p:Platform=x64 -v:quiet -clp:ErrorsOnly
+
+    - name: Run tests
+      run: >-
+        dotnet test --test-modules "**/${{ matrix.project }}.exe"
+        --root-directory tests/${{ matrix.project }}/bin/x64/Release
+        --timeout 2m --minimum-expected-tests 1
+        --results-directory "$PWD/TestResults"
+        --report-trx --report-trx-filename tests.trx
+
+    - name: Report test results
+      if: "!cancelled() && hashFiles('TestResults/tests.trx') != ''"
+      uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
+      with:
+        name: ${{ matrix.project }}
+        path: TestResults/tests.trx
+        reporter: dotnet-trx
+        use-actions-summary: 'true'
+
   test:
 
     if: github.repository_owner == 'files-community' && always()
