@@ -328,9 +328,13 @@ namespace Files.App.Views.Layouts
 				return;
 
 			frame.Navigated -= Frame_Navigated;
-			(frame.Content as IShellPage
-				?? throw new InvalidOperationException("The column frame does not contain a shell page."))
-				.ContentChanged += ColumnViewBrowser_ContentChanged;
+			var column = frame.Content as IShellPage
+				?? throw new InvalidOperationException("The column frame does not contain a shell page.");
+			column.ContentChanged += ColumnViewBrowser_ContentChanged;
+
+			// The address bar keeps the path of the tab until the column has its own
+			ParentShellPageInstance?.ToolbarViewModel.PathComponents.ToList().ForEach(column.ToolbarViewModel.PathComponents.Add);
+
 			(frame.Content as UIElement
 				?? throw new InvalidOperationException("The column frame content is not a UI element."))
 				.GotFocus += ColumnViewBrowser_GotFocus;

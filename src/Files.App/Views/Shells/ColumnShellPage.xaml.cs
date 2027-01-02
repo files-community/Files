@@ -42,6 +42,11 @@ namespace Files.App.Views.Shells
 		public ColumnShellPage() : base(new CurrentInstanceViewModel(FolderLayoutModes.ColumnView))
 		{
 			InitializeComponent();
+
+			ShellViewModel = new ShellViewModel(InstanceViewModel.FolderSettings);
+
+			// A column always shows a folder, so the toolbar doesn't treat it as Home until that folder is loaded
+			InstanceViewModel.IsPageTypeNotHome = true;
 		}
 
 		protected override void OnNavigatedTo(NavigationEventArgs eventArgs)
@@ -85,9 +90,7 @@ namespace Files.App.Views.Shells
 
 		protected override void Page_Loaded(object sender, RoutedEventArgs e)
 		{
-			// Add null check for InstanceViewModel
-			ShellViewModel = new ShellViewModel(InstanceViewModel.FolderSettings);
-			ShellViewModel.WorkingDirectoryModified += ViewModel_WorkingDirectoryModified;
+			ShellViewModel!.WorkingDirectoryModified += ViewModel_WorkingDirectoryModified;
 			ShellViewModel.ItemLoadStatusChanged += FilesystemViewModel_ItemLoadStatusChanged;
 			ShellViewModel.DirectoryInfoUpdated += FilesystemViewModel_DirectoryInfoUpdated;
 			ShellViewModel.PageTypeUpdated += FilesystemViewModel_PageTypeUpdated;
