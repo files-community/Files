@@ -247,6 +247,11 @@ namespace Files.App.ViewModels
 			if (value != WorkingDirectory)
 				FilesAndFoldersFilter = null;
 
+			// These pages have no folder, so the info pane must not show the previous one when they are left
+			var isPageWithoutFolder = value is "Home" or "ReleaseNotes" or "Settings";
+			if (isPageWithoutFolder)
+				CurrentFolder = null;
+
 			var isLibrary = false;
 			string? name = null;
 			if (App.LibraryManager.TryGetLibrary(value, out var library))
@@ -263,9 +268,7 @@ namespace Files.App.ViewModels
 			else if (!Path.IsPathRooted(WorkingDirectory) || Path.GetPathRoot(WorkingDirectory) != Path.GetPathRoot(value))
 				workingRoot = await FilesystemTasks.WrapNullable(() => DriveHelpers.GetRootFromPathAsync(value));
 
-			if (value == "Home" || value == "ReleaseNotes" || value == "Settings")
-				currentStorageFolder = null;
-			else
+			if (!isPageWithoutFolder)
 				_ = Task.Run(() => jumpListService.AddFolderAsync(value));
 
 			WorkingDirectory = value;
