@@ -78,7 +78,8 @@ internal sealed partial class ModernContextMenuBackend : IDisposable
 		if (result.Failed)
 			return result;
 
-		return (state & (_EXPCMDSTATE.ECS_HIDDEN | _EXPCMDSTATE.ECS_DISABLED)) == 0 ? command.Invoke(commandSelection, null) : HRESULT.E_FAIL;
+		// Background commands receive the folder on invocation even when GetState expects no selection.
+		return (state & (_EXPCMDSTATE.ECS_HIDDEN | _EXPCMDSTATE.ECS_DISABLED)) == 0 ? command.Invoke(selection, null) : HRESULT.E_FAIL;
 	}
 
 	private void AddGroup(IGrouping<string, ExplorerCommandRegistration> group)
@@ -88,8 +89,7 @@ internal sealed partial class ModernContextMenuBackend : IDisposable
 		{
 			try
 			{
-				// For background commands, as in Explorer, app commands receive no selection and get the folder
-				// from the site, while cloud provider commands receive the folder directly.
+				// A null selection lets apps distinguish a background click from a selected folder.
 				var commandSelection = isBackground && !registration.IsCloudProvider ? null : selection;
 
 				// The class ID is also the verb of the command in the classic menu
