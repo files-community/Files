@@ -671,44 +671,6 @@ namespace Files.App.Views.Layouts
 		protected override bool CanGetItemFromElement(object element)
 			=> element is ListViewItem;
 
-		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
-		private async Task ReloadItemIconsAsync()
-		{
-			if (ParentShellPageInstance is not { } parentShellPage)
-				return;
-			var shellViewModel = parentShellPage.GetRequiredShellViewModel();
-
-			shellViewModel.CancelExtendedPropertiesLoading();
-			var filesAndFolders = shellViewModel.FilesAndFolders.ToList();
-
-			foreach (var listedItem in filesAndFolders)
-				listedItem.ItemPropertiesInitialized = false;
-
-			// Rows that aren't realized load when they're realized
-			var realizedItems = new List<ListedItem>();
-			if (FileList.ItemsPanelRoot is { } panel)
-			{
-				foreach (var child in panel.Children)
-				{
-					if (child is ListViewItem { Content: ListedItem item })
-						realizedItems.Add(item);
-				}
-			}
-
-			await Task.WhenAll(realizedItems.Select(shellViewModel.LoadExtendedItemPropertiesAsync));
-
-			if (shellViewModel.EnabledGitProperties is not GitProperties.None)
-			{
-				await Task.WhenAll(filesAndFolders.Select(item =>
-				{
-					if (item is IGitItem gitItem)
-						return shellViewModel.LoadGitPropertiesAsync(gitItem);
-
-					return Task.CompletedTask;
-				}));
-			}
-		}
-
 		[DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
 		[DynamicWindowsRuntimeCast(typeof(ListViewItem))]
 		[DynamicWindowsRuntimeCast(typeof(TextBox))]
