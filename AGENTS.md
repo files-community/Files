@@ -59,7 +59,8 @@ Before changing a server feature, its WinRT contract, or client code that calls 
 ```text
 /tests
 ├── Files.App.UITests
-├── Files.App.UnitTests
+├── Files.UITests
+├── Files.UnitTests
 └── Files.InteractionTests
 ```
 

@@ -51,21 +51,21 @@ namespace Files.App.Controls
 
 		partial void OnMinAngleChanged(double newValue)
 		{
-			UpdateValues(Value, _oldValue, false, -1.0);
+			UpdateValues();
 			UpdateNormalizedAngles(newValue, MaxAngle);
 			UpdateRings();
 		}
 
 		partial void OnMaxAngleChanged(double newValue)
 		{
-			UpdateValues(Value, _oldValue, false, -1.0);
+			UpdateValues();
 			UpdateNormalizedAngles(MinAngle, newValue);
 			UpdateRings();
 		}
 
 		partial void OnStartAngleChanged(double newValue)
 		{
-			UpdateValues(Value, _oldValue, false, -1.0);
+			UpdateValues();
 			UpdateNormalizedAngles(MinAngle, newValue);
 			ValidateStartAngle(newValue);
 			UpdateRings();
@@ -74,33 +74,18 @@ namespace Files.App.Controls
 		partial void OnPercentChanged(double newValue)
 		{
 			return; //Read-only
-
-			//Helpers.DoubleToPercentage(Value, Minimum, Maximum);
-
-			//double adjustedPercentage;
-
-			//if (newValue <= 0.0)
-			//	adjustedPercentage = 0.0;
-			//else if (newValue <= 100.0)
-			//	adjustedPercentage = 100.0;
-			//else
-			//	adjustedPercentage = newValue;
-
-			//UpdateValues(Value, _oldValue, true, adjustedPercentage);
-			//UpdateVisualState();
-			//UpdateRings();
 		}
 
 		partial void OnPercentCautionChanged(double newValue)
 		{
-			UpdateValues(Value, _oldValue, false, -1.0);
+			UpdateValues();
 			UpdateVisualState();
 			UpdateRings();
 		}
 
 		partial void OnPercentCriticalChanged(double newValue)
 		{
-			UpdateValues(Value, _oldValue, false, -1.0);
+			UpdateValues();
 			UpdateVisualState();
 			UpdateRings();
 		}
@@ -110,7 +95,7 @@ namespace Files.App.Controls
 		{
 			base.OnValueChanged(oldValue, newValue);
 
-			UpdateValues(newValue, oldValue, false, -1.0);
+			UpdateValues();
 			UpdateRings();
 		}
 
@@ -119,6 +104,7 @@ namespace Files.App.Controls
 		{
 			base.OnMinimumChanged(oldMinimum, newMinimum);
 
+			UpdateValues();
 			UpdateRings();
 		}
 
@@ -127,6 +113,7 @@ namespace Files.App.Controls
 		{
 			base.OnMaximumChanged(oldMaximum, newMaximum);
 
+			UpdateValues();
 			UpdateRings();
 		}
 	}

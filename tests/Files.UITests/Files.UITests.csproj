@@ -1,0 +1,27 @@
+<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
+<Project Sdk="MSTest.Sdk/4.5.3">
+
+    <PropertyGroup>
+        <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+        <TargetPlatformMinVersion>$(MinimalWindowsVersion)</TargetPlatformMinVersion>
+        <IsPackable>false</IsPackable>
+        <Platforms>x86;x64;arm64</Platforms>
+        <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+        <OutputType>Exe</OutputType>
+        <Nullable>enable</Nullable>
+        <UseWinUI>true</UseWinUI>
+        <WindowsPackageType>None</WindowsPackageType>
+        <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+        <EnableMsixTooling>false</EnableMsixTooling>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- MSTest.Sdk supplies its own centrally managed versions. -->
+        <PackageVersion Remove="MSTest.TestAdapter;MSTest.TestFramework;Microsoft.Testing.Extensions.TrxReport" />
+        <ProjectCapability Include="TestContainer" />
+        <ProjectReference Include="..\..\src\Files.App.Controls\Files.App.Controls.csproj" />
+        <PackageReference Include="Microsoft.WindowsAppSDK" />
+        <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    </ItemGroup>
+
+</Project>

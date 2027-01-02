@@ -60,7 +60,7 @@ namespace Files.App.Controls
 		{
 			base.OnValueChanged(oldValue, newValue);
 
-			UpdateValue(Value, _oldValue, false, -1.0);
+			UpdateValue();
 		}
 
 		/// <inheritdoc/>
@@ -68,7 +68,7 @@ namespace Files.App.Controls
 		{
 			base.OnMaximumChanged(oldValue, newValue);
 
-			UpdateValue(oldValue, newValue, false, -1.0);
+			UpdateValue();
 		}
 
 		/// <inheritdoc/>
@@ -76,7 +76,7 @@ namespace Files.App.Controls
 		{
 			base.OnMinimumChanged(oldValue, newValue);
 
-			UpdateValue(oldValue, newValue, false, -1.0);
+			UpdateValue();
 		}
 	}
 }

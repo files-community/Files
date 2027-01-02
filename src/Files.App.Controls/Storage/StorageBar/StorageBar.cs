@@ -47,9 +47,7 @@ namespace Files.App.Controls
 		Border _valueBarBorder = null!;
 		Border _trackBarBorder = null!;
 
-		double _oldValue;
 		Size? _containerSize;
-		BarShapes _barShape;
 		double _gapWidth;
 		double _smallerHeight;
 
@@ -59,6 +57,8 @@ namespace Files.App.Controls
 		public StorageBar()
 		{
 			DefaultStyleKey = typeof(StorageBar);
+			SizeChanged += StorageBar_SizeChanged;
+			IsEnabledChanged += StorageBar_IsEnabledChanged;
 		}
 
 		// Methods
@@ -84,11 +84,7 @@ namespace Files.App.Controls
 			_trackBarBorder = GetTemplateChild(TemplatePartName_TrackBorder) as Border
 				?? throw new MissingFieldException($"Could not find {TemplatePartName_TrackBorder} in the given {nameof(StorageBar)}'s style.");
 
-			_barShape = BarShape;
-
-			SizeChanged += StorageBar_SizeChanged;
-			Unloaded += StorageBar_Unloaded;
-			IsEnabledChanged += StorageBar_IsEnabledChanged;
+			UpdateValue();
 		}
 
 		// Methods
@@ -100,13 +96,9 @@ namespace Files.App.Controls
 			UpdateVisualState();
 		}
 
-		private void UpdateValue(double newValue, double oldValue, bool isPercent, double newPercent)
+		private void UpdateValue()
 		{
-			_oldValue = oldValue;
-
-			var adjustedValue = isPercent ? StorageControlsHelpers.PercentageToValue(newPercent, Minimum, Maximum) : newValue;
-			Percent = StorageControlsHelpers.DoubleToPercentage(adjustedValue, Minimum, Maximum);
-
+			Percent = StorageControlsHelpers.DoubleToPercentage(Value, Minimum, Maximum);
 			UpdateControl();
 		}
 
@@ -121,12 +113,12 @@ namespace Files.App.Controls
 				_valueBarBorder.Height = ValueBarHeight;
 				_trackBarBorder.Height = TrackBarHeight;
 
-				if (_barShape is BarShapes.Round)
+				if (BarShape is BarShapes.Round)
 				{
 					_valueBarBorder.CornerRadius = new(ValueBarHeight / 2);
 					_trackBarBorder.CornerRadius = new(TrackBarHeight / 2);
 				}
-				else if (_barShape is BarShapes.Soft)
+				else if (BarShape is BarShapes.Soft)
 				{
 					_valueBarBorder.CornerRadius = new(ValueBarHeight / 4);
 					_trackBarBorder.CornerRadius = new(TrackBarHeight / 4);
@@ -378,13 +370,6 @@ namespace Files.App.Controls
 
 			UpdateContainer(minSize);
 			UpdateControl();
-		}
-
-		private void StorageBar_Unloaded(object sender, RoutedEventArgs e)
-		{
-			SizeChanged -= StorageBar_SizeChanged;
-			Unloaded -= StorageBar_Unloaded;
-			IsEnabledChanged -= StorageBar_IsEnabledChanged;
 		}
 	}
 }

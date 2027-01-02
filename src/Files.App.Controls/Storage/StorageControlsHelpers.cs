@@ -21,7 +21,7 @@ namespace Files.App.Controls
 			var result = number % divider;
 
 			// Ensure the result is positive or zero
-			result = result < 0 ? result + divider : result;
+			result = result < 0 ? result + Math.Abs(divider) : result;
 
 			return result;
 		}
@@ -111,9 +111,9 @@ namespace Files.App.Controls
 		public static double DoubleToPercentage(double value, double minValue, double maxValue)
 		{
 			// Ensure value is within the specified range
-			if (value < minValue)
+			if (value <= minValue)
 			{
-				return 0.0; // Below the range
+				return 0.0;
 			}
 			else if (value > maxValue)
 			{
@@ -138,10 +138,10 @@ namespace Files.App.Controls
 		/// <param name="percentage">The percentage to convert.</param>
 		/// <param name="minValue">The minimum value of the input range.</param>
 		/// <param name="maxValue">The maximum value of the input range.</param>
-		/// <returns>The percentage value (between 0 and 100).</returns>
+		/// <returns>The value clamped to the specified range.</returns>
 		public static double PercentageToValue(double percentage, double minValue, double maxValue)
 		{
-			double convertedValue = percentage * (maxValue - minValue) / 100.0;
+			double convertedValue = minValue + (percentage / 100.0) * (maxValue - minValue);
 
 			// Ensure the converted value stays within the specified range
 			if (convertedValue < minValue)
@@ -183,8 +183,7 @@ namespace Files.App.Controls
 		/// <returns>The adjusted angle based on linear interpolation.</returns>
 		public static double GetInterpolatedAngle(double startAngle, double endAngle, double valueAngle)
 		{
-			// Linear interpolation formula (lerp): GetInterpolatedAngle = (startAngle + valueAngle) * (endAngle - startAngle)
-			return (startAngle + valueAngle) * (endAngle - startAngle);
+			return startAngle + valueAngle * (endAngle - startAngle);
 		}
 
 		/// <summary>
