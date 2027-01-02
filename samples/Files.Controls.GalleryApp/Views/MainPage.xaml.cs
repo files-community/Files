@@ -3,11 +3,11 @@
 
 using Microsoft.UI.Xaml.Controls;
 
-namespace Files.App.UITests.Views
+namespace Files.Controls.GalleryApp.Views
 {
-	public sealed partial class StorageControlsPage : Page
+	public sealed partial class MainPage : Page
 	{
-		public StorageControlsPage()
+		public MainPage()
 		{
 			InitializeComponent();
 		}

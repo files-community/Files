@@ -1,9 +1,9 @@
 {
   "profiles": {
-    "Files.App.UITests (Package)": {
+    "Files.Controls.GalleryApp (Package)": {
       "commandName": "MsixPackage"
     },
-    "Files.App.UITests (Unpackaged)": {
+    "Files.Controls.GalleryApp (Unpackaged)": {
       "commandName": "Project"
     }
   }

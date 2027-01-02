@@ -4,7 +4,7 @@
 using Files.App.Controls;
 using System;
 
-namespace Files.App.UITests.Data
+namespace Files.Controls.GalleryApp.Data
 {
 	public partial record OmnibarPaletteSuggestionItem(string Title, string Description, string HotKeys)
 		: IOmnibarTextMemberPathProvider

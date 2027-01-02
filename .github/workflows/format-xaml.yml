@@ -98,7 +98,7 @@ jobs:
         run: |
           xstyler -l None -r -d src/Files.App
           xstyler -l None -r -d src/Files.App.Controls
-          xstyler -l None -r -d tests/Files.App.UITests
+          xstyler -l None -r -d samples/Files.Controls.GalleryApp
 
       - name: Commit formatted files
         if: env.CAN_RUN == 1
