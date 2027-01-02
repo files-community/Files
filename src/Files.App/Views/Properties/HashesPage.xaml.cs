@@ -27,7 +27,8 @@ namespace Files.App.Views.Properties
 
 			if (parameter.Parameter is ListedItem listedItem)
 				HashesViewModel = new(listedItem,
-					(parameter.Window ?? throw new InvalidOperationException("The properties window has not been initialized.")).AppWindow);
+					(parameter.Window ?? throw new InvalidOperationException("The properties window has not been initialized.")).AppWindow,
+					(parameter.CancellationTokenSource ?? throw new InvalidOperationException("The properties page does not have a cancellation token source.")).Token);
 
 			base.OnNavigatedTo(e);
 		}

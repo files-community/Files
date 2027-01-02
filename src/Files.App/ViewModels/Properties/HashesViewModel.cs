@@ -5,7 +5,6 @@ using Files.Shared.Helpers;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls;
 using System.IO;
-using System.Security.Cryptography;
 using System.Windows.Input;
 
 namespace Files.App.ViewModels.Properties
@@ -65,13 +64,14 @@ namespace Files.App.ViewModels.Properties
 		public bool IsInfoBarOpen
 			=> !string.IsNullOrEmpty(HashInput);
 
-		public HashesViewModel(ListedItem item, AppWindow appWindow)
+		public HashesViewModel(ListedItem item, AppWindow appWindow, CancellationToken windowClosedToken)
 		{
 			ToggleIsEnabledCommand = new RelayCommand<string>(ToggleIsEnabled);
 
 			_item = item;
 			_appWindow = appWindow;
-			_cancellationTokenSource = new();
+			// Changing the tab cancels it through Dispose, closing the window doesn't
+			_cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(windowClosedToken);
 
 			Hashes =
 			[
@@ -108,6 +108,12 @@ namespace Files.App.ViewModels.Properties
 				UserSettingsService.GeneralSettingsService.ShowHashesDictionary = ShowHashes;
 			}
 
+			if (hashInfoItem.IsEnabled)
+				_ = CalculateHashAsync(hashInfoItem);
+		}
+
+		private async Task CalculateHashAsync(HashInfoItem hashInfoItem)
+		{
 			// Don't calculate hashes for online files
 			if (_item.SyncStatusUI.SyncStatus is CloudDriveSyncStatus.FileOnline or CloudDriveSyncStatus.FolderOnline)
 			{
@@ -115,30 +121,20 @@ namespace Files.App.ViewModels.Properties
 				return;
 			}
 
-			if (hashInfoItem.HashValue is null && hashInfoItem.IsEnabled)
+			if (hashInfoItem.HashValue is null && !hashInfoItem.IsCalculating)
 			{
 				hashInfoItem.IsCalculating = true;
 
-				MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
+				await MainWindow.Instance.DispatcherQueue.EnqueueOrInvokeAsync(async () =>
 				{
 					try
 					{
 						var itemPath = _item.GetRequiredPath();
-						await using (var stream = File.OpenRead(itemPath))
-						{
-							hashInfoItem.HashValue = hashInfoItem.Algorithm switch
-							{
-								"CRC32" => await ChecksumHelpers.CreateCRC32(stream, _cancellationTokenSource.Token),
-								"MD5" => await ChecksumHelpers.CreateMD5(stream, _cancellationTokenSource.Token),
-								"SHA1" => await ChecksumHelpers.CreateSHA1(stream, _cancellationTokenSource.Token),
-								"SHA256" => await ChecksumHelpers.CreateSHA256(stream, _cancellationTokenSource.Token),
-								"SHA384" => await ChecksumHelpers.CreateSHA384(stream, _cancellationTokenSource.Token),
-								"SHA512" => await ChecksumHelpers.CreateSHA512(stream, _cancellationTokenSource.Token),
-								_ => throw new InvalidOperationException($"The hash algorithm '{hashInfoItem.Algorithm}' is not supported.")
-							};
-						}
-
+						hashInfoItem.HashValue = await CalculateFileHashAsync(itemPath, hashInfoItem.Algorithm, _cancellationTokenSource.Token);
 						hashInfoItem.IsCalculated = true;
+
+						// The hash to compare can be entered before this one is calculated
+						OnHashInputTextChanged();
 					}
 					catch (OperationCanceledException)
 					{
@@ -163,19 +159,27 @@ namespace Files.App.ViewModels.Properties
 
 		public string FindMatchingAlgorithm(string? hash)
 		{
+			hash = hash?.Trim();
 			if (string.IsNullOrEmpty(hash))
 				return string.Empty;
 
 			return Hashes.FirstOrDefault(h => h.HashValue?.Equals(hash, StringComparison.OrdinalIgnoreCase) == true)?.Algorithm ?? string.Empty;
 		}
 
-		private static Task<string> CalculateFileHashAsync(string filePath)
+		private static async Task<string> CalculateFileHashAsync(string filePath, string algorithm, CancellationToken cancellationToken)
 		{
-			return Task.Run(() =>
+			await using var stream = File.OpenRead(filePath);
+
+			return algorithm switch
 			{
-				using var stream = File.OpenRead(filePath);
-				return Convert.ToHexStringLower(MD5.HashData(stream));
-			});
+				"CRC32" => await ChecksumHelpers.CreateCRC32(stream, cancellationToken),
+				"MD5" => await ChecksumHelpers.CreateMD5(stream, cancellationToken),
+				"SHA1" => await ChecksumHelpers.CreateSHA1(stream, cancellationToken),
+				"SHA256" => await ChecksumHelpers.CreateSHA256(stream, cancellationToken),
+				"SHA384" => await ChecksumHelpers.CreateSHA384(stream, cancellationToken),
+				"SHA512" => await ChecksumHelpers.CreateSHA512(stream, cancellationToken),
+				_ => throw new InvalidOperationException($"The hash algorithm '{algorithm}' is not supported.")
+			};
 		}
 
 		private void OnHashInputTextChanged()
@@ -202,9 +206,23 @@ namespace Files.App.ViewModels.Properties
 				Environment.SpecialFolder.Desktop,
 				out var filePath);
 
-			HashInput = result && filePath != null
-				? await CalculateFileHashAsync(filePath)
-				: string.Empty;
+			if (!result || filePath is null)
+			{
+				HashInput = string.Empty;
+				return;
+			}
+
+			try
+			{
+				// This hash of the current file isn't calculated yet if it's hidden
+				await CalculateHashAsync(Hashes.First(x => x.Algorithm == "SHA256"));
+
+				HashInput = await CalculateFileHashAsync(filePath, "SHA256", _cancellationTokenSource.Token);
+			}
+			catch (OperationCanceledException)
+			{
+				// The window was closed
+			}
 		}
 
 		public void Dispose()
